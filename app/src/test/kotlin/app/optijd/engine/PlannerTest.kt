@@ -92,6 +92,10 @@ class PlannerTest {
         assertEquals(0, plan.tripIndex) // 12 min minder fietsen is 5 min eerder weg waard
         assertEquals("07:35 Fietsen naar Alkmaar Noord", plan.lines()[4])
 
+        // gelijkspel (12 min minder fietsen, 12 min eerder weg): minder fietsen wint
+        val tie = trip("07:30", "08:30", access = 2, egress = 5, transfers = 1, from = "Alkmaar Noord")
+        assertEquals(0, Planner.bestTrip(listOf(tie, far), at("09:00")))
+
         // ...maar niet als je er 18 min eerder voor weg moet
         val early = trip("07:24", "08:30", access = 2, egress = 5, transfers = 1, from = "Alkmaar Noord")
         assertEquals(1, Planner.bestTrip(listOf(early, far), at("09:00")))

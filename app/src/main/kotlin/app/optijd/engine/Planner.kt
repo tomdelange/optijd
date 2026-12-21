@@ -31,13 +31,13 @@ object Planner {
     /**
      * Index of the trip to take, among those at the door in time. As late as possible, but every minute of cycling
      * or walking counts as leaving a minute earlier: 2 min to Alkmaar Noord beats 14 min to Alkmaar for the same
-     * train, even if you leave a few minutes earlier for it (up to 12). Equal: the one you leave for latest.
+     * train, even if you leave a few minutes earlier for it (up to 12). Equal: less cycling/walking, then leave later.
      * With [preferDirect] = N, a trip without transfers wins if you leave for it at most N minutes earlier.
      */
     fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null, extra: Int = 0): Int? {
         val fitting = trips.indices.filter { !trips[it].arrive.isAfter(deadline) }
         fun at(i: Int) = leave(trips[i], extra)
-        val order = compareBy<Int>({ at(it).minusMinutes(trips[it].ownMinutes.toLong()) }, ::at, { -trips[it].transfers })
+        val order = compareBy<Int>({ at(it).minusMinutes(trips[it].ownMinutes.toLong()) }, { -trips[it].ownMinutes }, ::at, { -trips[it].transfers })
         val best = fitting.maxWithOrNull(order) ?: return null
         if (preferDirect == null || trips[best].transfers == 0) return best
         val earliest = at(best).minusMinutes(preferDirect.toLong())

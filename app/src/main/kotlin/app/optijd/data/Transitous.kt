@@ -22,7 +22,7 @@ import java.time.ZoneId
  * Their rules: open source, non-commercial, light use, a User-Agent with contact, credit in the app.
  */
 class Transitous(
-    private val http: Http,
+    private val http: Fetch,
     private val base: String = "https://api.transitous.org/api",
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : TrainSource {
@@ -39,12 +39,12 @@ class Transitous(
         // One page more: trips that arrive a bit later, so ‹ › can show them. Not needed to make the list.
         val later = first.next?.let { cursor -> async { orNull { parsePlan(http.get("${query()}&pageCursor=${enc(cursor)}", NAME), zone).trips } } }
         // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
-        // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with at most half of it.
+        // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with less of it (all at once).
         val best = Planner.bestTrip(first.trips, arriveBy)?.let(first.trips::get)
-        val pre = best?.let { half(it.access) }
-        val post = best?.let { half(it.egress) }
-        val closer = if (pre == null && post == null) null else async { orNull { parsePlan(http.get(query(pre ?: 1800, post), NAME), zone).trips } }
-        combine(first.trips + later?.await().orEmpty() + closer?.await().orEmpty(), arriveBy)
+        val closer = best?.let(::followUps).orEmpty().map { (pre, post) ->
+            async { orNull { parsePlan(http.get(query(pre ?: 1800, post), NAME), zone).trips } }
+        }
+        combine(first.trips + later?.await().orEmpty() + closer.flatMap { it.await().orEmpty() }, arriveBy)
     }
 
     /** Places (schools, shops), stops and addresses by name: OpenStreetMap data. */
@@ -66,8 +66,22 @@ class Transitous(
     }
 }
 
-/** Limit for the second search, in seconds: half of [minutes] cycling/walking (rounded up), when that is 6 or more. */
-internal fun half(minutes: Int): Int? = if (minutes >= 6) (minutes + 1) / 2 * 60 else null
+/**
+ * Limits for extra searches, in seconds, when [minutes] cycling/walking is 6 or more: at most ½ and ¾ of it (rounded up).
+ * ½ finds a station close by (2 instead of 14 min), ¾ one that is only a bit closer (10 instead of 16).
+ */
+internal fun limits(minutes: Int): List<Int> = when {
+    minutes < 6 -> emptyList()
+    minutes < 8 -> listOf((minutes + 1) / 2 * 60)
+    else -> listOf((minutes + 1) / 2 * 60, (3 * minutes + 3) / 4 * 60)
+}
+
+/**
+ * Extra searches for [trip] as (max cycling at the start, max walking at the end) in seconds. Each one limits only
+ * one end: limiting both at once often leaves no trip at all (no stop within 3 min walking of the destination).
+ */
+internal fun followUps(trip: Trip): List<Pair<Int?, Int?>> =
+    limits(trip.access).map { it to null } + limits(trip.egress).map { null to it }
 
 // ---- Parsing: plain functions, tested against saved answers (TransitousTest). ----
 

@@ -8,11 +8,13 @@ import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
+import app.optijd.model.Spot
 import app.optijd.model.Step
+import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -128,8 +130,8 @@ class TransitousTest {
         val first = normal[Planner.bestTrip(normal, at("07:00"))!!]
         assertEquals("Alkmaar", first.rides[0].from)
         assertEquals(9, first.access)
-        assertEquals(300, half(first.access)) // second search: at most 5 min cycling
-        assertNull(half(5)) // short already: no second search
+        assertEquals(listOf(300, 420), limits(first.access)) // extra searches: at most 5 and 7 min cycling
+        assertEquals(emptyList<Int>(), limits(5)) // short already: no extra search
 
         val all = combine(normal + parsePlan(read("plan_alkmaar_kort.json"), zone).trips, at("07:00"))
         assertTrue(all.all { it.arrive.isAfter(at("05:00")) }) // nothing from the night before
@@ -137,6 +139,31 @@ class TransitousTest {
         val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Amsterdam"), at("07:00"), all, extra = 3).compute()!!
         assertEquals(listOf("06:00 Fietsen naar Alkmaar Noord", "06:07 Trein", "06:51 Lopen naar Amsterdam", "07:00 Amsterdam"), plan.lines())
         assertEquals("IC28", plan.items[1].trip!!.rides.single().name)
+    }
+
+    @Test fun `extra zoekvragen beperken fietsen en lopen nooit tegelijk`() {
+        val trip = Trip(at("07:20"), at("08:28"), access = 12, egress = 14)
+        assertEquals(listOf(360 to null, 540 to null, null to 420, null to 660), followUps(trip))
+        assertEquals(emptyList<Pair<Int?, Int?>>(), followUps(Trip(at("07:20"), at("08:28"), access = 4, egress = 3)))
+    }
+
+    /** The whole search as the app does it, with saved answers instead of the internet. */
+    @Test fun `hele zoektocht - vindt alkmaar noord zelf`() = runBlocking {
+        val asked = mutableListOf<String>()
+        val web = Fetch { url, _ ->
+            asked += url
+            when {
+                "pageCursor" in url -> "{}"
+                "maxPreTransitTime=1800" in url && "maxPostTransitTime" !in url -> read("plan_alkmaar.json")
+                "maxPreTransitTime=300&" in url -> read("plan_alkmaar_kort.json")
+                else -> "{}"
+            }
+        }
+        val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), bike = true)
+        assertEquals(4, asked.size) // first answer, next page, at most 5 and at most 7 min cycling
+        assertTrue(asked.none { "maxPreTransitTime=1800" !in it && "maxPostTransitTime" in it })
+        val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Amsterdam"), at("07:00"), trips, extra = 3).compute()!!
+        assertEquals("06:00 Fietsen naar Alkmaar Noord", plan.lines()[0])
     }
 
     @Test fun `plekken zoeken - soort en plaats, buitenland eruit`() {

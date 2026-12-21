@@ -15,14 +15,19 @@ internal val json = Json { ignoreUnknownKeys = true }
 internal fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 internal fun coord(d: Double) = String.format(Locale.ROOT, "%.6f", d)
 
+/** GET → body; a test can answer with saved files instead of the internet. */
+fun interface Fetch {
+    suspend fun get(url: String, service: String): String
+}
+
 /**
  * Tiny HTTPS client. Connections are not closed after a request, so Android reuses them:
  * that saves a new secure handshake for every letter you type in a search.
  */
-class Http(private val userAgent: String) {
+class Http(private val userAgent: String) : Fetch {
 
     /** GET → body. Every failure becomes an IOException with a message for the screen; [service] says who failed. */
-    suspend fun get(url: String, service: String): String = withContext(Dispatchers.IO) {
+    override suspend fun get(url: String, service: String): String = withContext(Dispatchers.IO) {
         val (code, body) = try {
             val c = open(url, 20_000)
             val code = c.responseCode
