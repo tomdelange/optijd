@@ -1,0 +1,63 @@
+# Optijd — plan van aanpak
+
+Optijd maakt automatisch een opsta-/vertreklijstje: jij zegt **waar** je **hoe laat** moet zijn,
+de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-treinen.
+
+## Hoe het rekent (voorbeeld: je lijstje van school 09:00)
+
+```
+ Moet er zijn: School 09:00
+   │  − laatste stuk (station → school) 30 min  (+ marge)
+   ▼
+ Trein moet aankomen vóór 08:30  ──►  NS: laatste trein die past = 07:20 → 08:28
+   │  − 10 min   07:10  Fietsen
+   │  −  5 min   07:05  Naar beneden
+   │  − 10 min   06:55  Tanden/WC
+   │  − 25 min   06:30  Aankleden
+   │  − 20 min   06:10  Opstaan  ⏰
+```
+
+## Keuzes (gemaakt op 2026-12-21)
+
+| Onderwerp | Keuze |
+|---|---|
+| Naam | **Optijd** (`nl.optijd`) |
+| Techniek | Kotlin + Jetpack Compose, Material 3 |
+| Kleuren | Material You (wallpaper), donker/licht volgt systeem |
+| Bouwen | lokaal (JDK 21 + Android SDK in home-map) + GitHub Actions |
+| Installeren | privé repo → GitHub Releases → downloaden via telefoonbrowser |
+| Projectmap | `SynologyDrive/project's/Plan app` |
+| Vertrekpunt | opgeslagen plekken; GPS kiest automatisch de dichtstbijzijnde |
+| Treinkeuze | automatisch laatste trein die past, knop voor eerder/later |
+| Marge | instelbaar (per plek of sjabloon), standaard 0 |
+| Per keer aanpassen | ja, los van het sjabloon |
+| Wekker | wekker zetten in de klok-app (één tik) |
+| Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
+
+## Code-opbouw
+
+```
+app/src/main/kotlin/nl/optijd/
+ ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
+ ├─ engine/   Planner: rekent terug            — puur Kotlin, getest met de 3 papieren lijstjes
+ ├─ data/     opslag (JSON) + NS-client        — geen extra libraries
+ └─ ui/       schermen + thema
+```
+
+Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok los uitbreidbaar.
+
+## Fases
+
+- [x] **0. Fundament** — tools, privé repo, lege app, GitHub bouwt + publiceert ondertekende APK
+- [ ] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
+- [ ] **2. Schermen** — sjabloon-editor (stappen, volgorde, tussentijden), plekken, plan-scherm
+- [ ] **3. NS** — API-key, stations zoeken, treinen ophalen, beste trein + wisselen
+- [ ] **4. Locatie** — GPS kiest dichtstbijzijnde opgeslagen plek
+- [ ] **5. Wekker** — wekker zetten in klok-app
+- [ ] **6. Extra's** — live vertraging, terugkerende plannen, agenda
+
+## Release maken
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0   # GitHub bouwt en zet Optijd-v0.2.0.apk bij Releases
+```
