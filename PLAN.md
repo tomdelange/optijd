@@ -31,7 +31,8 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Treindata | **Transitous** (gratis, open, geen account; NS-portaal lukte niet). Voorwaarden: open-source, User-Agent met repo-URL, bronvermelding in de app, < 720 planverzoeken/dag |
 | Projectmap | `SynologyDrive/project's/Plan app` |
 | Vertrekpunt | **automatische suggestie** bij openen: opgeslagen plek waar je bent (binnen 300 m), anders **Hier (GPS)**; altijd zelf te wijzigen (blijft dan staan, link "Automatisch kiezen" terug) |
-| Treinkeuze | automatisch laatste trein die past, knop ‹ › voor eerder/later; instelling **"Liever direct"**: trein zonder overstap als die hooguit N min (standaard 15) eerder gaat |
+| Treinkeuze | automatisch **zo lang mogelijk slapen, maar elke minuut fietsen/lopen telt als een minuut eerder weg** (naar de halte, aan het eind, of de hele reis); knop ‹ › voor eerder/later; instelling **"Liever direct"**: reis zonder overstap als die hooguit N min (standaard 15) eerder gaat |
+| Dichterbij station (v0.7.1) | Transitous weegt alleen "later weg" en "minder overstappen" en laat "zelfde trein vanaf een dichter station, 1 min eerder weg" weg. Daarom: heeft de beste reis ≥ 6 min fietsen/lopen aan begin of eind, dan een 2e zoekvraag met hooguit de helft daarvan. Reizen die > 2 uur te vroeg zijn of > 2× de snelste + 30 min duren vallen af |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
@@ -82,5 +83,5 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 ## Release maken
 
 ```sh
-git tag v0.7.0 && git push origin v0.7.0   # GitHub bouwt en zet optijd-v0.7.0.apk bij Releases
+git tag v0.7.1 && git push origin v0.7.1   # GitHub bouwt en zet optijd-v0.7.1.apk bij Releases
 ```

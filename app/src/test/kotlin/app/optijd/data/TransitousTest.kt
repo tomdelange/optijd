@@ -1,5 +1,6 @@
 package app.optijd.data
 
+import app.optijd.engine.Planner
 import app.optijd.engine.compute
 import app.optijd.model.Destination
 import app.optijd.model.HitKind
@@ -10,6 +11,7 @@ import app.optijd.model.PlanInput
 import app.optijd.model.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -82,7 +84,7 @@ class TransitousTest {
 
     /** Address to address: a street in Amersfoort → Padualaan 99, Utrecht. */
     @Test fun `deur tot deur - met de bus via een tussenhalte`() {
-        val all = combine(parsePlan(read("plan_addr.json"), zone).trips)
+        val all = combine(parsePlan(read("plan_addr.json"), zone).trips, at("08:40"))
         val bus = all[0]
         assertEquals(listOf("203"), bus.rides.map { it.name })
         assertEquals("Bus", bus.label)
@@ -107,7 +109,7 @@ class TransitousTest {
     }
 
     @Test fun `dichtbij - gewoon fietsen is het laatst vertrekken`() {
-        val all = combine(parsePlan(read("plan_near.json"), zone).trips)
+        val all = combine(parsePlan(read("plan_near.json"), zone).trips, at("09:00"))
         assertEquals(7, all.size)
         val bike = all.last()
         assertTrue(bike.rides.isEmpty())
@@ -115,6 +117,26 @@ class TransitousTest {
         val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Station"), at("09:00"), all).compute()!!
         assertEquals(listOf("08:45 Fietsen naar Station", "09:00 Station"), plan.lines())
         assertEquals(15, plan.items[0].minutes)
+    }
+
+    /**
+     * 600 m from Alkmaar Noord → Amsterdam C at 07:00. Transitous's own answer: cycle 9 min to Alkmaar for the IC28,
+     * because you leave 1 min later. Asked again with at most 5 min cycling: the same IC28 from Alkmaar Noord.
+     */
+    @Test fun `dichter station - zelfde trein, minder fietsen`() {
+        val normal = parsePlan(read("plan_alkmaar.json"), zone).trips
+        val first = normal[Planner.bestTrip(normal, at("07:00"))!!]
+        assertEquals("Alkmaar", first.rides[0].from)
+        assertEquals(9, first.access)
+        assertEquals(300, half(first.access)) // second search: at most 5 min cycling
+        assertNull(half(5)) // short already: no second search
+
+        val all = combine(normal + parsePlan(read("plan_alkmaar_kort.json"), zone).trips, at("07:00"))
+        assertTrue(all.all { it.arrive.isAfter(at("05:00")) }) // nothing from the night before
+        assertTrue(all.none { it.doorMinutes > 120 }) // no 4 hours waiting in Alkmaar
+        val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Amsterdam"), at("07:00"), all, extra = 3).compute()!!
+        assertEquals(listOf("06:00 Fietsen naar Alkmaar Noord", "06:07 Trein", "06:51 Lopen naar Amsterdam", "07:00 Amsterdam"), plan.lines())
+        assertEquals("IC28", plan.items[1].trip!!.rides.single().name)
     }
 
     @Test fun `plekken zoeken - soort en plaats, buitenland eruit`() {

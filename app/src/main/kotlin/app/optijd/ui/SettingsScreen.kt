@@ -57,7 +57,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater) = Screen("Instel
     fun set(change: (Settings) -> Settings) = edit { it.copy(settings = change(it.settings)) }
 
     Section(title = "Welke reis?") {
-        Choice("Laatste die past", "Zo lang mogelijk slapen", !s.preferDirect) { set { it.copy(preferDirect = false) } }
+        Choice("Zo lang mogelijk slapen", "Elke minuut fietsen of lopen telt als een minuut eerder weg", !s.preferDirect) { set { it.copy(preferDirect = false) } }
         Choice(
             "Liever direct", "Een reis zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
             s.preferDirect,

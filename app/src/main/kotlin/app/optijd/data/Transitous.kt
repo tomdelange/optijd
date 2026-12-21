@@ -1,5 +1,6 @@
 package app.optijd.data
 
+import app.optijd.engine.Planner
 import app.optijd.engine.TrainSource
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
@@ -7,6 +8,8 @@ import app.optijd.model.Ride
 import app.optijd.model.Spot
 import app.optijd.model.Trip
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -24,22 +27,24 @@ class Transitous(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : TrainSource {
 
-    override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip> {
+    override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip> = coroutineScope {
         val time = arriveBy.atZone(zone).toOffsetDateTime().toString()
         val way = if (bike) "BIKE" else "WALK"
-        val query = "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(time)}&arriveBy=true" +
-            "&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=1800&postTransitModes=WALK&directModes=$way"
-        val first = parsePlan(http.get(query, NAME), zone)
+        fun query(maxPre: Int = 1800, maxPost: Int? = null) =
+            "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(time)}&arriveBy=true" +
+                "&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=$maxPre&postTransitModes=WALK" +
+                (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
+
+        val first = parsePlan(http.get(query(), NAME), zone)
         // One page more: trips that arrive a bit later, so ‹ › can show them. Not needed to make the list.
-        val later = first.next?.let { cursor ->
-            try {
-                parsePlan(http.get("$query&pageCursor=${enc(cursor)}", NAME), zone).trips
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                null
-            }
-        }.orEmpty()
-        return combine(first.trips + later)
+        val later = first.next?.let { cursor -> async { orNull { parsePlan(http.get("${query()}&pageCursor=${enc(cursor)}", NAME), zone).trips } } }
+        // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
+        // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with at most half of it.
+        val best = Planner.bestTrip(first.trips, arriveBy)?.let(first.trips::get)
+        val pre = best?.let { half(it.access) }
+        val post = best?.let { half(it.egress) }
+        val closer = if (pre == null && post == null) null else async { orNull { parsePlan(http.get(query(pre ?: 1800, post), NAME), zone).trips } }
+        combine(first.trips + later?.await().orEmpty() + closer?.await().orEmpty(), arriveBy)
     }
 
     /** Places (schools, shops), stops and addresses by name: OpenStreetMap data. */
@@ -49,8 +54,20 @@ class Transitous(
     private companion object {
         const val NAME = "Transitous"
         fun point(s: Spot) = "${coord(s.lat)},${coord(s.lon)}"
+
+        /** An extra answer that is nice to have: a failure just leaves it out. */
+        suspend fun <T> orNull(block: suspend () -> T): T? = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 }
+
+/** Limit for the second search, in seconds: half of [minutes] cycling/walking (rounded up), when that is 6 or more. */
+internal fun half(minutes: Int): Int? = if (minutes >= 6) (minutes + 1) / 2 * 60 else null
 
 // ---- Parsing: plain functions, tested against saved answers (TransitousTest). ----
 
@@ -148,9 +165,17 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
     return Page((dto.itineraries + dto.direct).mapNotNull { trip(it.legs) }, dto.nextPageCursor)
 }
 
-/** Both pages in one list, without doubles, in the order you would leave the door. */
-internal fun combine(trips: List<Trip>): List<Trip> =
-    trips.distinctBy { Triple(it.start, it.arrive, it.rides.map(Ride::name)) }.sortedWith(compareBy({ it.start }, { it.arrive }))
+/**
+ * All answers in one list, in the order you would leave the door. Left out: doubles, trips that are there more than
+ * 2 hours early (a limited search can go back to the night before) and detours (over twice the quickest + 30 min).
+ */
+internal fun combine(trips: List<Trip>, arriveBy: LocalDateTime): List<Trip> {
+    val useful = trips.filter { it.arrive.isAfter(arriveBy.minusHours(2)) }
+    val quickest = useful.minOfOrNull(Trip::doorMinutes) ?: return emptyList()
+    return useful.filter { it.doorMinutes <= 2 * quickest + 30 }
+        .distinctBy { Triple(it.start, it.arrive, it.rides.map(Ride::name)) }
+        .sortedWith(compareBy({ it.start }, { it.arrive }))
+}
 
 private val nearby = setOf("NL", "BE", "DE")
 private fun MatchDto.rail() = modes.any { "RAIL" in it || it == "LONG_DISTANCE" || it == "SUBURBAN" }

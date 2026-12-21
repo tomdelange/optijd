@@ -120,6 +120,12 @@ data class Trip(
     val start: LocalDateTime get() = depart.minusMinutes(access.toLong())
     val rideEnd: LocalDateTime get() = arrive.minusMinutes(egress.toLong())
     val minutes get() = Duration.between(depart, rideEnd).toMinutes().toInt()
+
+    /** Door to door, in minutes. */
+    val doorMinutes get() = Duration.between(start, arrive).toMinutes().toInt()
+
+    /** Minutes you cycle or walk yourself: to the first stop and from the last, or the whole way. */
+    val ownMinutes get() = if (rides.isEmpty()) doorMinutes else access + egress
     val label get() = rides.firstOrNull()?.kind ?: "Trein"
     val live get() = rides.any { it.live }
 

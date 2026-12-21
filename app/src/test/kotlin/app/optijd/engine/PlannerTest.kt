@@ -22,10 +22,10 @@ class PlannerTest {
     private fun at(hhmm: String): LocalDateTime = LocalDateTime.of(day, LocalTime.parse(hhmm))
     private fun Plan.lines() = items.map { "${it.time.toLocalTime()} ${it.label}" }
 
-    /** Cycle [access] min to Amersfoort, train [dep]–[rideEnd] to Utrecht, then walk [egress] min. */
-    private fun trip(dep: String, rideEnd: String, access: Int = 10, egress: Int = 30, transfers: Int = 0) = Trip(
+    /** Cycle [access] min to [from], train [dep]–[rideEnd] to Utrecht, then walk [egress] min. */
+    private fun trip(dep: String, rideEnd: String, access: Int = 10, egress: Int = 30, transfers: Int = 0, from: String = "Amersfoort") = Trip(
         at(dep), at(rideEnd).plusMinutes(egress.toLong()), transfers,
-        listOf(Ride("REGIONAL_RAIL", "IC", from = "Amersfoort", to = "Utrecht", depart = at(dep), arrive = at(rideEnd))),
+        listOf(Ride("REGIONAL_RAIL", "IC", from = from, to = "Utrecht", depart = at(dep), arrive = at(rideEnd))),
         access, egress,
     )
 
@@ -83,6 +83,18 @@ class PlannerTest {
         assertEquals("07:07 Lopen naar Amersfoort", "${leave.time.toLocalTime()} ${leave.label}")
         assertEquals(13, leave.minutes)
         assertEquals(at("06:07"), plan.wakeUp)
+    }
+
+    @Test fun `kort fietsen naar een dichter station wint van ver fietsen`() {
+        val far = trip("07:54", "08:30", access = 14, egress = 5, from = "Alkmaar") // weg 07:40, 19 min zelf
+        val near = trip("07:37", "08:30", access = 2, egress = 5, transfers = 1, from = "Alkmaar Noord") // weg 07:35, 7 min zelf
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(near, far))!!
+        assertEquals(0, plan.tripIndex) // 12 min minder fietsen is 5 min eerder weg waard
+        assertEquals("07:35 Fietsen naar Alkmaar Noord", plan.lines()[4])
+
+        // ...maar niet als je er 18 min eerder voor weg moet
+        val early = trip("07:24", "08:30", access = 2, egress = 5, transfers = 1, from = "Alkmaar Noord")
+        assertEquals(1, Planner.bestTrip(listOf(early, far), at("09:00")))
     }
 
     @Test fun `marge van 5 min kiest een eerdere trein`() {

@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 
 /**
  * Counts back from "moet er zijn om [arriveBy]":
- * deadline (minus margin) → latest trip that is at the door in time → leave home → each step of the routine.
+ * deadline (minus margin) → best trip that is at the door in time (late, little cycling) → leave home → each step.
  * Pure Kotlin, no Android: tested against the handwritten lists in PlannerTest.
  */
 object Planner {
@@ -24,16 +24,24 @@ object Planner {
     fun deadline(dest: Destination, arriveBy: LocalDateTime): LocalDateTime =
         arriveBy.minusMinutes(dest.marginMinutes.toLong())
 
+    /** When you leave the door for [trip]: with a vehicle you also need [extra] minutes on the station. */
+    fun leave(trip: Trip, extra: Int = 0): LocalDateTime =
+        if (trip.rides.isEmpty()) trip.start else trip.start.minusMinutes(extra.toLong())
+
     /**
-     * Index of the trip to take ([trips] sorted by when you leave): the latest one that is at the door in time.
+     * Index of the trip to take, among those at the door in time. As late as possible, but every minute of cycling
+     * or walking counts as leaving a minute earlier: 2 min to Alkmaar Noord beats 14 min to Alkmaar for the same
+     * train, even if you leave a few minutes earlier for it (up to 12). Equal: the one you leave for latest.
      * With [preferDirect] = N, a trip without transfers wins if you leave for it at most N minutes earlier.
      */
-    fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null): Int? {
-        fun fits(i: Int) = !trips[i].arrive.isAfter(deadline)
-        val latest = trips.indices.lastOrNull(::fits) ?: return null
-        if (preferDirect == null || trips[latest].transfers == 0) return latest
-        val earliest = trips[latest].start.minusMinutes(preferDirect.toLong())
-        return (latest downTo 0).firstOrNull { fits(it) && trips[it].transfers == 0 && !trips[it].start.isBefore(earliest) } ?: latest
+    fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null, extra: Int = 0): Int? {
+        val fitting = trips.indices.filter { !trips[it].arrive.isAfter(deadline) }
+        fun at(i: Int) = leave(trips[i], extra)
+        val order = compareBy<Int>({ at(it).minusMinutes(trips[it].ownMinutes.toLong()) }, ::at, { -trips[it].transfers })
+        val best = fitting.maxWithOrNull(order) ?: return null
+        if (preferDirect == null || trips[best].transfers == 0) return best
+        val earliest = at(best).minusMinutes(preferDirect.toLong())
+        return fitting.filter { trips[it].transfers == 0 && !at(it).isBefore(earliest) }.maxWithOrNull(order) ?: best
     }
 
     /**
@@ -51,25 +59,25 @@ object Planner {
         extra: Int = 0,
     ): Plan? {
         val deadline = deadline(dest, arriveBy)
-        val index = (pick ?: bestTrip(trips, deadline, preferDirect))?.takeIf { it in trips.indices } ?: return null
+        val index = (pick ?: bestTrip(trips, deadline, preferDirect, extra))?.takeIf { it in trips.indices } ?: return null
         val trip = trips[index]
         val way = if (bike) "Fietsen" else "Lopen"
         val tail = mutableListOf<PlanItem>()
-        val leave: LocalDateTime
+        val door: LocalDateTime
 
         if (trip.rides.isEmpty()) { // just cycling/walking there
-            leave = trip.depart
-            tail += PlanItem(leave, "$way naar ${dest.name}", trip.minutes, Kind.LEAVE)
+            door = leave(trip)
+            tail += PlanItem(door, "$way naar ${dest.name}", trip.minutes, Kind.LEAVE)
         } else {
             val toFirst = trip.access + extra
-            leave = trip.depart.minusMinutes(toFirst.toLong())
-            tail += PlanItem(leave, "$way naar ${trip.rides[0].from}", toFirst, Kind.LEAVE)
+            door = leave(trip, extra)
+            tail += PlanItem(door, "$way naar ${trip.rides[0].from}", toFirst, Kind.LEAVE)
             tail += PlanItem(trip.depart, trip.label, trip.minutes, Kind.TRAIN, until = trip.rideEnd, trip = trip)
             if (trip.egress > 0) tail += PlanItem(trip.rideEnd, "Lopen naar ${dest.name}", trip.egress, Kind.LEG)
         }
         tail += PlanItem(arriveBy, dest.name, null, Kind.ARRIVE)
 
-        var t = leave
+        var t = door
         val head = steps.asReversed().map { s ->
             t = t.minusMinutes(s.minutes.toLong())
             PlanItem(t, s.name, s.minutes, Kind.STEP, stepId = s.id)
