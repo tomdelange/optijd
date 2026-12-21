@@ -116,6 +116,16 @@ class PlannerTest {
         assertEquals(1, Planner.bestTrip(trips, Planner.trainDeadline(school, at("09:00")), preferDirect = 60))
     }
 
+    @Test fun `automatisch de plek kiezen waar je bent`() {
+        val home = thuis.copy(lat = 52.1532, lon = 5.3762)
+        val club = Place(2, "Sportclub", lat = 52.1600, lon = 5.3900)
+        val places = listOf(home, club, Place(3, "Zonder locatie"))
+        assertEquals(home, nearestPlace(places, 52.1540, 5.3770)) // ~100 m from home
+        assertEquals(club, nearestPlace(places, 52.1598, 5.3897))
+        assertNull(nearestPlace(places, 52.1700, 5.4100)) // a few km away: "Hier"
+        assertEquals(1112.0, distanceMeters(52.0, 5.0, 52.01, 5.0), 2.0)
+    }
+
     @Test fun `over middernacht terugrekenen`() {
         val sport = Destination(3, "Nacht", byTrain = false, travelMinutes = 15)
         val plan = Planner.plan(ochtend, thuis, sport, at("00:30"))!!

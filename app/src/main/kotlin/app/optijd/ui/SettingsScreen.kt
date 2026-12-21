@@ -47,6 +47,13 @@ fun SettingsScreen(data: AppData, edit: Edit, version: String) = Screen("Instell
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    Section(title = "Vanaf Hier (GPS)") {
+        StepperRow("Extra op het station", s.hereExtraMinutes, step = 1) { m -> set { it.copy(hereExtraMinutes = m) } }
+        Text(
+            "Transitous rekent fietsen of lopen tot de vertrektijd. Dit is erbovenop: fiets stallen en naar het perron.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     Section(title = "Over optijd") {
         Link("Reisinfo: Transitous", "Gratis en open reisinformatie — bekijk de bronnen", SOURCES)
         Link("Transitous steunen", "Doneer aan het project dat de reisinfo levert", "https://transitous.org/donate/")

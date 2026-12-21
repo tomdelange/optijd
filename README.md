@@ -26,6 +26,12 @@ Reisinformatie komt van [Transitous](https://transitous.org), een gratis open re
 van vrijwilligers. Zie [hun bronnen](https://transitous.org/sources/) (o.a. OpenOV/NDOV en
 © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers).
 
+## Privacy
+
+Alles wat je invult blijft op je telefoon. Naar Transitous gaan alleen de zoekvragen en de
+stations (of, bij "Hier", je GPS-punt) die nodig zijn om reizen te vinden. Je locatie wordt
+alleen gebruikt terwijl de app open is.
+
 ## Licentie
 
 [GPL-3.0](LICENSE): je mag de code gebruiken en aanpassen, maar wie een eigen versie verspreidt,

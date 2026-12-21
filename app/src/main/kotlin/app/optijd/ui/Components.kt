@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -91,10 +92,10 @@ fun Section(
 
 /** Label on the left, − n min + on the right. */
 @Composable
-fun StepperRow(label: String, value: Int, onChange: (Int) -> Unit) =
+fun StepperRow(label: String, value: Int, step: Int = 5, onChange: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        MinuteStepper(value, onChange, title = label)
+        MinuteStepper(value, onChange, title = label, step = step)
     }
 
 /** − 25 min +  : each tap 5 min; tap the number to type it. */
@@ -165,6 +166,8 @@ fun <T> Picker(
     addLabel: String? = null,
     onAdd: () -> Unit = {},
     onDelete: ((T) -> Unit)? = null,
+    canDelete: (T) -> Boolean = { true },
+    icon: (T) -> ImageVector? = { null },
 ) {
     var open by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<T?>(null) }
@@ -173,6 +176,7 @@ fun <T> Picker(
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    selected?.let(icon)?.let { Icon(it, null, Modifier.padding(end = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary) }
                     Text(
                         selected?.let(name) ?: "Kies…", Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -186,7 +190,8 @@ fun <T> Picker(
                 DropdownMenuItem(
                     text = { Text(name(item)) },
                     onClick = { onSelect(item); open = false },
-                    trailingIcon = onDelete?.let { { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, "Verwijderen") } } },
+                    leadingIcon = icon(item)?.let { { Icon(it, null) } },
+                    trailingIcon = onDelete?.takeIf { canDelete(item) }?.let { { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, "Verwijderen") } } },
                 )
             }
             if (addLabel != null) {

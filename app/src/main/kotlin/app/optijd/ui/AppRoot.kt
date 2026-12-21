@@ -17,11 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.optijd.data.Store
-import app.optijd.engine.StationSearch
+import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -33,10 +34,11 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Bottom bar with four tabs; each tab is one screen. */
 @Composable
-fun AppRoot(store: Store, trains: TrainSource, stations: StationSearch, version: String) = CompositionLocalProvider(LocalStations provides stations) {
+fun AppRoot(store: Store, trains: TrainSource, search: PlaceSearch, version: String) = CompositionLocalProvider(LocalSearch provides search) {
     val data by store.data.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.Plan) }
     val snack = remember { SnackbarHostState() }
+    val tabs = rememberSaveableStateHolder() // each tab keeps its choices while you visit another
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
@@ -48,11 +50,13 @@ fun AppRoot(store: Store, trains: TrainSource, stations: StationSearch, version:
         },
     ) { inner ->
         Box(Modifier.padding(inner).consumeWindowInsets(inner)) {
-            when (tab) {
-                Tab.Plan -> PlanScreen(data, store::update, trains, snack)
-                Tab.Templates -> TemplatesScreen(data, store::update)
-                Tab.Places -> PlacesScreen(data, store::update)
-                Tab.Settings -> SettingsScreen(data, store::update, version)
+            tabs.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    Tab.Plan -> PlanScreen(data, store::update, trains, snack)
+                    Tab.Templates -> TemplatesScreen(data, store::update)
+                    Tab.Places -> PlacesScreen(data, store::update)
+                    Tab.Settings -> SettingsScreen(data, store::update, version)
+                }
             }
         }
     }

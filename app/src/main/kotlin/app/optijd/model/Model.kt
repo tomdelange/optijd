@@ -26,7 +26,11 @@ data class Station(val code: String, val name: String, val lat: Double? = null, 
     val picked get() = code.isNotEmpty()
 }
 
-/** Where you leave from, e.g. "Thuis": 10 min fietsen to your station. */
+/**
+ * Where you leave from, e.g. "Thuis": 10 min fietsen to your station.
+ * [lat]/[lon] = where the place is (to pick it automatically when you are there), [locationLabel] e.g. "Stationsplein 1, Amersfoort".
+ * The special place [HERE] is your GPS position: Transitous then picks the station and the way there.
+ */
 @Serializable
 data class Place(
     val id: Long,
@@ -36,7 +40,22 @@ data class Place(
     val travelLabel: String = "Fietsen",
     val lat: Double? = null,
     val lon: Double? = null,
-)
+    val locationLabel: String = "",
+) {
+    val here get() = id == HERE
+
+    companion object {
+        const val HERE = -1L
+    }
+}
+
+/** A search result: a stop (with its Transitous [id]) or an address/place (id may be empty). [area] = town. */
+data class Hit(val id: String, val name: String, val area: String, val lat: Double, val lon: Double, val kind: HitKind) {
+    fun station() = Station(id, name, lat, lon)
+    val label get() = if (area.isEmpty() || name.contains(area)) name else "$name, $area"
+}
+
+enum class HitKind { TRAIN, STOP, ADDRESS }
 
 /**
  * Where you have to be.
@@ -84,8 +103,9 @@ data class Ride(
 }
 
 /**
- * A connection door-to-door between two stations: leave by [depart], there at [arrive]
- * (both on the safe side: earliest departure, latest arrival). [rides] is empty for hand-made trips.
+ * A connection: the first vehicle leaves at [depart], you are there at [arrive] (both on the safe side:
+ * earliest departure, latest arrival). [access] = minutes cycling/walking before the first vehicle, when
+ * starting from a GPS point. [rides] is empty for hand-made trips.
  */
 @Serializable
 data class Trip(
@@ -93,6 +113,7 @@ data class Trip(
     val arrive: LocalDateTime,
     val transfers: Int = 0,
     val rides: List<Ride> = emptyList(),
+    val access: Int = 0,
 ) {
     val minutes get() = Duration.between(depart, arrive).toMinutes().toInt()
     val label get() = rides.firstOrNull()?.kind ?: "Trein"

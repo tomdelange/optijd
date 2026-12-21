@@ -7,6 +7,10 @@
     <!-- Trips and stations from Transitous. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- "Hier" and picking the place you are at; asked when the plan screen first opens. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <application
         android:name=".OptijdApp"
         android:allowBackup="true"

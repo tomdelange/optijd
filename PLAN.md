@@ -29,7 +29,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de echte t
 | Licentie | GPL-3.0; commits met anoniem GitHub-adres |
 | Treindata | **Transitous** (gratis, open, geen account; NS-portaal lukte niet). Voorwaarden: open-source, User-Agent met repo-URL, bronvermelding in de app, < 720 planverzoeken/dag |
 | Projectmap | `SynologyDrive/project's/Plan app` |
-| Vertrekpunt | huidige locatie van de telefoon (GPS), of zelf een plek als "Thuis" met locatie aangeven |
+| Vertrekpunt | **automatische suggestie** bij openen: opgeslagen plek waar je bent (binnen 300 m), anders **Hier (GPS)**; altijd zelf te wijzigen (blijft dan staan, link "Automatisch kiezen" terug) |
 | Treinkeuze | automatisch laatste trein die past, knop ‹ › voor eerder/later; instelling **"Liever direct"**: trein zonder overstap als die hooguit N min (standaard 15) eerder gaat |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
@@ -46,7 +46,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de echte t
 | Volgorde stappen | slepen aan handvat ≡ |
 | Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
 | Vervoer | alle OV (trein, bus, tram, metro, pont), **onbeperkt** overstappen |
-| Station kiezen | typen → suggesties van Transitous (treinstations bovenaan) → tikken |
+| Station kiezen | eigen **zoekscherm** (zoekbalk boven, lijst direct eronder; 🚆 station / 🚌 halte; Enter = bovenste) — v0.5 verloor getypte namen |
+| Locatie van een plek | knop **"Ik ben nu hier"** (GPS + adres erbij) én **adres zoeken** |
+| Vanaf Hier | Transitous rekent fietsen/lopen en kiest zelf het station; per keer **Fiets / Lopen**; + instelbare extra tijd op het station (standaard 3 min: fiets stallen, naar perron) |
+| GPS | gewone LocationManager (geen Google-bibliotheken); toestemming gevraagd bij eerste keer openen |
 | Treinregel | standaard `1 overstap · +3 min` (of `op tijd` / `nog geen live-info`) + pijltje ⌄; uitgeklapt per rit: naam + spoor, vertraging, overstap (station + minuten), richting |
 | Veilig rekenen | vertrek volgens dienstregeling (vertraging kan inlopen), aankomst = de laatste van dienstregeling/live |
 
@@ -68,11 +71,11 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
 - [x] **2. Schermen** — planscherm, sjabloon-editor (slepen, −/+), plekken + bestemmingen, wekker-knop
 - [x] **3. Treinen** — Transitous: stations zoeken, treinen ophalen, beste trein + wisselen, bronvermelding, Instellingen-tab
-- [ ] **4. Locatie** — huidige locatie via GPS; locatie van "Thuis" aangeven
+- [x] **4. Locatie** — automatische suggestie vanaf waar, "Hier (GPS)" met fiets/lopen, locatie van plekken, nieuw zoekscherm
 - [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
 
 ## Release maken
 
 ```sh
-git tag v0.5.0 && git push origin v0.5.0   # GitHub bouwt en zet optijd-v0.5.0.apk bij Releases
+git tag v0.6.0 && git push origin v0.6.0   # GitHub bouwt en zet optijd-v0.6.0.apk bij Releases
 ```

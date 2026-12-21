@@ -12,9 +12,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** Choices on the Instellingen tab. [preferDirect]: a train without transfers may leave up to [preferDirectMinutes] earlier. */
+/**
+ * Choices on the Instellingen tab. [preferDirect]: a train without transfers may leave up to [preferDirectMinutes] earlier.
+ * From "Hier" (GPS): [hereBike] cycle or walk to the station, plus [hereExtraMinutes] to park and reach the platform.
+ */
 @Serializable
-data class Settings(val preferDirect: Boolean = false, val preferDirectMinutes: Int = 15) {
+data class Settings(
+    val preferDirect: Boolean = false,
+    val preferDirectMinutes: Int = 15,
+    val hereBike: Boolean = true,
+    val hereExtraMinutes: Int = 3,
+    val askedLocation: Boolean = false,
+) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
 }

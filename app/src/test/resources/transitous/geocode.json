@@ -13,7 +13,12 @@
    "REGIONAL_RAIL",
    "BUS"
   ],
-  "importance": 0.016586635261774063
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -26,7 +31,12 @@
    "REGIONAL_RAIL",
    "BUS"
   ],
-  "importance": 0.003718620864674449
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -39,7 +49,12 @@
    "REGIONAL_RAIL",
    "BUS"
   ],
-  "importance": 0.005564708728343248
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -51,7 +66,12 @@
   "modes": [
    "BUS"
   ],
-  "importance": 1.1194729268027004e-05
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -63,7 +83,12 @@
   "modes": [
    "BUS"
   ],
-  "importance": 0.0002966922183986753
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -75,7 +100,12 @@
   "modes": [
    "BUS"
   ],
-  "importance": 0.0003655470791272819
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -87,7 +117,12 @@
   "modes": [
    "BUS"
   ],
-  "importance": 2.9699385777348652e-05
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -99,7 +134,12 @@
   "modes": [
    "BUS"
   ],
-  "importance": 0.00030638754833489656
+  "areas": [
+   {
+    "name": "Amersfoort",
+    "default": true
+   }
+  ]
  },
  {
   "type": "STOP",
@@ -111,6 +151,6 @@
   "modes": [
    "BUS"
   ],
-  "importance": 0.0
+  "areas": []
  }
 ]

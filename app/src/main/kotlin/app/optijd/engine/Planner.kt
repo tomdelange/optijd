@@ -60,8 +60,11 @@ object Planner {
             index = (pick ?: bestTrip(trips, deadline, preferDirect))?.takeIf { it in trips.indices } ?: return null
             val trip = trips[index]
             late = trip.arrive.isAfter(deadline)
-            leave = trip.depart.minusMinutes(from.toStationMinutes.toLong())
-            tail += PlanItem(leave, from.travelLabel, from.toStationMinutes, Kind.LEAVE)
+            // From a saved place: your own minutes to your station. From GPS: Transitous' bike/walk + extra on the station.
+            val toTrain = from.toStationMinutes + trip.access
+            leave = trip.depart.minusMinutes(toTrain.toLong())
+            val label = if (from.station == null && trip.rides.isNotEmpty()) "${from.travelLabel} naar ${trip.rides[0].from}" else from.travelLabel
+            tail += PlanItem(leave, label, toTrain, Kind.LEAVE)
             tail += PlanItem(trip.depart, trip.label, trip.minutes, Kind.TRAIN, until = trip.arrive, trip = trip)
             if (dest.travelMinutes > 0) tail += PlanItem(trip.arrive, "Naar ${dest.name}", dest.travelMinutes, Kind.LEG)
         } else {

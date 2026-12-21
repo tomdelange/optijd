@@ -2,6 +2,8 @@ package app.optijd.data
 
 import app.optijd.engine.compute
 import app.optijd.model.Destination
+import app.optijd.model.HitKind
+import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
 import app.optijd.model.Step
@@ -62,8 +64,31 @@ class TransitousTest {
     @Test fun `stations zoeken - treinstations eerst, buitenland eruit`() {
         val found = parseStations(read("geocode.json"))
         assertEquals(listOf("Amersfoort Centraal", "Amersfoort Vathorst", "Amersfoort Schothorst"), found.take(3).map { it.name })
-        assertEquals("de-DELFI_000008400055", found[0].code)
-        assertTrue(found[0].picked)
+        assertEquals("de-DELFI_000008400055", found[0].id)
+        assertEquals(HitKind.TRAIN, found[0].kind)
+        assertEquals(HitKind.STOP, found[3].kind)
+        assertEquals("Amersfoort", found[0].area)
+        assertTrue(found[0].station().picked)
         assertTrue(found.none { it.name == "Amersfoort Road" })
+    }
+
+    @Test fun `adres bij je locatie`() {
+        val address = parseHits(read("reverse.json")).first { it.kind == HitKind.ADDRESS }
+        assertEquals("Stationsplein 1A, Amersfoort", address.label)
+    }
+
+    @Test fun `vanaf gps - fietsen is geen rit maar aanlooptijd`() {
+        val trip = parsePlan(read("plan_bike.json"), zone).trips[0]
+        assertEquals(5, trip.access) // 5 min cycling to Amersfoort Schothorst
+        assertEquals(at("07:04"), trip.depart) // the train, not the start of the bike ride
+        assertEquals(listOf("REGIONAL_RAIL"), trip.rides.map { it.mode })
+
+        // From "Hier" with 3 min extra on the station: leave 8 min before the train.
+        val here = Place(Place.HERE, "Hier", toStationMinutes = 3, travelLabel = "Fietsen")
+        val plan = PlanInput(1, emptyList(), here, Destination(1, "College"), at("08:00"), listOf(trip), pick = 0).compute()!!
+        val leave = plan.items.first { it.kind == Kind.LEAVE }
+        assertEquals(at("06:56"), leave.time)
+        assertEquals("Fietsen naar Amersfoort Schothorst", leave.label)
+        assertEquals(8, leave.minutes)
     }
 }

@@ -1,7 +1,10 @@
 package app.optijd.data
 
-import app.optijd.engine.StationSearch
+import app.optijd.engine.From
+import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
+import app.optijd.model.Hit
+import app.optijd.model.HitKind
 import app.optijd.model.Ride
 import app.optijd.model.Station
 import app.optijd.model.Trip
@@ -18,6 +21,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 
 /**
  * Trips and stations from Transitous (https://transitous.org): free, open, all public transport.
@@ -27,11 +31,16 @@ class Transitous(
     private val userAgent: String,
     private val base: String = "https://api.transitous.org/api",
     private val zone: ZoneId = ZoneId.systemDefault(),
-) : TrainSource, StationSearch {
+) : TrainSource, PlaceSearch {
 
-    override suspend fun trips(from: Station, to: Station, arriveBy: LocalDateTime): List<Trip> {
+    override suspend fun trips(from: From, to: Station, arriveBy: LocalDateTime): List<Trip> {
         val time = arriveBy.atZone(zone).toOffsetDateTime().toString()
-        val query = "/v6/plan?fromPlace=${enc(from.code)}&toPlace=${enc(to.code)}&time=${enc(time)}&arriveBy=true&numItineraries=5&detailedLegs=false"
+        val start = when (from) {
+            is From.Stop -> enc(from.station.code)
+            // From GPS: cycle or walk (up to 30 min) to whichever stop works best.
+            is From.Point -> "${point(from.lat, from.lon)}&preTransitModes=${if (from.bike) "BIKE" else "WALK"}&maxPreTransitTime=1800"
+        }
+        val query = "/v6/plan?fromPlace=$start&toPlace=${enc(to.code)}&time=${enc(time)}&arriveBy=true&numItineraries=5&detailedLegs=false"
         val first = parsePlan(get(query), zone)
         // One page more: trips that arrive a bit later, so ‹ › can show them. Not needed to make the list.
         val later = first.next?.let { cursor ->
@@ -47,8 +56,14 @@ class Transitous(
             .sortedWith(compareBy({ it.depart }, { it.arrive }))
     }
 
-    override suspend fun stations(query: String): List<Station> =
+    override suspend fun stations(query: String): List<Hit> =
         parseStations(get("/v1/geocode?text=${enc(query)}&type=STOP&language=nl&numResults=10"))
+
+    override suspend fun addresses(query: String): List<Hit> =
+        parseHits(get("/v1/geocode?text=${enc(query)}&language=nl&numResults=10"))
+
+    override suspend fun addressAt(lat: Double, lon: Double): Hit? =
+        parseHits(get("/v1/reverse-geocode?place=${point(lat, lon)}")).firstOrNull { it.kind == HitKind.ADDRESS }
 
     /** GET → body; every failure becomes an IOException with a message for the snackbar. */
     private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
@@ -75,6 +90,7 @@ class Transitous(
 
     private companion object {
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+        fun point(lat: Double, lon: Double) = String.format(Locale.ROOT, "%.6f,%.6f", lat, lon)
     }
 }
 
@@ -104,18 +120,25 @@ private class LegDto(
     val headsign: String? = null,
 )
 
+@Serializable private class AreaDto(val name: String = "", val default: Boolean = false)
+
 @Serializable
 private class MatchDto(
-    val id: String,
+    val type: String = "",
+    val id: String = "",
     val name: String,
-    val lat: Double? = null,
-    val lon: Double? = null,
+    val lat: Double,
+    val lon: Double,
     val country: String? = null,
     val modes: List<String> = emptyList(),
+    val areas: List<AreaDto> = emptyList(),
 )
 
+/** Ways to reach the first vehicle yourself; everything else is a ride. */
+private val ownWay = setOf("WALK", "BIKE", "CAR", "CAR_PARKING", "RENTAL", "FLEX", "ODM")
+
 /**
- * A plan response → trips in local time. Cancelled trips are dropped; walking is not a ride.
+ * A plan response → trips in local time. Cancelled trips are dropped; walking/cycling is not a ride but [Trip.access].
  * A trip leaves at the earliest and arrives at the latest of timetable/live, so you are never too late.
  */
 internal fun parsePlan(body: String, zone: ZoneId): Page {
@@ -125,7 +148,8 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
 
     val trips = dto.itineraries.mapNotNull { itinerary ->
         val legs = itinerary.legs.takeIf { it.isNotEmpty() && it.none(LegDto::cancelled) } ?: return@mapNotNull null
-        val rides = legs.filter { it.mode != "WALK" }.map { l ->
+        val first = legs.indexOfFirst { it.mode !in ownWay }.takeIf { it >= 0 } ?: return@mapNotNull null
+        val rides = legs.drop(first).filter { it.mode !in ownWay }.map { l ->
             val depart = time(l.scheduledStartTime ?: l.startTime)
             val arrive = time(l.scheduledEndTime ?: l.endTime)
             Ride(
@@ -143,14 +167,14 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
                 live = l.realTime,
             )
         }
-        if (rides.isEmpty()) return@mapNotNull null
-        val first = legs.first()
+        val ride = legs[first]
         val last = legs.last()
         Trip(
-            depart = minOf(time(first.startTime), time(first.scheduledStartTime ?: first.startTime)),
+            depart = minOf(time(ride.startTime), time(ride.scheduledStartTime ?: ride.startTime)),
             arrive = maxOf(time(last.endTime), time(last.scheduledEndTime ?: last.endTime)),
             transfers = rides.size - 1,
             rides = rides,
+            access = legs.take(first).sumOf { minutes(time(it.startTime), time(it.endTime)) },
         )
     }
     return Page(trips, dto.nextPageCursor)
@@ -159,10 +183,21 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
 private val nearby = setOf("NL", "BE", "DE")
 private fun MatchDto.rail() = modes.any { "RAIL" in it || it == "LONG_DISTANCE" || it == "SUBURBAN" }
 
-/** A geocode response → stops around NL, train stations first. */
-internal fun parseStations(body: String): List<Station> =
+/** A (reverse) geocode response → stops, addresses and places around NL, with their town. */
+internal fun parseHits(body: String): List<Hit> =
     json.decodeFromString<List<MatchDto>>(body)
         .filter { it.country == null || it.country in nearby }
-        .sortedByDescending { it.rail() }
+        .map { m ->
+            val kind = when {
+                m.type != "STOP" -> HitKind.ADDRESS
+                m.rail() -> HitKind.TRAIN
+                else -> HitKind.STOP
+            }
+            Hit(m.id, m.name, m.areas.lastOrNull { it.default }?.name.orEmpty(), m.lat, m.lon, kind)
+        }
+
+/** Stops only, train stations first. */
+internal fun parseStations(body: String): List<Hit> =
+    parseHits(body).filter { it.kind != HitKind.ADDRESS && it.id.isNotEmpty() }
+        .sortedBy { it.kind != HitKind.TRAIN }
         .distinctBy { it.name }
-        .map { Station(it.id, it.name, it.lat, it.lon) }

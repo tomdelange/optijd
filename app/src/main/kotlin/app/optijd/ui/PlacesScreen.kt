@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,24 +18,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
 import app.optijd.data.Store
-import app.optijd.engine.StationSearch
 import app.optijd.model.Destination
 import app.optijd.model.Place
 import app.optijd.model.Station
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 
 /** Where you leave from, and where you have to be. */
 @Composable
@@ -48,7 +41,7 @@ fun PlacesScreen(data: AppData, edit: Edit) {
     Screen("Plekken") {
         Section(title = "Vertrekplekken") {
             data.places.forEach { p ->
-                ItemRow(p.name, "${p.travelLabel} ${p.toStationMinutes} min naar ${stationName(p.station)}") { place = p }
+                ItemRow(p.name, "${p.travelLabel} ${p.toStationMinutes} min naar ${stationName(p.station)}" + if (p.lat != null) " · locatie ✓" else "") { place = p }
             }
             AddButton("Nieuwe vertrekplek") { adding = "place" }
         }
@@ -88,65 +81,6 @@ fun AddButton(label: String, onClick: () -> Unit) = TextButton(onClick) {
     Text(label)
 }
 
-/** Station search for the dialogs below; AppRoot provides Transitous. */
-val LocalStations = staticCompositionLocalOf { StationSearch { emptyList() } }
-
-/** Type a name, pick a suggestion: only a picked station counts (it carries the Transitous stop id). */
-@Composable
-private fun StationField(station: Station?, onChange: (Station?) -> Unit) {
-    val search = LocalStations.current
-    val focus = LocalFocusManager.current
-    var text by remember { mutableStateOf(station?.name.orEmpty()) }
-    var found by remember { mutableStateOf(emptyList<Station>()) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    val picked = station?.picked == true && station.name == text
-
-    LaunchedEffect(text, picked) {
-        found = emptyList()
-        problem = null
-        if (picked || text.trim().length < 2) return@LaunchedEffect
-        delay(300) // wait until you stop typing
-        try {
-            found = search.stations(text.trim())
-            if (found.isEmpty()) problem = "Niets gevonden"
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = e.message ?: "Zoeken lukt nu niet"
-        }
-    }
-
-    OutlinedTextField(
-        text,
-        { text = it; if (station != null) onChange(null) },
-        Modifier.fillMaxWidth(),
-        label = { Text("Station of halte") },
-        trailingIcon = if (picked) { { Icon(Ic.Check, "Gekozen", tint = MaterialTheme.colorScheme.primary) } } else null,
-        supportingText = {
-            Text(
-                when {
-                    picked -> "Gekozen"
-                    problem != null -> problem!!
-                    station != null -> "Kies het station opnieuw uit de lijst"
-                    else -> "Typ een naam en kies uit de lijst"
-                },
-            )
-        },
-        isError = problem != null || (station != null && !station.picked),
-        singleLine = true,
-    )
-    found.take(6).forEach { s ->
-        Row(
-            Modifier.fillMaxWidth().clickable { text = s.name; onChange(s); focus.clearFocus() }.padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Ic.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Text(s.name, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
 @Composable
 private fun EditDialog(
     title: String,
@@ -173,9 +107,10 @@ fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? 
     var p by remember { mutableStateOf(initial ?: Place(Store.newId(), "")) }
     EditDialog(if (initial == null) "Nieuwe vertrekplek" else "Vertrekplek", p.name.isNotBlank(), onDismiss, { onSave(p.copy(name = p.name.trim())) }, onDelete) {
         OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Naam, bijv. Thuis") }, singleLine = true)
-        StationField(p.station) { p = p.copy(station = it) }
+        StationRow(p.station) { p = p.copy(station = it) }
         OutlinedTextField(p.travelLabel, { p = p.copy(travelLabel = it) }, Modifier.fillMaxWidth(), label = { Text("Hoe ga je naar het station?") }, singleLine = true)
         StepperRow("Reistijd naar station", p.toStationMinutes) { p = p.copy(toStationMinutes = it) }
+        LocationRow(p) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
     }
 }
 
@@ -188,7 +123,7 @@ fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: ((
             Text("Met de trein", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(d.byTrain, { d = d.copy(byTrain = it) })
         }
-        if (d.byTrain) StationField(d.station) { d = d.copy(station = it) }
+        if (d.byTrain) StationRow(d.station) { d = d.copy(station = it) }
         StepperRow(if (d.byTrain) "Station → hier" else "Reistijd", d.travelMinutes) { d = d.copy(travelMinutes = it) }
         StepperRow("Marge", d.marginMinutes) { d = d.copy(marginMinutes = it) }
     }
