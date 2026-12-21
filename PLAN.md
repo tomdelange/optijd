@@ -29,10 +29,14 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Projectmap | `SynologyDrive/project's/Plan app` |
 | Vertrekpunt | opgeslagen plekken; GPS kiest automatisch de dichtstbijzijnde |
 | Treinkeuze | automatisch laatste trein die past, knop voor eerder/later |
-| Marge | instelbaar (per plek of sjabloon), standaard 0 |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
+| Reistijden | bij **plek** (fietsen naar station) en **bestemming** (laatste stuk); sjabloon = alleen eigen stappen |
+| Sjablonen | meerdere (Ochtend, Middag, …) + per keer stappen overslaan |
+| Zonder trein | per bestemming "met trein" of "direct" (bijv. 15 min fietsen) |
+| Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
+| Marge | per bestemming (standaard 0) |
 
 ## Code-opbouw
 
@@ -49,7 +53,7 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok
 ## Fases
 
 - [x] **0. Fundament** — tools, privé repo, lege app, GitHub bouwt + publiceert ondertekende APK
-- [ ] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
+- [x] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
 - [ ] **2. Schermen** — sjabloon-editor (stappen, volgorde, tussentijden), plekken, plan-scherm
 - [ ] **3. NS** — API-key, stations zoeken, treinen ophalen, beste trein + wisselen
 - [ ] **4. Locatie** — GPS kiest dichtstbijzijnde opgeslagen plek

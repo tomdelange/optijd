@@ -2,70 +2,53 @@ package nl.optijd.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import nl.optijd.data.AppData
+import nl.optijd.engine.Planner
+import nl.optijd.model.Trip
 import nl.optijd.ui.theme.OptijdTheme
+import java.time.LocalDate
 
-// Fase 0 placeholder: the handwritten 09:00 list, hard-coded, to judge the look on a real phone.
-// Replaced by the planner engine in fase 1/2.
-private val demo = listOf(
-    "06:10" to "Opstaan",
-    "06:30" to "Aankleden",
-    "06:55" to "Tanden / WC",
-    "07:05" to "Naar beneden",
-    "07:10" to "Fietsen",
-    "07:20" to "Trein → 08:28",
-    "09:00" to "School",
-)
-
+// Fase 1: the real planner on your saved data, but still with example trains (NS comes in fase 3)
+// and fixed "School om 09:00" (plan screen comes in fase 2).
 @Composable
-fun HomeScreen() {
+fun HomeScreen(data: AppData) {
+    val arriveBy = remember { LocalDate.now().plusDays(1).atTime(9, 0) }
+    val plan = remember(data, arriveBy) {
+        val trips = listOf(6 to 50, 7 to 20, 7 to 50).map { (h, m) ->
+            arriveBy.withHour(h).withMinute(m).let { Trip(it, it.plusMinutes(68)) }
+        }
+        Planner.plan(data.templates.first().steps, data.places.first(), data.destinations.first(), arriveBy, trips)
+    }
+    val dest = data.destinations.first().name
+
     Scaffold { inner ->
         Column(
-            Modifier.fillMaxSize().padding(inner).padding(horizontal = 20.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Optijd", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "School om 09:00",
+                "$dest om 09:00 · morgen",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Card(
-                Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    demo.forEachIndexed { i, (time, label) ->
-                        val accent = i == 0 || i == demo.lastIndex
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-                            Text(
-                                time,
-                                Modifier.width(72.dp),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
-                            )
-                            Text(label, style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-            }
+            plan?.let { PlanList(it) }
             Text(
-                "Voorbeeld uit fase 0 — nog niet berekend",
+                "Berekend met voorbeeldtreinen — echte NS-tijden volgen in fase 3",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -75,4 +58,4 @@ fun HomeScreen() {
 
 @Preview
 @Composable
-private fun HomePreview() = OptijdTheme { HomeScreen() }
+private fun HomePreview() = OptijdTheme { HomeScreen(AppData.seed) }

@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Signing: CI passes OPTIJD_* env vars; locally .signing/keystore.properties (gitignored) is used.
@@ -58,5 +59,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
+    implementation(libs.serialization.json)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }
