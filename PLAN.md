@@ -1,7 +1,7 @@
 # optijd — plan van aanpak
 
 optijd maakt automatisch een opsta-/vertreklijstje: jij zegt **waar** je **hoe laat** moet zijn,
-de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-treinen.
+de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de echte treinen (Transitous).
 
 ## Hoe het rekent (voorbeeld: je lijstje van school 09:00)
 
@@ -9,7 +9,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
  Moet er zijn: School 09:00
    │  − laatste stuk (station → school) 30 min  (+ marge)
    ▼
- Trein moet aankomen vóór 08:30  ──►  NS: laatste trein die past = 07:20 → 08:28
+ Trein moet aankomen vóór 08:30  ──►  Transitous: laatste trein die past = 07:20 → 08:28
    │  − 10 min   07:10  Fietsen
    │  −  5 min   07:05  Naar beneden
    │  − 10 min   06:55  Tanden/WC
@@ -30,7 +30,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Treindata | **Transitous** (gratis, open, geen account; NS-portaal lukte niet). Voorwaarden: open-source, User-Agent met repo-URL, bronvermelding in de app, < 720 planverzoeken/dag |
 | Projectmap | `SynologyDrive/project's/Plan app` |
 | Vertrekpunt | huidige locatie van de telefoon (GPS), of zelf een plek als "Thuis" met locatie aangeven |
-| Treinkeuze | automatisch laatste trein die past, knop voor eerder/later |
+| Treinkeuze | automatisch laatste trein die past, knop ‹ › voor eerder/later; instelling **"Liever direct"**: trein zonder overstap als die hooguit N min (standaard 15) eerder gaat |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
@@ -39,12 +39,16 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Zonder trein | per bestemming "met trein" of "direct" (bijv. 15 min fietsen) |
 | Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
 | Marge | per bestemming, aanpasbaar in het bestemming-scherm (standaard 0) |
-| Navigatie | onderbalk: Plannen · Sjablonen · Plekken |
+| Navigatie | onderbalk: Plannen · Sjablonen · Plekken · Instellingen |
 | Planscherm | boven: groot vak met lijstje van vorige keer + knop **⏰ Wekker**; daaronder vak met Waar (uitklap, toevoegen/verwijderen), tijd, dag, sjabloon, vanaf; rechts **⟳** maakt nieuw lijstje |
 | Laatste stuk | eigen regel in het lijstje: `08:28  Naar School  30 min` |
 | Minuten | − / + knoppen (5 min), tik op getal = typen |
 | Volgorde stappen | slepen aan handvat ≡ |
 | Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
+| Vervoer | alle OV (trein, bus, tram, metro, pont), **onbeperkt** overstappen |
+| Station kiezen | typen → suggesties van Transitous (treinstations bovenaan) → tikken |
+| Treinregel | standaard `1 overstap · +3 min` (of `op tijd` / `nog geen live-info`) + pijltje ⌄; uitgeklapt per rit: naam + spoor, vertraging, overstap (station + minuten), richting |
+| Veilig rekenen | vertrek volgens dienstregeling (vertraging kan inlopen), aankomst = de laatste van dienstregeling/live |
 
 ## Code-opbouw
 
@@ -52,23 +56,23 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
  ├─ engine/   Planner: rekent terug            — puur Kotlin, getest met de 3 papieren lijstjes
- ├─ data/     opslag (JSON) + NS-client        — geen extra libraries
+ ├─ data/     opslag (JSON) + Transitous-client — geen extra libraries
  └─ ui/       schermen + thema
 ```
 
-Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok los uitbreidbaar.
+Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blok los uitbreidbaar.
 
 ## Fases
 
 - [x] **0. Fundament** — tools, privé repo, lege app, GitHub bouwt + publiceert ondertekende APK
 - [x] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
 - [x] **2. Schermen** — planscherm, sjabloon-editor (slepen, −/+), plekken + bestemmingen, wekker-knop
-- [ ] **3. Treinen** — Transitous: stations zoeken, treinen ophalen, beste trein + wisselen, bronvermelding
+- [x] **3. Treinen** — Transitous: stations zoeken, treinen ophalen, beste trein + wisselen, bronvermelding, Instellingen-tab
 - [ ] **4. Locatie** — huidige locatie via GPS; locatie van "Thuis" aangeven
 - [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
 
 ## Release maken
 
 ```sh
-git tag v0.3.0 && git push origin v0.3.0   # GitHub bouwt en zet optijd-v0.3.0.apk bij Releases
+git tag v0.5.0 && git push origin v0.5.0   # GitHub bouwt en zet optijd-v0.5.0.apk bij Releases
 ```

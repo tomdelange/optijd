@@ -100,10 +100,20 @@ class PlannerTest {
         )
     }
 
-    @Test fun `voorbeeldtreinen bevatten de trein van 0720`() {
-        val trips = kotlinx.coroutines.runBlocking { ExampleTrains.trips(thuis, school, at("09:00")) }
-        assertEquals(1, trips.count { it.depart == at("07:20") && it.arrive == at("08:28") })
-        assertEquals(at("07:20"), trips[Planner.latestFitting(trips, Planner.trainDeadline(school, at("09:00")))!!].depart)
+    @Test fun `liever direct - alleen als die niet te vroeg gaat`() {
+        // 06:50 direct, 07:05 en 07:20 met overstap; alle drie op tijd voor 08:30.
+        val trips = listOf(trip("06:50", "07:58"), Trip(at("07:05"), at("08:20"), transfers = 1), Trip(at("07:20"), at("08:28"), transfers = 1))
+        val deadline = Planner.trainDeadline(school, at("09:00"))
+        assertEquals(2, Planner.bestTrip(trips, deadline))
+        assertEquals(2, Planner.bestTrip(trips, deadline, preferDirect = 15)) // direct gaat 30 min eerder: te vroeg
+        assertEquals(0, Planner.bestTrip(trips, deadline, preferDirect = 30))
+        val input = PlanInput(1, ochtend, thuis, school, at("09:00"), trips, preferDirect = 30)
+        assertEquals(at("05:40"), input.compute()!!.wakeUp)
+    }
+
+    @Test fun `liever direct - laatste trein is al direct`() {
+        val trips = listOf(Trip(at("06:50"), at("07:58"), transfers = 1), trip("07:20", "08:28"))
+        assertEquals(1, Planner.bestTrip(trips, Planner.trainDeadline(school, at("09:00")), preferDirect = 60))
     }
 
     @Test fun `over middernacht terugrekenen`() {

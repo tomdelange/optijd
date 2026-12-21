@@ -1,0 +1,258 @@
+{
+ "itineraries": [
+  {
+   "startTime": "2026-12-22T05:41:00Z",
+   "endTime": "2026-12-22T06:13:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "stopId": "nl-OpenOV_2992078",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "to": {
+      "name": "Amsterdam Zuid",
+      "stopId": "nl-OpenOV_2992212",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T05:41:00Z",
+     "endTime": "2026-12-22T06:13:00Z",
+     "scheduledStartTime": "2026-12-22T05:41:00Z",
+     "scheduledEndTime": "2026-12-22T06:13:00Z",
+     "realTime": false,
+     "headsign": "Breda",
+     "tripId": "20261222_06:34_nl-OpenOV_399186968",
+     "routeShortName": "ICD18",
+     "displayName": "ICD18",
+     "cancelled": false
+    }
+   ]
+  },
+  {
+   "startTime": "2026-12-22T05:49:00Z",
+   "endTime": "2026-12-22T06:35:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "stopId": "nl-OpenOV_2992075",
+      "scheduledTrack": "6",
+      "track": "6"
+     },
+     "to": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994007",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T05:49:00Z",
+     "endTime": "2026-12-22T06:10:00Z",
+     "scheduledStartTime": "2026-12-22T05:49:00Z",
+     "scheduledEndTime": "2026-12-22T06:10:00Z",
+     "realTime": true,
+     "headsign": "Utrecht Centraal",
+     "tripId": "20261222_05:53_nl-OpenOV_399213299",
+     "routeShortName": "S56",
+     "displayName": "S56",
+     "cancelled": false
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994007",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "to": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994013",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "startTime": "2026-12-22T06:10:00Z",
+     "endTime": "2026-12-22T06:12:00Z",
+     "scheduledStartTime": "2026-12-22T06:10:00Z",
+     "scheduledEndTime": "2026-12-22T06:12:00Z",
+     "realTime": false,
+     "cancelled": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994013",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "to": {
+      "name": "Amsterdam Zuid",
+      "stopId": "nl-OpenOV_2992212",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T06:12:00Z",
+     "endTime": "2026-12-22T06:35:00Z",
+     "scheduledStartTime": "2026-12-22T06:12:00Z",
+     "scheduledEndTime": "2026-12-22T06:35:00Z",
+     "realTime": true,
+     "headsign": "Dordrecht",
+     "tripId": "20261222_05:33_nl-OpenOV_399211874",
+     "routeShortName": "IC31",
+     "displayName": "IC31",
+     "cancelled": false
+    }
+   ]
+  },
+  {
+   "startTime": "2026-12-22T06:10:00Z",
+   "endTime": "2026-12-22T06:43:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "stopId": "nl-OpenOV_2992078",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "to": {
+      "name": "Amsterdam Zuid",
+      "stopId": "nl-OpenOV_2992212",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T06:10:00Z",
+     "endTime": "2026-12-22T06:43:00Z",
+     "scheduledStartTime": "2026-12-22T06:10:00Z",
+     "scheduledEndTime": "2026-12-22T06:43:00Z",
+     "realTime": false,
+     "headsign": "Breda",
+     "tripId": "20261222_07:04_nl-OpenOV_399193598",
+     "routeShortName": "ICD18",
+     "displayName": "ICD18",
+     "cancelled": true
+    }
+   ]
+  },
+  {
+   "startTime": "2026-12-22T06:19:00Z",
+   "endTime": "2026-12-22T07:05:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "stopId": "nl-OpenOV_2992075",
+      "scheduledTrack": "6",
+      "track": "6"
+     },
+     "to": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994007",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T06:19:00Z",
+     "endTime": "2026-12-22T06:39:00Z",
+     "scheduledStartTime": "2026-12-22T06:19:00Z",
+     "scheduledEndTime": "2026-12-22T06:39:00Z",
+     "realTime": true,
+     "headsign": "Utrecht Centraal",
+     "tripId": "20261222_06:23_nl-OpenOV_399186024",
+     "routeShortName": "S56",
+     "displayName": "S56",
+     "cancelled": false
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994007",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "to": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994013",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "startTime": "2026-12-22T06:39:00Z",
+     "endTime": "2026-12-22T06:41:00Z",
+     "scheduledStartTime": "2026-12-22T06:39:00Z",
+     "scheduledEndTime": "2026-12-22T06:41:00Z",
+     "realTime": false,
+     "cancelled": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Utrecht Centraal",
+      "stopId": "nl-OpenOV_2994013",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "to": {
+      "name": "Amsterdam Zuid",
+      "stopId": "nl-OpenOV_2992212",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T06:42:00Z",
+     "endTime": "2026-12-22T07:05:00Z",
+     "scheduledStartTime": "2026-12-22T06:42:00Z",
+     "scheduledEndTime": "2026-12-22T07:05:00Z",
+     "realTime": true,
+     "headsign": "Dordrecht",
+     "tripId": "20261222_06:03_nl-OpenOV_399213118",
+     "routeShortName": "IC31",
+     "displayName": "IC31",
+     "cancelled": false
+    }
+   ]
+  },
+  {
+   "startTime": "2026-12-22T06:41:00Z",
+   "endTime": "2026-12-22T07:13:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "stopId": "nl-OpenOV_2992078",
+      "scheduledTrack": "7",
+      "track": "7"
+     },
+     "to": {
+      "name": "Amsterdam Zuid",
+      "stopId": "nl-OpenOV_2992212",
+      "scheduledTrack": "4",
+      "track": "4"
+     },
+     "startTime": "2026-12-22T06:44:00Z",
+     "endTime": "2026-12-22T07:13:00Z",
+     "scheduledStartTime": "2026-12-22T06:41:00Z",
+     "scheduledEndTime": "2026-12-22T07:13:00Z",
+     "realTime": true,
+     "headsign": "Breda",
+     "tripId": "20261222_07:33_nl-OpenOV_399194822",
+     "routeShortName": "ICD18",
+     "displayName": "ICD18",
+     "cancelled": false
+    }
+   ]
+  }
+ ],
+ "nextPageCursor": "LATER|1797924660",
+ "previousPageCursor": "EARLIER|1797919980"
+}

@@ -11,6 +11,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,17 +21,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.optijd.data.Store
+import app.optijd.engine.StationSearch
 import app.optijd.engine.TrainSource
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Plan("Plannen", Ic.Clock),
     Templates("Sjablonen", Ic.List),
     Places("Plekken", Ic.Place),
+    Settings("Instellingen", Ic.Settings),
 }
 
-/** Bottom bar with three tabs; each tab is one screen. */
+/** Bottom bar with four tabs; each tab is one screen. */
 @Composable
-fun AppRoot(store: Store, trains: TrainSource) {
+fun AppRoot(store: Store, trains: TrainSource, stations: StationSearch, version: String) = CompositionLocalProvider(LocalStations provides stations) {
     val data by store.data.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.Plan) }
     val snack = remember { SnackbarHostState() }
@@ -49,6 +52,7 @@ fun AppRoot(store: Store, trains: TrainSource) {
                 Tab.Plan -> PlanScreen(data, store::update, trains, snack)
                 Tab.Templates -> TemplatesScreen(data, store::update)
                 Tab.Places -> PlacesScreen(data, store::update)
+                Tab.Settings -> SettingsScreen(data, store::update, version)
             }
         }
     }

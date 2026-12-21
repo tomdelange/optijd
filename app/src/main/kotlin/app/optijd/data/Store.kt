@@ -12,6 +12,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
+/** Choices on the Instellingen tab. [preferDirect]: a train without transfers may leave up to [preferDirectMinutes] earlier. */
+@Serializable
+data class Settings(val preferDirect: Boolean = false, val preferDirectMinutes: Int = 15) {
+    /** As stored in a new plan: null = always the latest train that fits. */
+    val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
+}
+
 /** Everything the user saves. New fields need a default so older files keep loading. */
 @Serializable
 data class AppData(
@@ -20,7 +27,7 @@ data class AppData(
     val destinations: List<Destination> = emptyList(),
     val last: PlanInput? = null,
     val recentTimes: List<String> = listOf("09:00", "12:00", "17:00"),
-    val nsApiKey: String = "",
+    val settings: Settings = Settings(),
 ) {
     fun withTemplate(t: Template) = copy(templates = templates.upsert(t, Template::id))
     fun withPlace(p: Place) = copy(places = places.upsert(p, Place::id))

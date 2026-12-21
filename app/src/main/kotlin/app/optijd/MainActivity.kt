@@ -12,6 +12,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as OptijdApp
-        setContent { OptijdTheme { AppRoot(app.store, app.trains) } }
+        setContent { OptijdTheme { AppRoot(app.store, app.transitous, app.transitous, app.version) } }
     }
 }

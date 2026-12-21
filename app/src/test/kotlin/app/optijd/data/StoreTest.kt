@@ -17,11 +17,21 @@ class StoreTest {
     @Test fun `wijzigingen overleven een herstart`() {
         val file = tmp.root.resolve("optijd.json")
         Store(file).update { d ->
-            d.copy(templates = d.templates.map { t -> t.copy(steps = t.steps + Step(5, "Jas aan", 2)) }, nsApiKey = "abc")
+            d.copy(templates = d.templates.map { t -> t.copy(steps = t.steps + Step(5, "Jas aan", 2)) }, settings = Settings(preferDirect = true))
         }
         val reloaded = Store(file).data.value
         assertEquals("Jas aan", reloaded.templates[0].steps.last().name)
-        assertEquals("abc", reloaded.nsApiKey)
+        assertEquals(true, reloaded.settings.preferDirect)
+    }
+
+    @Test fun `gegevens van v0_4 laden nog`() {
+        val old = """{"templates":[],"places":[{"id":1,"name":"Thuis","station":{"code":"","name":"Amersfoort"}}],
+            "last":{"templateId":1,"steps":[],"from":{"id":1,"name":"Thuis"},"dest":{"id":1,"name":"School"},
+            "arriveBy":"2026-12-22T09:00","trips":[{"depart":"2026-12-22T07:20","arrive":"2026-12-22T08:28"}]},"nsApiKey":""}"""
+        val data = Store(tmp.root.resolve("optijd.json").apply { writeText(old) }).data.value
+        assertEquals(false, data.places[0].station!!.picked) // typed by hand: must be picked from the list again
+        assertEquals(emptyList<Any>(), data.last!!.trips[0].rides)
+        assertEquals(Settings(), data.settings)
     }
 
     @Test fun `kapot bestand valt terug op standaard`() {

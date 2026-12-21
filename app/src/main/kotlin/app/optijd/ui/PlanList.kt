@@ -20,10 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.optijd.model.Kind
 import app.optijd.model.Plan
+import app.optijd.model.Trip
+import java.time.Duration
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -32,7 +38,7 @@ internal val dayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM"
 
 /**
  * The computed list, paper style: start time · step · duration.
- * Tap a step to change its minutes or skip it (this plan only); ‹ › picks another train.
+ * Tap a step to change its minutes or skip it (this plan only); ‹ › picks another train, ⌄ shows its rides.
  */
 @Composable
 fun PlanList(
@@ -50,7 +56,7 @@ fun PlanList(
             Row(
                 Modifier.fillMaxWidth()
                     .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
-                    .padding(vertical = if (item.kind == Kind.TRAIN) 0.dp else 10.dp),
+                    .padding(vertical = if (item.kind == Kind.TRAIN && onShiftTrain != null) 0.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -60,8 +66,8 @@ fun PlanList(
                     fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
                 )
                 if (item.kind == Kind.TRAIN) {
-                    Icon(Ic.Train, null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
-                    Text("Trein → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
+                    Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
+                    Text("${item.label} → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     onShiftTrain?.let { shift ->
                         IconButton({ shift(-1) }, Modifier.size(36.dp)) { Icon(Ic.Left, "Eerdere trein") }
@@ -72,6 +78,7 @@ fun PlanList(
                 }
                 item.minutes?.let { Text("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
             }
+            item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
             if (id != null && open == id) {
                 Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     MinuteStepper(item.minutes ?: 0, { onMinutes(id, it) }, title = item.label)
@@ -81,4 +88,67 @@ fun PlanList(
             }
         }
     }
+}
+
+private fun modeIcon(mode: String?) = if (mode == "BUS" || mode == "COACH") Ic.Bus else Ic.Train
+
+/** Under the train: "1 overstap · +3 min ⌄"; the arrow opens every ride with its track and direction. */
+@Composable
+private fun TripInfo(trip: Trip) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.padding(start = 56.dp).clip(MaterialTheme.shapes.small).clickable { open = !open }.padding(start = 4.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val small = MaterialTheme.typography.bodyMedium
+        Text(transfers(trip.transfers) + " · ", style = small, color = c.onSurfaceVariant)
+        when {
+            trip.delay > 0 -> Text("+${trip.delay} min", style = small, color = c.error, fontWeight = FontWeight.Bold)
+            trip.live -> Text("op tijd", style = small, color = c.primary)
+            else -> Text("nog geen live-info", style = small, color = c.onSurfaceVariant)
+        }
+        Icon(
+            Ic.ExpandMore, if (open) "Minder info" else "Meer info",
+            Modifier.size(22.dp).rotate(if (open) 180f else 0f), tint = c.onSurfaceVariant,
+        )
+    }
+    if (open) Column(Modifier.padding(start = 60.dp, bottom = 8.dp)) {
+        trip.rides.forEachIndexed { i, r ->
+            if (i > 0) {
+                val prev = trip.rides[i - 1]
+                Text(
+                    "Overstappen in ${prev.to} · ${Duration.between(prev.arrive, r.depart).toMinutes()} min",
+                    Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = c.tertiary,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(modeIcon(r.mode), null, Modifier.padding(end = 6.dp).size(16.dp), tint = c.primary)
+                Text(r.name.ifEmpty { r.kind }, style = MaterialTheme.typography.titleSmall)
+                if (r.headsign.isNotEmpty()) {
+                    Text(" richting ${r.headsign}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                }
+            }
+            val track = if (r.kind == "Trein") "spoor" else "perron"
+            Stop(r.depart, r.delay, r.from, r.track?.let { "$track $it" })
+            Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { "$track $it" })
+        }
+    }
+}
+
+/** 07:20 +3  Amersfoort Centraal   spoor 7 */
+@Composable
+private fun Stop(time: LocalDateTime, delay: Int, name: String, track: String?) = Row(Modifier.padding(start = 22.dp, top = 2.dp)) {
+    val style = MaterialTheme.typography.bodyMedium
+    val c = MaterialTheme.colorScheme
+    Text(time.format(hhmm), Modifier.width(44.dp), style = style)
+    Text(if (delay > 0) "+$delay" else "", Modifier.width(28.dp), style = style, color = c.error, fontWeight = FontWeight.Bold)
+    Text(name, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    track?.let { Text(it, Modifier.padding(start = 8.dp), style = style, color = c.onSurfaceVariant) }
+}
+
+private fun transfers(n: Int) = when (n) {
+    0 -> "direct"
+    1 -> "1 overstap"
+    else -> "$n overstappen"
 }

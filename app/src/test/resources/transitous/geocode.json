@@ -1,0 +1,116 @@
+[
+ {
+  "type": "STOP",
+  "name": "Amersfoort Centraal",
+  "id": "de-DELFI_000008400055",
+  "lat": 52.153465,
+  "lon": 5.373909,
+  "country": "NL",
+  "modes": [
+   "HIGHSPEED_RAIL",
+   "LONG_DISTANCE",
+   "NIGHT_RAIL",
+   "REGIONAL_RAIL",
+   "BUS"
+  ],
+  "importance": 0.016586635261774063
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort Vathorst",
+  "id": "nl-OpenOV_stoparea:17944",
+  "lat": 52.19219200000001,
+  "lon": 5.433420000000001,
+  "country": "NL",
+  "modes": [
+   "REGIONAL_RAIL",
+   "BUS"
+  ],
+  "importance": 0.003718620864674449
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort Schothorst",
+  "id": "nl-OpenOV_stoparea:17877",
+  "lat": 52.174713000000004,
+  "lon": 5.4040236,
+  "country": "NL",
+  "modes": [
+   "REGIONAL_RAIL",
+   "BUS"
+  ],
+  "importance": 0.005564708728343248
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort, Enk",
+  "id": "nl-OpenOV_3256954",
+  "lat": 52.1595,
+  "lon": 5.351823,
+  "country": "NL",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 1.1194729268027004e-05
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort, De Kei",
+  "id": "nl-OpenOV_3192084",
+  "lat": 52.152565,
+  "lon": 5.387013999999999,
+  "country": "NL",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 0.0002966922183986753
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort, Centrum",
+  "id": "nl-OpenOV_3192078",
+  "lat": 52.15387,
+  "lon": 5.384062,
+  "country": "NL",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 0.0003655470791272819
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort, Bovist",
+  "id": "nl-OpenOV_3257191",
+  "lat": 52.18598,
+  "lon": 5.390099,
+  "country": "NL",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 2.9699385777348652e-05
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort, Eemplein",
+  "id": "nl-OpenOV_3256991",
+  "lat": 52.15919,
+  "lon": 5.379078000000001,
+  "country": "NL",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 0.00030638754833489656
+ },
+ {
+  "type": "STOP",
+  "name": "Amersfoort Road",
+  "id": "gb-test_1",
+  "lat": 51.5,
+  "lon": -0.1,
+  "country": "GB",
+  "modes": [
+   "BUS"
+  ],
+  "importance": 0.0
+ }
+]

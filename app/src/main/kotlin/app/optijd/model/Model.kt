@@ -20,8 +20,11 @@ data class Step(val id: Long, val name: String, val minutes: Int)
 @Serializable
 data class Template(val id: Long, val name: String, val steps: List<Step>)
 
+/** A stop from Transitous; [code] is its stop id ("" = typed by hand in v0.4, must be picked again). */
 @Serializable
-data class Station(val code: String, val name: String)
+data class Station(val code: String, val name: String, val lat: Double? = null, val lon: Double? = null) {
+    val picked get() = code.isNotEmpty()
+}
 
 /** Where you leave from, e.g. "Thuis": 10 min fietsen to your station. */
 @Serializable
@@ -50,15 +53,59 @@ data class Destination(
     val marginMinutes: Int = 0,
 )
 
-/** A train connection (example timetable now, NS in fase 3). */
+/**
+ * One vehicle of a trip, e.g. the IC 31 from Utrecht Centraal (spoor 7) towards Dordrecht.
+ * Times are the timetable; [delay]/[arriveDelay] are live minutes on top ([live] = there is live info).
+ */
 @Serializable
-data class Trip(val depart: LocalDateTime, val arrive: LocalDateTime, val transfers: Int = 0) {
+data class Ride(
+    val mode: String,
+    val name: String,
+    val headsign: String = "",
+    val from: String,
+    val to: String,
+    val depart: LocalDateTime,
+    val arrive: LocalDateTime,
+    val track: String? = null,
+    val arriveTrack: String? = null,
+    val delay: Int = 0,
+    val arriveDelay: Int = 0,
+    val live: Boolean = false,
+) {
+    /** "Trein", "Bus", ... for the list. */
+    val kind
+        get() = when (mode) {
+            "BUS", "COACH" -> "Bus"
+            "TRAM" -> "Tram"
+            "SUBWAY", "METRO" -> "Metro"
+            "FERRY" -> "Pont"
+            else -> "Trein"
+        }
+}
+
+/**
+ * A connection door-to-door between two stations: leave by [depart], there at [arrive]
+ * (both on the safe side: earliest departure, latest arrival). [rides] is empty for hand-made trips.
+ */
+@Serializable
+data class Trip(
+    val depart: LocalDateTime,
+    val arrive: LocalDateTime,
+    val transfers: Int = 0,
+    val rides: List<Ride> = emptyList(),
+) {
     val minutes get() = Duration.between(depart, arrive).toMinutes().toInt()
+    val label get() = rides.firstOrNull()?.kind ?: "Trein"
+    val live get() = rides.any { it.live }
+
+    /** Largest live delay of any ride, in minutes. */
+    val delay get() = rides.maxOfOrNull { maxOf(it.delay, it.arriveDelay) } ?: 0
 }
 
 /**
  * Everything needed to (re)compute one list: snapshots of template/place/destination, the trains
  * that were found, and this plan's own tweaks (skipped steps, changed minutes, chosen train).
+ * [preferDirect] = the setting when it was made: take a trip without transfers if it leaves at most this many minutes earlier.
  */
 @Serializable
 data class PlanInput(
@@ -71,11 +118,12 @@ data class PlanInput(
     val pick: Int? = null,
     val skipped: Set<Long> = emptySet(),
     val minutes: Map<Long, Int> = emptyMap(),
+    val preferDirect: Int? = null,
 )
 
 enum class Kind { STEP, LEAVE, TRAIN, LEG, ARRIVE }
 
-/** One line of the computed list. [until] = train arrival; [stepId] links back to the template step. */
+/** One line of the computed list. [until] = train arrival, [trip] its details; [stepId] links back to the template step. */
 data class PlanItem(
     val time: LocalDateTime,
     val label: String,
@@ -83,6 +131,7 @@ data class PlanItem(
     val kind: Kind,
     val until: LocalDateTime? = null,
     val stepId: Long? = null,
+    val trip: Trip? = null,
 )
 
 /** The computed list; [tripIndex] = chosen train in the trip list, [late] = that train arrives too late. */

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,18 +19,24 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
 import app.optijd.data.Store
+import app.optijd.engine.StationSearch
 import app.optijd.model.Destination
 import app.optijd.model.Place
 import app.optijd.model.Station
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /** Where you leave from, and where you have to be. */
 @Composable
@@ -41,7 +48,7 @@ fun PlacesScreen(data: AppData, edit: Edit) {
     Screen("Plekken") {
         Section(title = "Vertrekplekken") {
             data.places.forEach { p ->
-                ItemRow(p.name, "${p.travelLabel} ${p.toStationMinutes} min naar ${p.station?.name ?: "station (nog invullen)"}") { place = p }
+                ItemRow(p.name, "${p.travelLabel} ${p.toStationMinutes} min naar ${stationName(p.station)}") { place = p }
             }
             AddButton("Nieuwe vertrekplek") { adding = "place" }
         }
@@ -60,10 +67,12 @@ fun PlacesScreen(data: AppData, edit: Edit) {
 }
 
 private fun destSummary(d: Destination) = buildString {
-    if (d.byTrain) append("Trein naar ${d.station?.name ?: "station (nog invullen)"} · laatste stuk ${d.travelMinutes} min")
+    if (d.byTrain) append("Trein naar ${stationName(d.station)} · laatste stuk ${d.travelMinutes} min")
     else append("Direct · ${d.travelMinutes} min reizen")
     if (d.marginMinutes > 0) append(" · marge ${d.marginMinutes} min")
 }
+
+private fun stationName(s: Station?) = s?.takeIf { it.picked }?.name ?: "station (nog kiezen)"
 
 @Composable
 private fun ItemRow(title: String, subtitle: String, onClick: () -> Unit) =
@@ -79,16 +88,64 @@ fun AddButton(label: String, onClick: () -> Unit) = TextButton(onClick) {
     Text(label)
 }
 
-/** Station as plain text for now; fase 3 replaces this with NS station search. */
+/** Station search for the dialogs below; AppRoot provides Transitous. */
+val LocalStations = staticCompositionLocalOf { StationSearch { emptyList() } }
+
+/** Type a name, pick a suggestion: only a picked station counts (it carries the Transitous stop id). */
 @Composable
-private fun StationField(station: Station?, onChange: (Station?) -> Unit) = OutlinedTextField(
-    station?.name.orEmpty(),
-    { onChange(it.takeIf(String::isNotBlank)?.let { name -> Station("", name) }) },
-    Modifier.fillMaxWidth(),
-    label = { Text("Station") },
-    supportingText = { Text("Zoeken via NS komt in fase 3") },
-    singleLine = true,
-)
+private fun StationField(station: Station?, onChange: (Station?) -> Unit) {
+    val search = LocalStations.current
+    val focus = LocalFocusManager.current
+    var text by remember { mutableStateOf(station?.name.orEmpty()) }
+    var found by remember { mutableStateOf(emptyList<Station>()) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val picked = station?.picked == true && station.name == text
+
+    LaunchedEffect(text, picked) {
+        found = emptyList()
+        problem = null
+        if (picked || text.trim().length < 2) return@LaunchedEffect
+        delay(300) // wait until you stop typing
+        try {
+            found = search.stations(text.trim())
+            if (found.isEmpty()) problem = "Niets gevonden"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = e.message ?: "Zoeken lukt nu niet"
+        }
+    }
+
+    OutlinedTextField(
+        text,
+        { text = it; if (station != null) onChange(null) },
+        Modifier.fillMaxWidth(),
+        label = { Text("Station of halte") },
+        trailingIcon = if (picked) { { Icon(Ic.Check, "Gekozen", tint = MaterialTheme.colorScheme.primary) } } else null,
+        supportingText = {
+            Text(
+                when {
+                    picked -> "Gekozen"
+                    problem != null -> problem!!
+                    station != null -> "Kies het station opnieuw uit de lijst"
+                    else -> "Typ een naam en kies uit de lijst"
+                },
+            )
+        },
+        isError = problem != null || (station != null && !station.picked),
+        singleLine = true,
+    )
+    found.take(6).forEach { s ->
+        Row(
+            Modifier.fillMaxWidth().clickable { text = s.name; onChange(s); focus.clearFocus() }.padding(horizontal = 4.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ic.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text(s.name, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
 
 @Composable
 private fun EditDialog(

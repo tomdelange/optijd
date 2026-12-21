@@ -4,6 +4,9 @@
     <!-- Set the wake-up alarm in the phone's clock app (normal permission, no prompt). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <!-- Trips and stations from Transitous. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".OptijdApp"
         android:allowBackup="true"

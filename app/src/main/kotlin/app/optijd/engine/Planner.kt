@@ -25,12 +25,20 @@ object Planner {
     fun trainDeadline(dest: Destination, arriveBy: LocalDateTime): LocalDateTime =
         arriveBy.minusMinutes((dest.travelMinutes + dest.marginMinutes).toLong())
 
-    /** Index of the latest-departing trip that still arrives in time ([trips] sorted by departure). */
-    fun latestFitting(trips: List<Trip>, deadline: LocalDateTime): Int? =
-        trips.indexOfLast { !it.arrive.isAfter(deadline) }.takeIf { it >= 0 }
+    /**
+     * Index of the trip to take ([trips] sorted by departure): the latest one that still arrives in time.
+     * With [preferDirect] = N, a trip without transfers wins if it leaves at most N minutes earlier.
+     */
+    fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null): Int? {
+        fun fits(i: Int) = !trips[i].arrive.isAfter(deadline)
+        val latest = trips.indices.lastOrNull(::fits) ?: return null
+        if (preferDirect == null || trips[latest].transfers == 0) return latest
+        val earliest = trips[latest].depart.minusMinutes(preferDirect.toLong())
+        return (latest downTo 0).firstOrNull { fits(it) && trips[it].transfers == 0 && !trips[it].depart.isBefore(earliest) } ?: latest
+    }
 
     /**
-     * Builds the list. For a train destination, [pick] chooses a trip (default: latest that fits);
+     * Builds the list. For a train destination, [pick] chooses a trip (default: [bestTrip]);
      * returns null when there is no usable train.
      */
     fun plan(
@@ -40,6 +48,7 @@ object Planner {
         arriveBy: LocalDateTime,
         trips: List<Trip> = emptyList(),
         pick: Int? = null,
+        preferDirect: Int? = null,
     ): Plan? {
         val tail = mutableListOf<PlanItem>()
         val leave: LocalDateTime
@@ -48,12 +57,12 @@ object Planner {
 
         if (dest.byTrain) {
             val deadline = trainDeadline(dest, arriveBy)
-            index = (pick ?: latestFitting(trips, deadline))?.takeIf { it in trips.indices } ?: return null
+            index = (pick ?: bestTrip(trips, deadline, preferDirect))?.takeIf { it in trips.indices } ?: return null
             val trip = trips[index]
             late = trip.arrive.isAfter(deadline)
             leave = trip.depart.minusMinutes(from.toStationMinutes.toLong())
             tail += PlanItem(leave, from.travelLabel, from.toStationMinutes, Kind.LEAVE)
-            tail += PlanItem(trip.depart, "Trein", trip.minutes, Kind.TRAIN, until = trip.arrive)
+            tail += PlanItem(trip.depart, trip.label, trip.minutes, Kind.TRAIN, until = trip.arrive, trip = trip)
             if (dest.travelMinutes > 0) tail += PlanItem(trip.arrive, "Naar ${dest.name}", dest.travelMinutes, Kind.LEG)
         } else {
             leave = arriveBy.minusMinutes((dest.travelMinutes + dest.marginMinutes).toLong())
@@ -73,4 +82,4 @@ object Planner {
 
 /** Recomputes a saved plan, including its own tweaks. */
 fun PlanInput.compute(): Plan? =
-    Planner.plan(Planner.effectiveSteps(steps, skipped, minutes), from, dest, arriveBy, trips, pick)
+    Planner.plan(Planner.effectiveSteps(steps, skipped, minutes), from, dest, arriveBy, trips, pick, preferDirect)

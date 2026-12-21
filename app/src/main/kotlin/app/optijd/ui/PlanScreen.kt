@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,13 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
+import app.optijd.engine.Planner
 import app.optijd.engine.TrainSource
 import app.optijd.engine.compute
 import app.optijd.model.Destination
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
+import app.optijd.model.Station
 import app.optijd.model.Template
 import app.optijd.system.setAlarm
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -74,7 +78,7 @@ private fun LastPlan(input: PlanInput?, edit: Edit, snack: SnackbarHostState) = 
         style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp),
     )
     if (plan == null) {
-        Text("Geen trein gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
+        Text("Geen reis gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
         return@Section
     }
     PlanList(
@@ -102,10 +106,7 @@ private fun LastPlan(input: PlanInput?, edit: Edit, snack: SnackbarHostState) = 
         Spacer(Modifier.weight(1f))
         AlarmButton(plan.wakeUp, "optijd: ${input.dest.name} ${input.arriveBy.format(hhmm)}", snack)
     }
-    Text(
-        "Treinen zijn nog voorbeelden — echte NS-tijden volgen in fase 3.",
-        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (input.dest.byTrain) Credits(Modifier.padding(top = 4.dp))
 }
 
 @Composable
@@ -137,6 +138,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     var time by rememberSaveable { mutableStateOf(last?.arriveBy?.toLocalTime() ?: LocalTime.of(9, 0)) }
     var date by rememberSaveable { mutableStateOf(defaultDate(time)) }
     var dialog by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val dest = data.destinations.find { it.id == destId } ?: data.destinations.firstOrNull()
@@ -145,16 +147,38 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     val today = LocalDate.now()
 
     fun make() {
+        if (busy) return
         if (dest == null || template == null || place == null) {
             scope.launch { snack.showSnackbar("Kies eerst waar, een sjabloon en vanaf waar") }
             return
         }
         val arriveBy = date.atTime(time)
         scope.launch {
-            val trips = if (dest.byTrain) trains.trips(place, dest, arriveBy) else emptyList()
-            val input = PlanInput(template.id, template.steps, place, dest, arriveBy, trips)
-            if (input.compute() == null) snack.showSnackbar("Geen trein gevonden waarmee je op tijd bent")
-            else edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
+            val trips = if (!dest.byTrain) emptyList() else {
+                val from = place.station?.takeIf(Station::picked)
+                val to = dest.station?.takeIf(Station::picked)
+                if (from == null || to == null) {
+                    snack.showSnackbar("Kies eerst een station bij ${if (from == null) place.name else dest.name} (tab Plekken)")
+                    return@launch
+                }
+                busy = true
+                val result = try {
+                    Result.success(trains.trips(from, to, Planner.trainDeadline(dest, arriveBy)))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                } finally {
+                    busy = false
+                }
+                result.getOrElse { snack.showSnackbar(it.message ?: "Reizen ophalen lukt nu niet"); return@launch }
+            }
+            val input = PlanInput(template.id, template.steps, place, dest, arriveBy, trips, preferDirect = data.settings.directWithin)
+            when {
+                dest.byTrain && trips.isEmpty() -> snack.showSnackbar("Geen reis gevonden van ${place.station?.name} naar ${dest.station?.name}")
+                input.compute() == null -> snack.showSnackbar("Geen reis gevonden waarmee je op tijd bent")
+                else -> edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
+            }
         }
     }
 
@@ -193,7 +217,8 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
             Spacer(Modifier.width(12.dp))
             Button(::make, Modifier.size(width = 64.dp, height = 120.dp), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(0.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Ic.Refresh, null, Modifier.size(28.dp))
+                    if (busy) CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
+                    else Icon(Ic.Refresh, null, Modifier.size(28.dp))
                     Text("Maak", style = MaterialTheme.typography.labelMedium)
                 }
             }
