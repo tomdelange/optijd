@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Optijd"
+rootProject.name = "optijd"
 include(":app")

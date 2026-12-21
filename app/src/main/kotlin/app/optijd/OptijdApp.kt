@@ -1,7 +1,7 @@
-package nl.optijd
+package app.optijd
 
 import android.app.Application
-import nl.optijd.data.Store
+import app.optijd.data.Store
 import java.io.File
 
 /** App-wide singletons; small enough that no DI framework is needed. */

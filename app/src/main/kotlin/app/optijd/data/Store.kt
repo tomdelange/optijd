@@ -1,14 +1,14 @@
-package nl.optijd.data
+package app.optijd.data
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import nl.optijd.model.Destination
-import nl.optijd.model.Place
-import nl.optijd.model.Step
-import nl.optijd.model.Template
+import app.optijd.model.Destination
+import app.optijd.model.Place
+import app.optijd.model.Step
+import app.optijd.model.Template
 import java.io.File
 
 /** Everything the user saves. New fields need a default so older files keep loading. */

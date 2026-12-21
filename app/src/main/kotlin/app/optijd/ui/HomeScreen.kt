@@ -1,4 +1,4 @@
-package nl.optijd.ui
+package app.optijd.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,10 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import nl.optijd.data.AppData
-import nl.optijd.engine.Planner
-import nl.optijd.model.Trip
-import nl.optijd.ui.theme.OptijdTheme
+import app.optijd.data.AppData
+import app.optijd.engine.Planner
+import app.optijd.model.Trip
+import app.optijd.ui.theme.OptijdTheme
 import java.time.LocalDate
 
 // Fase 1: the real planner on your saved data, but still with example trains (NS comes in fase 3)
@@ -40,7 +40,7 @@ fun HomeScreen(data: AppData) {
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Optijd", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+            Text("optijd", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
             Text(
                 "$dest om 09:00 · morgen",
                 style = MaterialTheme.typography.titleMedium,

@@ -1,4 +1,4 @@
-package nl.optijd.model
+package app.optijd.model
 
 import kotlinx.serialization.Serializable
 import java.time.Duration

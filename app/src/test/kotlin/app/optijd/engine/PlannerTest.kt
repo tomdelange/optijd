@@ -1,11 +1,11 @@
-package nl.optijd.engine
+package app.optijd.engine
 
-import nl.optijd.model.Destination
-import nl.optijd.model.Kind
-import nl.optijd.model.Place
-import nl.optijd.model.Plan
-import nl.optijd.model.Step
-import nl.optijd.model.Trip
+import app.optijd.model.Destination
+import app.optijd.model.Kind
+import app.optijd.model.Place
+import app.optijd.model.Plan
+import app.optijd.model.Step
+import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

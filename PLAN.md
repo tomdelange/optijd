@@ -1,6 +1,6 @@
-# Optijd — plan van aanpak
+# optijd — plan van aanpak
 
-Optijd maakt automatisch een opsta-/vertreklijstje: jij zegt **waar** je **hoe laat** moet zijn,
+optijd maakt automatisch een opsta-/vertreklijstje: jij zegt **waar** je **hoe laat** moet zijn,
 de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-treinen.
 
 ## Hoe het rekent (voorbeeld: je lijstje van school 09:00)
@@ -21,7 +21,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 
 | Onderwerp | Keuze |
 |---|---|
-| Naam | **Optijd** (`nl.optijd`) |
+| Naam | **optijd** (icoon) · `app.optijd` (intern) |
 | Techniek | Kotlin + Jetpack Compose, Material 3 |
 | Kleuren | Material You (wallpaper), donker/licht volgt systeem |
 | Bouwen | lokaal (JDK 21 + Android SDK in home-map) + GitHub Actions |
@@ -36,12 +36,12 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Sjablonen | meerdere (Ochtend, Middag, …) + per keer stappen overslaan |
 | Zonder trein | per bestemming "met trein" of "direct" (bijv. 15 min fietsen) |
 | Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
-| Marge | per bestemming (standaard 0) |
+| Marge | per bestemming, aanpasbaar in het bestemming-scherm (standaard 0) |
 
 ## Code-opbouw
 
 ```
-app/src/main/kotlin/nl/optijd/
+app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
  ├─ engine/   Planner: rekent terug            — puur Kotlin, getest met de 3 papieren lijstjes
  ├─ data/     opslag (JSON) + NS-client        — geen extra libraries
@@ -63,5 +63,5 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok
 ## Release maken
 
 ```sh
-git tag v0.2.0 && git push origin v0.2.0   # GitHub bouwt en zet Optijd-v0.2.0.apk bij Releases
+git tag v0.3.0 && git push origin v0.3.0   # GitHub bouwt en zet optijd-v0.3.0.apk bij Releases
 ```

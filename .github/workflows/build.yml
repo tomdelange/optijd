@@ -49,6 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="Optijd-$GITHUB_REF_NAME.apk"
+          APK="optijd-$GITHUB_REF_NAME.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
-          gh release create "$GITHUB_REF_NAME" "$APK" --title "Optijd $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" "$APK" --title "optijd $GITHUB_REF_NAME" --generate-notes

@@ -13,13 +13,13 @@ val localSigning = Properties().apply {
 fun signing(key: String): String? = System.getenv("OPTIJD_$key") ?: localSigning.getProperty(key)
 
 android {
-    namespace = "nl.optijd"
+    namespace = "app.optijd"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "nl.optijd"
+        applicationId = "app.optijd"
         minSdk = 26
         targetSdk = 37
         versionCode = System.getenv("OPTIJD_VERSION_CODE")?.toInt() ?: 1

@@ -1,4 +1,4 @@
-package nl.optijd.ui
+package app.optijd.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import nl.optijd.model.Kind
-import nl.optijd.model.Plan
+import app.optijd.model.Kind
+import app.optijd.model.Plan
 import java.time.format.DateTimeFormatter
 
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")

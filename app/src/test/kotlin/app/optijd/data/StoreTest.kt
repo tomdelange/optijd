@@ -1,6 +1,6 @@
-package nl.optijd.data
+package app.optijd.data
 
-import nl.optijd.model.Step
+import app.optijd.model.Step
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

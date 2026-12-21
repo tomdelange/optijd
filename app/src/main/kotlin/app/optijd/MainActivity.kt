@@ -1,4 +1,4 @@
-package nl.optijd
+package app.optijd
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -6,8 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import nl.optijd.ui.HomeScreen
-import nl.optijd.ui.theme.OptijdTheme
+import app.optijd.ui.HomeScreen
+import app.optijd.ui.theme.OptijdTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

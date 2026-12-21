@@ -1,4 +1,4 @@
-# Optijd
+# optijd
 
 Android-app die je opsta-lijstje terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
 sjabloon en de NS-treinen. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
@@ -6,7 +6,7 @@ sjabloon en de NS-treinen. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 ## Installeren op je telefoon
 
 1. Open op je telefoon github.com in de browser en log in.
-2. Ga naar deze repo → **Releases** → nieuwste versie → tik op `Optijd-vX.Y.Z.apk`.
+2. Ga naar deze repo → **Releases** → nieuwste versie → tik op `optijd-vX.Y.Z.apk`.
 3. Open het gedownloade bestand en sta "installeren uit onbekende bron" toe voor je browser.
 4. Update: zelfde stappen; je gegevens blijven bewaard.
 

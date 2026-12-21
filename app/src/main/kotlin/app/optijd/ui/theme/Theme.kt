@@ -1,4 +1,4 @@
-package nl.optijd.ui.theme
+package app.optijd.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
