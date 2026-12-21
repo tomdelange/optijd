@@ -5,6 +5,7 @@ import app.optijd.model.Destination
 import app.optijd.model.HitKind
 import app.optijd.model.Kind
 import app.optijd.model.Place
+import app.optijd.model.Plan
 import app.optijd.model.PlanInput
 import app.optijd.model.Step
 import org.junit.Assert.assertEquals
@@ -15,11 +16,14 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Real Transitous answers (Amersfoort C → Amsterdam Zuid, 22 dec), saved in test/resources/transitous. */
+/** Real Transitous answers (22 dec), saved in test/resources/transitous. */
 class TransitousTest {
     private val zone = ZoneId.of("Europe/Amsterdam")
     private fun read(name: String) = javaClass.getResource("/transitous/$name")!!.readText()
     private fun at(hhmm: String) = LocalDateTime.of(2026, 12, 22, 0, 0).with(LocalTime.parse(hhmm))
+    private fun Plan.lines() = items.map { "${it.time.toLocalTime()} ${it.label}" }
+
+    /** Station to station: Amersfoort C → Amsterdam Zuid. */
     private val trips by lazy { parsePlan(read("plan.json"), zone).trips }
 
     @Test fun `reizen in nederlandse tijd, uitgevallen reis eruit`() {
@@ -55,26 +59,10 @@ class TransitousTest {
 
     @Test fun `echte reizen geven een lijstje`() {
         val steps = listOf(Step(1, "Opstaan", 20), Step(2, "Aankleden", 25))
-        val dest = Destination(1, "College", travelMinutes = 10)
-        val plan = PlanInput(1, steps, Place(1, "Thuis", toStationMinutes = 10), dest, at("08:30"), trips).compute()!!
-        assertEquals(3, plan.tripIndex) // 07:41 → 08:13, then 10 min walking: 08:23 there
-        assertEquals(listOf("06:46", "07:06", "07:31", "07:41", "08:13", "08:30"), plan.items.map { it.time.toLocalTime().toString() })
-    }
-
-    @Test fun `stations zoeken - treinstations eerst, buitenland eruit`() {
-        val found = parseStations(read("geocode.json"))
-        assertEquals(listOf("Amersfoort Centraal", "Amersfoort Vathorst", "Amersfoort Schothorst"), found.take(3).map { it.name })
-        assertEquals("de-DELFI_000008400055", found[0].id)
-        assertEquals(HitKind.TRAIN, found[0].kind)
-        assertEquals(HitKind.STOP, found[3].kind)
-        assertEquals("Amersfoort", found[0].area)
-        assertTrue(found[0].station().picked)
-        assertTrue(found.none { it.name == "Amersfoort Road" })
-    }
-
-    @Test fun `adres bij je locatie`() {
-        val address = parseHits(read("reverse.json")).first { it.kind == HitKind.ADDRESS }
-        assertEquals("Stationsplein 1A, Amersfoort", address.label)
+        val dest = Destination(1, "College", marginMinutes = 10)
+        val plan = PlanInput(1, steps, Place(1, "Thuis"), dest, at("08:30"), trips, extra = 3).compute()!!
+        assertEquals(3, plan.tripIndex) // 07:41 → 08:13, before 08:20
+        assertEquals(listOf("06:53", "07:13", "07:38", "07:41", "08:30"), plan.items.map { it.time.toLocalTime().toString() })
     }
 
     @Test fun `vanaf gps - fietsen is geen rit maar aanlooptijd`() {
@@ -83,12 +71,62 @@ class TransitousTest {
         assertEquals(at("07:04"), trip.depart) // the train, not the start of the bike ride
         assertEquals(listOf("REGIONAL_RAIL"), trip.rides.map { it.mode })
 
-        // From "Hier" with 3 min extra on the station: leave 8 min before the train.
-        val here = Place(Place.HERE, "Hier", toStationMinutes = 3, travelLabel = "Fietsen")
-        val plan = PlanInput(1, emptyList(), here, Destination(1, "College"), at("08:00"), listOf(trip), pick = 0).compute()!!
+        // With 3 min extra on the station: leave 8 min before the train.
+        val here = Place(Place.HERE, "Hier")
+        val plan = PlanInput(1, emptyList(), here, Destination(1, "College"), at("08:00"), listOf(trip), pick = 0, extra = 3).compute()!!
         val leave = plan.items.first { it.kind == Kind.LEAVE }
         assertEquals(at("06:56"), leave.time)
         assertEquals("Fietsen naar Amersfoort Schothorst", leave.label)
         assertEquals(8, leave.minutes)
+    }
+
+    /** Address to address: a street in Amersfoort → Padualaan 99, Utrecht. */
+    @Test fun `deur tot deur - met de bus via een tussenhalte`() {
+        val all = combine(parsePlan(read("plan_addr.json"), zone).trips)
+        val bus = all[0]
+        assertEquals(listOf("203"), bus.rides.map { it.name })
+        assertEquals("Bus", bus.label)
+        assertEquals(5, bus.access)
+        assertEquals(2, bus.egress)
+        assertEquals(at("07:58"), bus.start)
+        assertEquals(at("08:35"), bus.rideEnd)
+        assertEquals(at("08:37"), bus.arrive)
+
+        val train = all[1] // train, train, tram: leaves 1 min later, there 6 min later
+        assertEquals(listOf("REGIONAL_RAIL", "REGIONAL_RAIL", "TRAM"), train.rides.map { it.mode })
+        assertEquals(2, train.transfers)
+        assertEquals(3, train.egress)
+        assertEquals(at("08:43"), train.arrive)
+
+        val plan = PlanInput(1, listOf(Step(1, "Opstaan", 30)), Place(1, "Thuis"), Destination(1, "Universiteit"), at("08:40"), all).compute()!!
+        assertEquals(0, plan.tripIndex)
+        assertEquals(
+            listOf("07:28 Opstaan", "07:58 Fietsen naar ${bus.rides[0].from}", "08:03 Bus", "08:35 Lopen naar Universiteit", "08:40 Universiteit"),
+            plan.lines(),
+        )
+    }
+
+    @Test fun `dichtbij - gewoon fietsen is het laatst vertrekken`() {
+        val all = combine(parsePlan(read("plan_near.json"), zone).trips)
+        assertEquals(7, all.size)
+        val bike = all.last()
+        assertTrue(bike.rides.isEmpty())
+        assertEquals(at("08:45"), bike.start)
+        val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Station"), at("09:00"), all).compute()!!
+        assertEquals(listOf("08:45 Fietsen naar Station", "09:00 Station"), plan.lines())
+        assertEquals(15, plan.items[0].minutes)
+    }
+
+    @Test fun `plekken zoeken - soort en plaats, buitenland eruit`() {
+        val found = parseHits(read("geocode.json"))
+        assertEquals(listOf("Amersfoort Centraal", "Amersfoort Vathorst", "Amersfoort Schothorst"), found.take(3).map { it.name })
+        assertEquals(HitKind.TRAIN, found[0].kind)
+        assertEquals(HitKind.STOP, found[3].kind)
+        assertEquals("Amersfoort", found[0].area)
+        assertTrue(found.none { it.name == "Amersfoort Road" })
+
+        val school = parseHits("""[{"type":"PLACE","name":"Universiteit Utrecht","lat":52.08,"lon":5.17,"country":"NL","areas":[{"name":"Utrecht","default":true}]}]""").single()
+        assertEquals(HitKind.PLACE, school.kind)
+        assertEquals("Universiteit Utrecht", school.label)
     }
 }

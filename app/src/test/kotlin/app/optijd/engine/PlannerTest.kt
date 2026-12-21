@@ -5,6 +5,7 @@ import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
+import app.optijd.model.Ride
 import app.optijd.model.Step
 import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
@@ -19,18 +20,30 @@ import java.time.LocalTime
 class PlannerTest {
     private val day = LocalDate.of(2026, 12, 22)
     private fun at(hhmm: String): LocalDateTime = LocalDateTime.of(day, LocalTime.parse(hhmm))
-    private fun trip(dep: String, arr: String) = Trip(at(dep), at(arr))
     private fun Plan.lines() = items.map { "${it.time.toLocalTime()} ${it.label}" }
 
+    /** Cycle [access] min to Amersfoort, train [dep]–[rideEnd] to Utrecht, then walk [egress] min. */
+    private fun trip(dep: String, rideEnd: String, access: Int = 10, egress: Int = 30, transfers: Int = 0) = Trip(
+        at(dep), at(rideEnd).plusMinutes(egress.toLong()), transfers,
+        listOf(Ride("REGIONAL_RAIL", "IC", from = "Amersfoort", to = "Utrecht", depart = at(dep), arrive = at(rideEnd))),
+        access, egress,
+    )
+
+    /** Only cycling or walking, door to door. */
+    private fun direct(from: LocalDateTime, to: LocalDateTime) = Trip(from, to)
+
     private val ochtend = listOf(Step(1, "Opstaan", 20), Step(2, "Aankleden", 25), Step(3, "Tanden / WC", 10), Step(4, "Naar beneden", 5))
-    private val thuis = Place(1, "Thuis", toStationMinutes = 10)
-    private val school = Destination(1, "School", travelMinutes = 30)
+    private val thuis = Place(1, "Thuis")
+    private val school = Destination(1, "School")
 
     @Test fun `lijstje 1 - school 0900`() {
         val trips = listOf(trip("06:50", "07:58"), trip("07:20", "08:28"), trip("07:50", "08:58"))
-        val plan = Planner.plan(ochtend, thuis, school, at("09:00"), trips)!!
+        val plan = Planner.plan(ochtend, school, at("09:00"), trips)!!
         assertEquals(
-            listOf("06:10 Opstaan", "06:30 Aankleden", "06:55 Tanden / WC", "07:05 Naar beneden", "07:10 Fietsen", "07:20 Trein", "08:28 Naar School", "09:00 School"),
+            listOf(
+                "06:10 Opstaan", "06:30 Aankleden", "06:55 Tanden / WC", "07:05 Naar beneden",
+                "07:10 Fietsen naar Amersfoort", "07:20 Trein", "08:28 Lopen naar School", "09:00 School",
+            ),
             plan.lines(),
         )
         assertEquals(1, plan.tripIndex)
@@ -40,70 +53,84 @@ class PlannerTest {
 
     @Test fun `lijstje 2 - afspraak 1200, tijden voor die ene keer aangepast`() {
         val steps = Planner.effectiveSteps(ochtend, minutes = mapOf(1L to 25, 2L to 40, 4L to 10))
-        val plan = Planner.plan(
-            steps, thuis.copy(toStationMinutes = 12), Destination(2, "Zijn", travelMinutes = 9), at("12:00"),
-            listOf(trip("10:07", "11:21"), trip("10:37", "11:51"), trip("11:07", "12:21")),
-        )!!
+        val trips = listOf(trip("10:07", "11:21", 12, 9), trip("10:37", "11:51", 12, 9), trip("11:07", "12:21", 12, 9))
+        val plan = Planner.plan(steps, Destination(2, "Zijn"), at("12:00"), trips)!!
         assertEquals(
-            listOf("09:00 Opstaan", "09:25 Aankleden", "10:05 Tanden / WC", "10:15 Naar beneden", "10:25 Fietsen", "10:37 Trein", "11:51 Naar Zijn", "12:00 Zijn"),
+            listOf(
+                "09:00 Opstaan", "09:25 Aankleden", "10:05 Tanden / WC", "10:15 Naar beneden",
+                "10:25 Fietsen naar Amersfoort", "10:37 Trein", "11:51 Lopen naar Zijn", "12:00 Zijn",
+            ),
             plan.lines(),
         )
     }
 
     @Test fun `lijstje 3 - school 1700, opstaan overgeslagen`() {
         val steps = Planner.effectiveSteps(ochtend, skipped = setOf(1L), minutes = mapOf(2L to 30))
-        val plan = Planner.plan(
-            steps, thuis.copy(toStationMinutes = 12), school, at("17:00"),
-            listOf(trip("14:37", "15:57"), trip("15:07", "16:27"), trip("15:37", "16:57")),
-        )!!
+        val trips = listOf(trip("14:37", "15:57", 12), trip("15:07", "16:27", 12), trip("15:37", "16:57", 12))
+        val plan = Planner.plan(steps, school, at("17:00"), trips)!!
         assertEquals(
-            listOf("14:10 Aankleden", "14:40 Tanden / WC", "14:50 Naar beneden", "14:55 Fietsen", "15:07 Trein", "16:27 Naar School", "17:00 School"),
+            listOf(
+                "14:10 Aankleden", "14:40 Tanden / WC", "14:50 Naar beneden", "14:55 Fietsen naar Amersfoort",
+                "15:07 Trein", "16:27 Lopen naar School", "17:00 School",
+            ),
             plan.lines(),
         )
     }
 
+    @Test fun `extra minuten op het station komen bij het fietsen`() {
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(trip("07:20", "08:28")), bike = false, extra = 3)!!
+        val leave = plan.items.single { it.kind == Kind.LEAVE }
+        assertEquals("07:07 Lopen naar Amersfoort", "${leave.time.toLocalTime()} ${leave.label}")
+        assertEquals(13, leave.minutes)
+        assertEquals(at("06:07"), plan.wakeUp)
+    }
+
     @Test fun `marge van 5 min kiest een eerdere trein`() {
         val trips = listOf(trip("06:50", "07:58"), trip("07:20", "08:28"))
-        val plan = Planner.plan(ochtend, thuis, school.copy(marginMinutes = 5), at("09:00"), trips)!!
+        val plan = Planner.plan(ochtend, school.copy(marginMinutes = 5), at("09:00"), trips)!!
         assertEquals(0, plan.tripIndex)
         assertEquals(at("05:40"), plan.wakeUp)
     }
 
     @Test fun `zelf een latere trein kiezen geeft te-laat-waarschuwing`() {
         val trips = listOf(trip("07:20", "08:28"), trip("07:50", "08:58"))
-        val plan = Planner.plan(ochtend, thuis, school, at("09:00"), trips, pick = 1)!!
+        val plan = Planner.plan(ochtend, school, at("09:00"), trips, pick = 1)!!
         assertTrue(plan.late)
         assertEquals(at("06:40"), plan.wakeUp)
     }
 
-    @Test fun `geen passende trein geeft null`() {
-        assertNull(Planner.plan(ochtend, thuis, school, at("09:00"), listOf(trip("08:20", "09:28"))))
-        assertNull(Planner.plan(ochtend, thuis, school, at("09:00"), emptyList()))
+    @Test fun `geen passende reis geeft null`() {
+        assertNull(Planner.plan(ochtend, school, at("09:00"), listOf(trip("08:20", "09:28"))))
+        assertNull(Planner.plan(ochtend, school, at("09:00"), emptyList()))
     }
 
-    @Test fun `bestemming zonder trein`() {
-        val sport = Destination(3, "Sportschool", byTrain = false, travelMinutes = 15, marginMinutes = 5)
-        val plan = Planner.plan(ochtend, thuis, sport, at("19:00"))!!
+    @Test fun `alleen fietsen als dat het snelst is`() {
+        val sport = Destination(3, "Sportschool", marginMinutes = 5)
+        val plan = Planner.plan(ochtend, sport, at("19:00"), listOf(trip("17:50", "18:20", egress = 10), direct(at("18:40"), at("18:55"))))!!
         assertEquals(
-            listOf("17:40 Opstaan", "18:00 Aankleden", "18:25 Tanden / WC", "18:35 Naar beneden", "18:40 Fietsen", "19:00 Sportschool"),
+            listOf("17:40 Opstaan", "18:00 Aankleden", "18:25 Tanden / WC", "18:35 Naar beneden", "18:40 Fietsen naar Sportschool", "19:00 Sportschool"),
             plan.lines(),
         )
-        assertNull(plan.tripIndex)
+        assertEquals(1, plan.tripIndex)
+        assertEquals(15, plan.items.single { it.kind == Kind.LEAVE }.minutes)
     }
 
     @Test fun `opgeslagen plan met eigen aanpassingen en andere trein`() {
         val trips = listOf(trip("06:50", "07:58"), trip("07:20", "08:28"))
         val input = PlanInput(1, ochtend, thuis, school, at("09:00"), trips, pick = 0, skipped = setOf(1L), minutes = mapOf(2L to 30))
         assertEquals(
-            listOf("05:55 Aankleden", "06:25 Tanden / WC", "06:35 Naar beneden", "06:40 Fietsen", "06:50 Trein", "07:58 Naar School", "09:00 School"),
+            listOf(
+                "05:55 Aankleden", "06:25 Tanden / WC", "06:35 Naar beneden", "06:40 Fietsen naar Amersfoort",
+                "06:50 Trein", "07:58 Lopen naar School", "09:00 School",
+            ),
             input.compute()!!.lines(),
         )
     }
 
     @Test fun `liever direct - alleen als die niet te vroeg gaat`() {
-        // 06:50 direct, 07:05 en 07:20 met overstap; alle drie op tijd voor 08:30.
-        val trips = listOf(trip("06:50", "07:58"), Trip(at("07:05"), at("08:20"), transfers = 1), Trip(at("07:20"), at("08:28"), transfers = 1))
-        val deadline = Planner.trainDeadline(school, at("09:00"))
+        // 06:50 direct, 07:05 en 07:20 met overstap; alle drie op tijd voor 09:00.
+        val trips = listOf(trip("06:50", "07:58"), trip("07:05", "08:20", transfers = 1), trip("07:20", "08:28", transfers = 1))
+        val deadline = Planner.deadline(school, at("09:00"))
         assertEquals(2, Planner.bestTrip(trips, deadline))
         assertEquals(2, Planner.bestTrip(trips, deadline, preferDirect = 15)) // direct gaat 30 min eerder: te vroeg
         assertEquals(0, Planner.bestTrip(trips, deadline, preferDirect = 30))
@@ -112,8 +139,8 @@ class PlannerTest {
     }
 
     @Test fun `liever direct - laatste trein is al direct`() {
-        val trips = listOf(Trip(at("06:50"), at("07:58"), transfers = 1), trip("07:20", "08:28"))
-        assertEquals(1, Planner.bestTrip(trips, Planner.trainDeadline(school, at("09:00")), preferDirect = 60))
+        val trips = listOf(trip("06:50", "07:58", transfers = 1), trip("07:20", "08:28"))
+        assertEquals(1, Planner.bestTrip(trips, Planner.deadline(school, at("09:00")), preferDirect = 60))
     }
 
     @Test fun `automatisch de plek kiezen waar je bent`() {
@@ -127,8 +154,7 @@ class PlannerTest {
     }
 
     @Test fun `over middernacht terugrekenen`() {
-        val sport = Destination(3, "Nacht", byTrain = false, travelMinutes = 15)
-        val plan = Planner.plan(ochtend, thuis, sport, at("00:30"))!!
+        val plan = Planner.plan(ochtend, Destination(3, "Nacht"), at("00:30"), listOf(direct(at("00:15"), at("00:30"))))!!
         assertEquals(LocalDateTime.of(day.minusDays(1), LocalTime.of(23, 15)), plan.wakeUp)
     }
 }

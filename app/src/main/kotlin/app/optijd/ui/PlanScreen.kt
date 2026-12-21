@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
-import app.optijd.engine.From
 import app.optijd.engine.Planner
 import app.optijd.engine.nearestPlace
 import app.optijd.engine.TrainSource
@@ -49,7 +48,6 @@ import app.optijd.engine.compute
 import app.optijd.model.Destination
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
-import app.optijd.model.Station
 import app.optijd.model.Template
 import app.optijd.system.ageMinutes
 import app.optijd.system.currentLocation
@@ -97,7 +95,7 @@ private fun LastPlan(input: PlanInput?, edit: Edit, snack: SnackbarHostState) = 
             tweak { it.copy(pick = ((plan.tripIndex ?: 0) + d).coerceIn(0, it.trips.lastIndex)) }
         } else null,
     )
-    if (plan.late) Text("Met deze trein ben je te laat!", color = MaterialTheme.colorScheme.error)
+    if (plan.late) Text("Met deze reis ben je te laat!", color = MaterialTheme.colorScheme.error)
 
     val skipped = input.steps.filter { it.id in input.skipped }
     if (skipped.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -114,7 +112,7 @@ private fun LastPlan(input: PlanInput?, edit: Edit, snack: SnackbarHostState) = 
         Spacer(Modifier.weight(1f))
         AlarmButton(plan.wakeUp, "optijd: ${input.dest.name} ${input.arriveBy.format(hhmm)}", snack)
     }
-    if (input.dest.byTrain) Credits(Modifier.padding(top = 4.dp))
+    Credits(Modifier.padding(top = 4.dp))
 }
 
 @Composable
@@ -154,11 +152,12 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     val context = LocalContext.current
     val settings = data.settings
 
-    val herePlace = Place(Place.HERE, "Hier", toStationMinutes = settings.hereExtraMinutes, travelLabel = if (settings.hereBike) "Fietsen" else "Lopen")
+    val herePlace = Place(Place.HERE, "Hier", bike = settings.hereBike)
     val fromChoices = listOf(herePlace) + data.places
     val dest = data.destinations.find { it.id == destId } ?: data.destinations.firstOrNull()
     val template = data.templates.find { it.id == templateId } ?: data.templates.firstOrNull()
     val place = fromChoices.find { it.id == placeId } ?: data.places.firstOrNull() ?: herePlace
+    var bike by rememberSaveable(place.id) { mutableStateOf(place.bike) } // this time only; the place keeps its own
     val today = LocalDate.now()
 
     // Suggest where you leave from: the saved place you are at (within 300 m), otherwise "Hier".
@@ -186,8 +185,8 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
 
     /** Gets trips and saves the new list; returns a message for the snackbar when that did not work. */
     suspend fun plan(dest: Destination, template: Template, arriveBy: LocalDateTime): String? {
+        val to = dest.spot ?: return "Kies eerst waar ${dest.name} is (tab Plekken)"
         var from = place
-        var start: From? = null
         if (place.here) {
             val loc = here?.takeIf { it.ageMinutes < 5 } ?: currentLocation(context)
             if (loc == null) {
@@ -197,22 +196,21 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
             }
             here = loc
             from = place.copy(lat = loc.latitude, lon = loc.longitude)
-            start = From.Point(loc.latitude, loc.longitude, settings.hereBike)
         }
-        val trips = if (!dest.byTrain) emptyList() else {
-            val to = dest.station?.takeIf(Station::picked) ?: return "Kies eerst een station bij ${dest.name} (tab Plekken)"
-            val begin = start ?: From.Stop(place.station?.takeIf(Station::picked) ?: return "Kies eerst een station bij ${place.name} (tab Plekken)")
-            try {
-                trains.trips(begin, to, Planner.trainDeadline(dest, arriveBy))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return e.message ?: "Reizen ophalen lukt nu niet"
-            }
+        val start = from.spot ?: return "Kies eerst waar ${place.name} is (tab Plekken)"
+        val trips = try {
+            trains.trips(start, to, Planner.deadline(dest, arriveBy), bike)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return e.message ?: "Reizen ophalen lukt nu niet"
         }
-        val input = PlanInput(template.id, template.steps, from, dest, arriveBy, trips, preferDirect = settings.directWithin)
+        val input = PlanInput(
+            template.id, template.steps, from.copy(bike = bike), dest, arriveBy, trips,
+            preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes,
+        )
         return when {
-            dest.byTrain && trips.isEmpty() -> "Geen reis gevonden naar ${dest.station?.name}"
+            trips.isEmpty() -> "Geen reis gevonden naar ${dest.name}"
             input.compute() == null -> "Geen reis gevonden waarmee je op tijd bent"
             else -> {
                 edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
@@ -276,10 +274,9 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
                     note = null
                     locate.start()
                 }
-                if (place.here) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    fun bike(on: Boolean) = edit { it.copy(settings = it.settings.copy(hereBike = on)) }
-                    FilterChip(settings.hereBike, { bike(true) }, { Text("Fiets") }, leadingIcon = { Icon(Ic.Bike, null, Modifier.size(18.dp)) })
-                    FilterChip(!settings.hereBike, { bike(false) }, { Text("Lopen") }, leadingIcon = { Icon(Ic.Walk, null, Modifier.size(18.dp)) })
+                WayChips(bike) { on ->
+                    bike = on
+                    if (place.here) edit { it.copy(settings = it.settings.copy(hereBike = on)) }
                 }
             }
             Spacer(Modifier.width(12.dp))

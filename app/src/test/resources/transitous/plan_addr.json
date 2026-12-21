@@ -1,0 +1,296 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Van Randwijcklaan"
+     },
+     "startTime": "2026-12-22T06:58:00Z",
+     "endTime": "2026-12-22T07:03:00Z",
+     "scheduledStartTime": "2026-12-22T06:58:00Z",
+     "scheduledEndTime": "2026-12-22T07:03:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Van Randwijcklaan"
+     },
+     "to": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "startTime": "2026-12-22T07:03:00Z",
+     "endTime": "2026-12-22T07:35:00Z",
+     "scheduledStartTime": "2026-12-22T07:03:00Z",
+     "scheduledEndTime": "2026-12-22T07:35:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "203",
+     "routeShortName": "203",
+     "headsign": "Utrecht"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:35:00Z",
+     "endTime": "2026-12-22T07:37:00Z",
+     "scheduledStartTime": "2026-12-22T07:35:00Z",
+     "scheduledEndTime": "2026-12-22T07:37:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort Schothorst",
+      "track": "2",
+      "scheduledTrack": "2"
+     },
+     "startTime": "2026-12-22T06:59:00Z",
+     "endTime": "2026-12-22T07:04:00Z",
+     "scheduledStartTime": "2026-12-22T06:59:00Z",
+     "scheduledEndTime": "2026-12-22T07:04:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Schothorst",
+      "track": "2",
+      "scheduledTrack": "2"
+     },
+     "to": {
+      "name": "Amersfoort Centraal",
+      "track": "7",
+      "scheduledTrack": "7"
+     },
+     "startTime": "2026-12-22T07:04:00Z",
+     "endTime": "2026-12-22T07:08:00Z",
+     "scheduledStartTime": "2026-12-22T07:04:00Z",
+     "scheduledEndTime": "2026-12-22T07:08:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "ICD18",
+     "routeShortName": "ICD18",
+     "headsign": "Breda"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "track": "7",
+      "scheduledTrack": "7"
+     },
+     "to": {
+      "name": "Amersfoort Centraal",
+      "track": "6",
+      "scheduledTrack": "6"
+     },
+     "startTime": "2026-12-22T07:08:00Z",
+     "endTime": "2026-12-22T07:10:00Z",
+     "scheduledStartTime": "2026-12-22T07:08:00Z",
+     "scheduledEndTime": "2026-12-22T07:10:00Z",
+     "realTime": false,
+     "cancelled": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "track": "6",
+      "scheduledTrack": "6"
+     },
+     "to": {
+      "name": "Utrecht Centraal",
+      "track": "9",
+      "scheduledTrack": "9"
+     },
+     "startTime": "2026-12-22T07:10:00Z",
+     "endTime": "2026-12-22T07:23:00Z",
+     "scheduledStartTime": "2026-12-22T07:10:00Z",
+     "scheduledEndTime": "2026-12-22T07:23:00Z",
+     "realTime": true,
+     "cancelled": false,
+     "displayName": "IC15",
+     "routeShortName": "IC15",
+     "headsign": "Utrecht Centraal"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht Centraal",
+      "track": "9",
+      "scheduledTrack": "9"
+     },
+     "to": {
+      "name": "Utrecht, CS Centrumzijde",
+      "track": "B4",
+      "scheduledTrack": "B4"
+     },
+     "startTime": "2026-12-22T07:23:00Z",
+     "endTime": "2026-12-22T07:26:00Z",
+     "scheduledStartTime": "2026-12-22T07:23:00Z",
+     "scheduledEndTime": "2026-12-22T07:26:00Z",
+     "realTime": false,
+     "cancelled": false
+    },
+    {
+     "mode": "TRAM",
+     "from": {
+      "name": "Utrecht, CS Centrumzijde",
+      "track": "B4",
+      "scheduledTrack": "B4"
+     },
+     "to": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "startTime": "2026-12-22T07:28:00Z",
+     "endTime": "2026-12-22T07:40:00Z",
+     "scheduledStartTime": "2026-12-22T07:28:00Z",
+     "scheduledEndTime": "2026-12-22T07:40:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "21",
+     "routeShortName": "21",
+     "headsign": "Science Park P+R"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:40:00Z",
+     "endTime": "2026-12-22T07:43:00Z",
+     "scheduledStartTime": "2026-12-22T07:40:00Z",
+     "scheduledEndTime": "2026-12-22T07:43:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Centraal Station",
+      "track": "A",
+      "scheduledTrack": "A"
+     },
+     "startTime": "2026-12-22T07:01:00Z",
+     "endTime": "2026-12-22T07:16:00Z",
+     "scheduledStartTime": "2026-12-22T07:01:00Z",
+     "scheduledEndTime": "2026-12-22T07:16:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Centraal Station",
+      "track": "A",
+      "scheduledTrack": "A"
+     },
+     "to": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "startTime": "2026-12-22T07:16:00Z",
+     "endTime": "2026-12-22T07:44:00Z",
+     "scheduledStartTime": "2026-12-22T07:16:00Z",
+     "scheduledEndTime": "2026-12-22T07:44:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "302",
+     "routeShortName": "302",
+     "headsign": "Utrecht"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:44:00Z",
+     "endTime": "2026-12-22T07:46:00Z",
+     "scheduledStartTime": "2026-12-22T07:44:00Z",
+     "scheduledEndTime": "2026-12-22T07:46:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Van Randwijcklaan"
+     },
+     "startTime": "2026-12-22T07:13:00Z",
+     "endTime": "2026-12-22T07:18:00Z",
+     "scheduledStartTime": "2026-12-22T07:13:00Z",
+     "scheduledEndTime": "2026-12-22T07:18:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Van Randwijcklaan"
+     },
+     "to": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "startTime": "2026-12-22T07:18:00Z",
+     "endTime": "2026-12-22T07:50:00Z",
+     "scheduledStartTime": "2026-12-22T07:18:00Z",
+     "scheduledEndTime": "2026-12-22T07:50:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "203",
+     "routeShortName": "203",
+     "headsign": "Utrecht"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Utrecht, Heidelberglaan"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:50:00Z",
+     "endTime": "2026-12-22T07:52:00Z",
+     "scheduledStartTime": "2026-12-22T07:50:00Z",
+     "scheduledEndTime": "2026-12-22T07:52:00Z",
+     "realTime": false
+    }
+   ]
+  }
+ ],
+ "direct": [],
+ "nextPageCursor": "LATER|1797926460"
+}

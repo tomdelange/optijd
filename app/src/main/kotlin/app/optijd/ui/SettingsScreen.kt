@@ -1,19 +1,35 @@
 package app.optijd.ui
 
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
@@ -23,45 +39,109 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import app.optijd.data.AppData
+import app.optijd.data.Release
 import app.optijd.data.Settings
+import app.optijd.system.UpdateState
+import app.optijd.system.Updater
+import kotlin.math.roundToInt
 
 private const val SOURCES = "https://transitous.org/sources/"
 private const val OSM = "https://www.openstreetmap.org/copyright"
 
-/** Train preference, and where the travel info comes from. */
+/** Train preference, time on the station, updates, and where the travel info comes from. */
 @Composable
-fun SettingsScreen(data: AppData, edit: Edit, version: String) = Screen("Instellingen") {
+fun SettingsScreen(data: AppData, edit: Edit, updater: Updater) = Screen("Instellingen") {
     val s = data.settings
     fun set(change: (Settings) -> Settings) = edit { it.copy(settings = change(it.settings)) }
 
-    Section(title = "Welke trein?") {
+    Section(title = "Welke reis?") {
         Choice("Laatste die past", "Zo lang mogelijk slapen", !s.preferDirect) { set { it.copy(preferDirect = false) } }
         Choice(
-            "Liever direct", "Een trein zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
+            "Liever direct", "Een reis zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
             s.preferDirect,
         ) { set { it.copy(preferDirect = true) } }
         if (s.preferDirect) StepperRow("Hooguit eerder", s.preferDirectMinutes) { m -> set { it.copy(preferDirectMinutes = m) } }
         Text(
-            "Geldt voor nieuwe lijstjes. Met ‹ › kies je altijd zelf een andere trein.",
+            "Geldt voor nieuwe lijstjes. Met ‹ › kies je altijd zelf een andere reis.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Section(title = "Vanaf Hier (GPS)") {
-        StepperRow("Extra op het station", s.hereExtraMinutes, step = 1) { m -> set { it.copy(hereExtraMinutes = m) } }
+    Section(title = "Op het station") {
+        StepperRow("Extra tijd", s.extraMinutes, step = 1) { m -> set { it.copy(extraMinutes = m) } }
         Text(
-            "Transitous rekent fietsen of lopen tot de vertrektijd. Dit is erbovenop: fiets stallen en naar het perron.",
+            "Transitous rekent fietsen of lopen precies tot de vertrektijd. Dit komt erbovenop: fiets stallen en naar het perron of de halte.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    Section(title = "Updates") { UpdatePanel(updater) }
     Section(title = "Over optijd") {
         Link("Reisinfo: Transitous", "Gratis en open reisinformatie — bekijk de bronnen", SOURCES)
         Link("Transitous steunen", "Doneer aan het project dat de reisinfo levert", "https://transitous.org/donate/")
+        Link("Adressen: PDOK", "Locatieserver van de Nederlandse overheid (Kadaster)", "https://www.pdok.nl/")
         Link("Broncode", "Open source onder GPL-3.0", "https://github.com/tomdelange/optijd")
         Text(
-            "Versie $version · kaartdata © OpenStreetMap-bijdragers",
+            "Versie ${updater.version} · kaartdata © OpenStreetMap-bijdragers",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Look for a new version and install it: Bijwerken → download → Android installs it (and closes optijd). */
+@Composable
+private fun UpdatePanel(updater: Updater) {
+    val state by updater.state.collectAsState()
+    val context = LocalContext.current
+    var waiting by remember { mutableStateOf<Release?>(null) }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        waiting?.takeIf { updater.canInstall }?.let(updater::update)
+        waiting = null
+    }
+    fun start(release: Release) {
+        if (updater.canInstall) return updater.update(release)
+        waiting = release // first time: Android has to allow optijd to install apps
+        allow.launch(Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+    }
+    val c = MaterialTheme.colorScheme
+    val small = MaterialTheme.typography.bodySmall
+
+    @Composable
+    fun Line(text: String, color: Color = c.onSurface, action: String? = null, onAction: () -> Unit = {}) =
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
+            if (action != null) TextButton(onAction) { Text(action) }
+        }
+
+    when (val s = state) {
+        UpdateState.Idle -> Line("Versie ${updater.version}", action = "Zoek naar update") { updater.check() }
+        UpdateState.Checking -> {
+            Line("Zoeken naar een update…")
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        UpdateState.UpToDate -> Line("Je hebt de nieuwste versie (${updater.version})", action = "Opnieuw") { updater.check() }
+        is UpdateState.Available -> {
+            Line("Versie ${s.release.version} is uit", c.primary)
+            Text("Je hebt nu ${updater.version}. Na het bijwerken sluit optijd even; open hem daarna weer.", style = small, color = c.onSurfaceVariant)
+            Button({ start(s.release) }, Modifier.padding(top = 8.dp)) {
+                Icon(Ic.Download, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Bijwerken naar ${s.release.version}")
+            }
+            if (waiting != null) Text(
+                "Zet \"Toestaan van deze bron\" aan en ga terug: dan gaat het bijwerken verder.",
+                Modifier.padding(top = 4.dp), style = small, color = c.onSurfaceVariant,
+            )
+        }
+        is UpdateState.Downloading -> {
+            Line("Downloaden… ${(s.progress * 100).roundToInt()}%")
+            LinearProgressIndicator({ s.progress }, Modifier.fillMaxWidth())
+        }
+        is UpdateState.Installing -> {
+            Line("Installeren…")
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        is UpdateState.Failed -> Line(s.message, c.error, "Opnieuw") { s.release?.let(::start) ?: updater.check() }
     }
 }
 

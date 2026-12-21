@@ -1,6 +1,7 @@
 package app.optijd.data
 
 import app.optijd.model.Destination
+import app.optijd.model.Hit
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
 import app.optijd.model.Step
@@ -13,16 +14,18 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Choices on the Instellingen tab. [preferDirect]: a train without transfers may leave up to [preferDirectMinutes] earlier.
- * From "Hier" (GPS): [hereBike] cycle or walk to the station, plus [hereExtraMinutes] to park and reach the platform.
+ * Choices on the Instellingen tab. [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
+ * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
+ * [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
 @Serializable
 data class Settings(
     val preferDirect: Boolean = false,
     val preferDirectMinutes: Int = 15,
     val hereBike: Boolean = true,
-    val hereExtraMinutes: Int = 3,
+    val extraMinutes: Int = 3,
     val askedLocation: Boolean = false,
+    val lastUpdateCheck: Long = 0,
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
@@ -37,6 +40,7 @@ data class AppData(
     val last: PlanInput? = null,
     val recentTimes: List<String> = listOf("09:00", "12:00", "17:00"),
     val settings: Settings = Settings(),
+    val recentHits: List<Hit> = emptyList(),
 ) {
     fun withTemplate(t: Template) = copy(templates = templates.upsert(t, Template::id))
     fun withPlace(p: Place) = copy(places = places.upsert(p, Place::id))
@@ -45,6 +49,33 @@ data class AppData(
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
     fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
     fun editLast(change: (PlanInput) -> PlanInput) = copy(last = last?.let(change))
+
+    /** Remember a search pick, newest first, so the next search shows it straight away. */
+    fun withRecent(hit: Hit) = copy(recentHits = (listOf(hit) + recentHits.filterNot { it.label == hit.label }).take(8))
+
+    /**
+     * Files from v0.5–0.6: a place or destination had a station instead of a location. The station becomes
+     * the location, so nothing is lost. A saved plan without a destination location can't be redone: dropped.
+     */
+    fun migrated(): AppData {
+        val old = places.any { it.station != null } || destinations.any { it.station != null } || (last != null && last.dest.spot == null)
+        if (!old) return this
+        return copy(
+            places = places.map { p ->
+                val s = p.station
+                if (s == null) p
+                else if (p.spot == null && s.lat != null) p.copy(lat = s.lat, lon = s.lon, locationLabel = s.name, station = null)
+                else p.copy(station = null)
+            },
+            destinations = destinations.map { d ->
+                val s = d.station
+                if (s == null) d
+                else if (d.spot == null && s.lat != null) d.copy(lat = s.lat, lon = s.lon, locationLabel = s.name, station = null)
+                else d.copy(station = null)
+            },
+            last = last?.takeIf { it.dest.spot != null },
+        )
+    }
 
     companion object {
         /** First launch: the handwritten 09:00 list as a starting point. */
@@ -55,8 +86,8 @@ data class AppData(
                     listOf(Step(1, "Opstaan", 20), Step(2, "Aankleden", 25), Step(3, "Tanden / WC", 10), Step(4, "Naar beneden", 5)),
                 ),
             ),
-            places = listOf(Place(1, "Thuis", toStationMinutes = 10)),
-            destinations = listOf(Destination(1, "School", travelMinutes = 30)),
+            places = listOf(Place(1, "Thuis")),
+            destinations = listOf(Destination(1, "School")),
         )
     }
 }
@@ -83,7 +114,7 @@ class Store(private val file: File) {
     }
 
     private fun load(): AppData =
-        runCatching { json.decodeFromString<AppData>(file.readText()) }.getOrNull() ?: AppData.seed
+        runCatching { json.decodeFromString<AppData>(file.readText()) }.getOrNull()?.migrated() ?: AppData.seed
 
     companion object {
         fun newId() = java.util.UUID.randomUUID().mostSignificantBits

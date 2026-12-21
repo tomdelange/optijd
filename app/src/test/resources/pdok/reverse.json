@@ -1,0 +1,16 @@
+{
+ "response": {
+  "numFound": 1,
+  "start": 0,
+  "maxScore": 7.278994,
+  "numFoundExact": true,
+  "docs": [
+   {
+    "type": "adres",
+    "weergavenaam": "Stationsplein 1A, 3818LE Amersfoort",
+    "id": "adr-3166cb537b0dc6c463e458715fbedcb2",
+    "centroide_ll": "POINT(5.37618433 52.15322227)"
+   }
+  ]
+ }
+}

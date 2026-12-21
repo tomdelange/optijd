@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -53,8 +53,6 @@ import androidx.compose.ui.window.DialogProperties
 import app.optijd.engine.PlaceSearch
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
-import app.optijd.model.Place
-import app.optijd.model.Station
 import app.optijd.system.currentLocation
 import app.optijd.system.hasLocation
 import app.optijd.system.locationPermissions
@@ -63,22 +61,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Station/address search for the dialogs; AppRoot provides Transitous. */
-val LocalSearch = staticCompositionLocalOf<PlaceSearch> { NoSearch }
+/** Search for the dialogs: the source (PDOK + Transitous), your recent picks, and how to remember a pick. AppRoot provides it. */
+class Searcher(val source: PlaceSearch, val recent: List<Hit> = emptyList(), val remember: (Hit) -> Unit = {})
+
+val LocalSearch = compositionLocalOf { Searcher(NoSearch) }
 
 private object NoSearch : PlaceSearch {
-    override suspend fun stations(query: String) = emptyList<Hit>()
-    override suspend fun addresses(query: String) = emptyList<Hit>()
+    override suspend fun places(query: String) = emptyList<Hit>()
     override suspend fun addressAt(lat: Double, lon: Double): Hit? = null
 }
 
 /**
  * Full-screen search: the field on top and the results right under it, so the keyboard never covers them.
+ * Recent picks show straight away (filtered as you type); the rest comes from the internet.
  * Tap a result, or the keyboard's search key for the first one.
  */
 @Composable
-fun SearchDialog(hint: String, search: suspend (String) -> List<Hit>, onDismiss: () -> Unit, onPick: (Hit) -> Unit) =
+fun SearchDialog(hint: String, onDismiss: () -> Unit, onPick: (Hit) -> Unit) =
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        val search = LocalSearch.current
         var query by remember { mutableStateOf("") }
         var hits by remember { mutableStateOf(emptyList<Hit>()) }
         var busy by remember { mutableStateOf(false) }
@@ -86,24 +87,27 @@ fun SearchDialog(hint: String, search: suspend (String) -> List<Hit>, onDismiss:
         var failed by remember { mutableStateOf(false) }
         var retry by remember { mutableIntStateOf(0) }
         val focus = remember { FocusRequester() }
+        val q = query.trim()
+        val recent = search.recent.filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) }
+        val shown = (recent + hits).distinctBy { it.label.lowercase() }
         fun pick(hit: Hit) {
+            search.remember(hit)
             onPick(hit)
             onDismiss()
         }
 
         LaunchedEffect(Unit) { focus.requestFocus() }
-        LaunchedEffect(query, retry) {
+        LaunchedEffect(q, retry) {
             problem = null
             failed = false
-            val q = query.trim()
             if (q.length < 2) {
                 hits = emptyList()
                 return@LaunchedEffect
             }
-            delay(300) // wait until you stop typing
+            delay(150) // wait until you stop typing
             busy = true
             try {
-                hits = search(q)
+                hits = search.source.places(q)
                 if (hits.isEmpty()) problem = "Niets gevonden voor \"$q\""
             } catch (e: CancellationException) {
                 throw e
@@ -127,38 +131,40 @@ fun SearchDialog(hint: String, search: suspend (String) -> List<Hit>, onDismiss:
                         trailingIcon = if (query.isNotEmpty()) { { IconButton({ query = "" }) { Icon(Ic.Close, "Wissen") } } } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { hits.firstOrNull()?.let(::pick) }),
+                        keyboardActions = KeyboardActions(onSearch = { shown.firstOrNull()?.let(::pick) }),
                     )
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else HorizontalDivider()
-                problem?.let {
+                problem?.takeIf { failed || shown.isEmpty() }?.let {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, Modifier.weight(1f), color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (failed) TextButton({ retry++ }) { Text("Opnieuw") }
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(hits) { hit -> HitRow(hit) { pick(hit) } }
+                    items(shown) { hit -> HitRow(hit, recent = hit in recent) { pick(hit) } }
                 }
             }
         }
     }
 
 @Composable
-private fun HitRow(hit: Hit, onClick: () -> Unit) = Row(
+private fun HitRow(hit: Hit, recent: Boolean, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    val icon = when (hit.kind) {
-        HitKind.TRAIN -> Ic.Train
-        HitKind.STOP -> Ic.Bus
-        HitKind.ADDRESS -> Ic.Place
+    val icon = when {
+        recent -> Ic.History
+        hit.kind == HitKind.TRAIN -> Ic.Train
+        hit.kind == HitKind.STOP -> Ic.Bus
+        hit.kind == HitKind.ADDRESS -> Ic.Home
+        else -> Ic.Place
     }
     Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.width(16.dp))
     Column {
         Text(hit.name, style = MaterialTheme.typography.bodyLarge)
-        if (hit.area.isNotEmpty() && !hit.name.startsWith(hit.area)) {
+        if (hit.area.isNotEmpty() && !hit.name.contains(hit.area)) {
             Text(hit.area, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -181,19 +187,12 @@ fun PickRow(label: String, value: String?, empty: String, required: Boolean, onC
         }
     }
 
-/** Station of a place or destination; only a station picked from the search counts (it has a Transitous id). */
+/**
+ * Where a place or destination is: search an address, postcode or place (school, shop), or "Ik ben nu hier".
+ * The route planner then finds the best way there by itself.
+ */
 @Composable
-fun StationRow(station: Station?, onChange: (Station) -> Unit) {
-    val search = LocalSearch.current
-    var open by remember { mutableStateOf(false) }
-    val empty = station?.let { "Kies opnieuw (was: ${it.name})" } ?: "Tik om een station te kiezen"
-    PickRow("Station", station?.takeIf { it.picked }?.name, empty, required = true) { open = true }
-    if (open) SearchDialog("Station of halte", search::stations, { open = false }) { onChange(it.station()) }
-}
-
-/** Where a place is, so the plan screen can pick it when you are there: "Ik ben nu hier" or search an address. */
-@Composable
-fun LocationRow(place: Place, onChange: (lat: Double, lon: Double, label: String) -> Unit) {
+fun LocationRow(set: Boolean, label: String, onChange: (lat: Double, lon: Double, label: String) -> Unit) {
     val search = LocalSearch.current
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
@@ -202,7 +201,7 @@ fun LocationRow(place: Place, onChange: (lat: Double, lon: Double, label: String
         problem = if (loc == null) "Locatie niet gevonden — staat locatie aan en mag optijd erbij?" else null
         if (loc != null) scope.launch {
             val address = try {
-                search.addressAt(loc.latitude, loc.longitude)?.label
+                search.source.addressAt(loc.latitude, loc.longitude)?.label
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -211,8 +210,8 @@ fun LocationRow(place: Place, onChange: (lat: Double, lon: Double, label: String
             onChange(loc.latitude, loc.longitude, address ?: "Mijn locatie (±${loc.accuracy.roundToInt()} m)")
         }
     }
-    val value = place.locationLabel.ifEmpty { if (place.lat != null) "Ingesteld" else "" }.ifEmpty { null }
-    PickRow("Locatie (voor automatisch kiezen)", value, "Nog niet ingesteld", required = false) { open = true }
+    val value = label.ifEmpty { if (set) "Ingesteld" else "" }.ifEmpty { null }
+    PickRow("Locatie", value, "Tik om te zoeken", required = true) { open = true }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val tight = PaddingValues(horizontal = 12.dp)
         OutlinedButton(locate.start, enabled = !locate.busy, contentPadding = tight) {
@@ -223,11 +222,11 @@ fun LocationRow(place: Place, onChange: (lat: Double, lon: Double, label: String
         OutlinedButton({ open = true }, contentPadding = tight) {
             Icon(Ic.Search, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Adres", maxLines = 1)
+            Text("Zoeken", maxLines = 1)
         }
     }
     problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-    if (open) SearchDialog("Adres of plek", search::addresses, { open = false }) { onChange(it.lat, it.lon, it.label) }
+    if (open) SearchDialog("Adres, postcode of plek", { open = false }) { onChange(it.lat, it.lon, it.label) }
 }
 
 /** [start] asks for permission when needed and then gets one fix; [busy] while looking. */

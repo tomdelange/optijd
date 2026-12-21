@@ -70,8 +70,8 @@ fun PlanList(
                     Text("${item.label} → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     onShiftTrain?.let { shift ->
-                        IconButton({ shift(-1) }, Modifier.size(36.dp)) { Icon(Ic.Left, "Eerdere trein") }
-                        IconButton({ shift(1) }, Modifier.size(36.dp)) { Icon(Ic.Right, "Latere trein") }
+                        IconButton({ shift(-1) }, Modifier.size(36.dp)) { Icon(Ic.Left, "Eerdere reis") }
+                        IconButton({ shift(1) }, Modifier.size(36.dp)) { Icon(Ic.Right, "Latere reis") }
                     }
                 } else {
                     Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

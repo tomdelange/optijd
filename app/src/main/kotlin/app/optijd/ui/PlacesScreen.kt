@@ -7,14 +7,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,14 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
 import app.optijd.data.Store
 import app.optijd.model.Destination
 import app.optijd.model.Place
-import app.optijd.model.Station
 
 /** Where you leave from, and where you have to be. */
 @Composable
@@ -40,9 +39,7 @@ fun PlacesScreen(data: AppData, edit: Edit) {
 
     Screen("Plekken") {
         Section(title = "Vertrekplekken") {
-            data.places.forEach { p ->
-                ItemRow(p.name, "${p.travelLabel} ${p.toStationMinutes} min naar ${stationName(p.station)}" + if (p.lat != null) " · locatie ✓" else "") { place = p }
-            }
+            data.places.forEach { p -> ItemRow(p.name, "${where(p.locationLabel, p.spot != null)} · ${if (p.bike) "fiets" else "lopen"}") { place = p } }
             AddButton("Nieuwe vertrekplek") { adding = "place" }
         }
         Section(title = "Bestemmingen") {
@@ -59,13 +56,10 @@ fun PlacesScreen(data: AppData, edit: Edit) {
     }
 }
 
-private fun destSummary(d: Destination) = buildString {
-    if (d.byTrain) append("Trein naar ${stationName(d.station)} · laatste stuk ${d.travelMinutes} min")
-    else append("Direct · ${d.travelMinutes} min reizen")
-    if (d.marginMinutes > 0) append(" · marge ${d.marginMinutes} min")
-}
+private fun destSummary(d: Destination) =
+    where(d.locationLabel, d.spot != null) + if (d.marginMinutes > 0) " · marge ${d.marginMinutes} min" else ""
 
-private fun stationName(s: Station?) = s?.takeIf { it.picked }?.name ?: "station (nog kiezen)"
+private fun where(label: String, set: Boolean) = label.ifEmpty { if (set) "Locatie ingesteld" else "Locatie nog kiezen" }
 
 @Composable
 private fun ItemRow(title: String, subtitle: String, onClick: () -> Unit) =
@@ -107,24 +101,25 @@ fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? 
     var p by remember { mutableStateOf(initial ?: Place(Store.newId(), "")) }
     EditDialog(if (initial == null) "Nieuwe vertrekplek" else "Vertrekplek", p.name.isNotBlank(), onDismiss, { onSave(p.copy(name = p.name.trim())) }, onDelete) {
         OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Naam, bijv. Thuis") }, singleLine = true)
-        StationRow(p.station) { p = p.copy(station = it) }
-        OutlinedTextField(p.travelLabel, { p = p.copy(travelLabel = it) }, Modifier.fillMaxWidth(), label = { Text("Hoe ga je naar het station?") }, singleLine = true)
-        StepperRow("Reistijd naar station", p.toStationMinutes) { p = p.copy(toStationMinutes = it) }
-        LocationRow(p) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
+        LocationRow(p.spot != null, p.locationLabel) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
+        Text("Naar de eerste halte of het station", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+        WayChips(p.bike) { p = p.copy(bike = it) }
     }
 }
 
 @Composable
 fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Destination) -> Unit) {
-    var d by remember { mutableStateOf(initial ?: Destination(Store.newId(), "", travelMinutes = 15)) }
+    var d by remember { mutableStateOf(initial ?: Destination(Store.newId(), "")) }
     EditDialog(if (initial == null) "Nieuwe bestemming" else "Bestemming", d.name.isNotBlank(), onDismiss, { onSave(d.copy(name = d.name.trim())) }, onDelete) {
         OutlinedTextField(d.name, { d = d.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Naam, bijv. School") }, singleLine = true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Met de trein", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(d.byTrain, { d = d.copy(byTrain = it) })
-        }
-        if (d.byTrain) StationRow(d.station) { d = d.copy(station = it) }
-        StepperRow(if (d.byTrain) "Station → hier" else "Reistijd", d.travelMinutes) { d = d.copy(travelMinutes = it) }
-        StepperRow("Marge", d.marginMinutes) { d = d.copy(marginMinutes = it) }
+        LocationRow(d.spot != null, d.locationLabel) { lat, lon, label -> d = d.copy(lat = lat, lon = lon, locationLabel = label) }
+        StepperRow("Marge (eerder zijn)", d.marginMinutes) { d = d.copy(marginMinutes = it) }
     }
+}
+
+/** Fiets or Lopen: how you get to the first stop or station (or all the way, when that is quicker). */
+@Composable
+fun WayChips(bike: Boolean, onChange: (Boolean) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FilterChip(bike, { onChange(true) }, { Text("Fiets") }, leadingIcon = { Icon(Ic.Bike, null, Modifier.size(18.dp)) })
+    FilterChip(!bike, { onChange(false) }, { Text("Lopen") }, leadingIcon = { Icon(Ic.Walk, null, Modifier.size(18.dp)) })
 }

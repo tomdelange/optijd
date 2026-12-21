@@ -2,7 +2,7 @@ package app.optijd.engine
 
 import app.optijd.model.Hit
 import app.optijd.model.Place
-import app.optijd.model.Station
+import app.optijd.model.Spot
 import app.optijd.model.Trip
 import java.time.LocalDateTime
 import kotlin.math.asin
@@ -11,22 +11,18 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Where a trip starts: your own station, or a GPS point you cycle/walk from (then the source picks the station). */
-sealed interface From {
-    data class Stop(val station: Station) : From
-    data class Point(val lat: Double, val lon: Double, val bike: Boolean) : From
-}
-
-/** Where trips come from (Transitous now); the rest of the app only knows this. */
+/** Where trips come from (Transitous); the rest of the app only knows this. */
 fun interface TrainSource {
-    /** Trips [from] → [to] that arrive around [arriveBy]: some in time, a few later (to pick with ‹ ›), sorted by departure. */
-    suspend fun trips(from: From, to: Station, arriveBy: LocalDateTime): List<Trip>
+    /**
+     * Door-to-door trips [from] → [to] that arrive around [arriveBy], cycling ([bike]) or walking to the first stop:
+     * some in time, a few later (to pick with ‹ ›), sorted by when you leave.
+     */
+    suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip>
 }
 
-/** Finds stations and addresses by name, and the address at a point. */
+/** Finds addresses, places and stops by name, and the address at a point. */
 interface PlaceSearch {
-    suspend fun stations(query: String): List<Hit>
-    suspend fun addresses(query: String): List<Hit>
+    suspend fun places(query: String): List<Hit>
     suspend fun addressAt(lat: Double, lon: Double): Hit?
 }
 

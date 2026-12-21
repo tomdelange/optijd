@@ -20,57 +20,57 @@ data class Step(val id: Long, val name: String, val minutes: Int)
 @Serializable
 data class Template(val id: Long, val name: String, val steps: List<Step>)
 
-/** A stop from Transitous; [code] is its stop id ("" = typed by hand in v0.4, must be picked again). */
+/** A point on the map, e.g. Padualaan 99 in Utrecht. */
+data class Spot(val lat: Double, val lon: Double)
+
+/** Old (v0.5–0.6): places and destinations had a station. Only read to turn it into a location. */
 @Serializable
-data class Station(val code: String, val name: String, val lat: Double? = null, val lon: Double? = null) {
-    val picked get() = code.isNotEmpty()
-}
+data class Station(val code: String, val name: String, val lat: Double? = null, val lon: Double? = null)
 
 /**
- * Where you leave from, e.g. "Thuis": 10 min fietsen to your station.
- * [lat]/[lon] = where the place is (to pick it automatically when you are there), [locationLabel] e.g. "Stationsplein 1, Amersfoort".
- * The special place [HERE] is your GPS position: Transitous then picks the station and the way there.
+ * Where you leave from, e.g. "Thuis": a location ([lat]/[lon], shown as [locationLabel]) and whether you
+ * usually cycle or walk to the first stop. The route planner picks the stop, train or bus itself.
+ * The special place [HERE] is your GPS position.
  */
 @Serializable
 data class Place(
     val id: Long,
     val name: String,
-    val station: Station? = null,
-    val toStationMinutes: Int = 10,
-    val travelLabel: String = "Fietsen",
     val lat: Double? = null,
     val lon: Double? = null,
     val locationLabel: String = "",
+    val bike: Boolean = true,
+    val station: Station? = null,
 ) {
     val here get() = id == HERE
+    val spot get() = if (lat != null && lon != null) Spot(lat, lon) else null
 
     companion object {
         const val HERE = -1L
     }
 }
 
-/** A search result: a stop (with its Transitous [id]) or an address/place (id may be empty). [area] = town. */
-data class Hit(val id: String, val name: String, val area: String, val lat: Double, val lon: Double, val kind: HitKind) {
-    fun station() = Station(id, name, lat, lon)
-    val label get() = if (area.isEmpty() || name.contains(area)) name else "$name, $area"
-}
-
-enum class HitKind { TRAIN, STOP, ADDRESS }
-
-/**
- * Where you have to be.
- * byTrain: [travelMinutes] = station → destination ("laatste stuk").
- * direct:  [travelMinutes] = the whole trip from where you leave.
- */
+/** Where you have to be: a location, and [marginMinutes] to be there early. */
 @Serializable
 data class Destination(
     val id: Long,
     val name: String,
-    val byTrain: Boolean = true,
-    val station: Station? = null,
-    val travelMinutes: Int = 0,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val locationLabel: String = "",
     val marginMinutes: Int = 0,
-)
+    val station: Station? = null,
+) {
+    val spot get() = if (lat != null && lon != null) Spot(lat, lon) else null
+}
+
+/** A search result: an address, a place (school, shop), or a stop. [area] = town, if not in [name]. */
+@Serializable
+data class Hit(val id: String, val name: String, val area: String, val lat: Double, val lon: Double, val kind: HitKind) {
+    val label get() = if (area.isEmpty() || name.contains(area)) name else "$name, $area"
+}
+
+enum class HitKind { ADDRESS, PLACE, TRAIN, STOP }
 
 /**
  * One vehicle of a trip, e.g. the IC 31 from Utrecht Centraal (spoor 7) towards Dordrecht.
@@ -103,9 +103,9 @@ data class Ride(
 }
 
 /**
- * A connection: the first vehicle leaves at [depart], you are there at [arrive] (both on the safe side:
- * earliest departure, latest arrival). [access] = minutes cycling/walking before the first vehicle, when
- * starting from a GPS point. [rides] is empty for hand-made trips.
+ * A connection door to door. [depart] = the first vehicle leaves, [arrive] = you are at the door
+ * (both on the safe side: earliest departure, latest arrival). [access] = minutes cycling/walking to the
+ * first vehicle, [egress] = walking after the last one. Without [rides] it is just cycling/walking, from [depart].
  */
 @Serializable
 data class Trip(
@@ -114,8 +114,12 @@ data class Trip(
     val transfers: Int = 0,
     val rides: List<Ride> = emptyList(),
     val access: Int = 0,
+    val egress: Int = 0,
 ) {
-    val minutes get() = Duration.between(depart, arrive).toMinutes().toInt()
+    /** When you leave the door (before any extra minutes on the station). */
+    val start: LocalDateTime get() = depart.minusMinutes(access.toLong())
+    val rideEnd: LocalDateTime get() = arrive.minusMinutes(egress.toLong())
+    val minutes get() = Duration.between(depart, rideEnd).toMinutes().toInt()
     val label get() = rides.firstOrNull()?.kind ?: "Trein"
     val live get() = rides.any { it.live }
 
@@ -126,7 +130,8 @@ data class Trip(
 /**
  * Everything needed to (re)compute one list: snapshots of template/place/destination, the trains
  * that were found, and this plan's own tweaks (skipped steps, changed minutes, chosen train).
- * [preferDirect] = the setting when it was made: take a trip without transfers if it leaves at most this many minutes earlier.
+ * Settings when it was made: [preferDirect] = take a trip without transfers if it leaves at most this many minutes
+ * earlier; [bike] = cycle (or walk) to the first stop; [extra] = minutes on the station to park and reach the platform.
  */
 @Serializable
 data class PlanInput(
@@ -140,6 +145,8 @@ data class PlanInput(
     val skipped: Set<Long> = emptySet(),
     val minutes: Map<Long, Int> = emptyMap(),
     val preferDirect: Int? = null,
+    val bike: Boolean = true,
+    val extra: Int = 0,
 )
 
 enum class Kind { STEP, LEAVE, TRAIN, LEG, ARRIVE }

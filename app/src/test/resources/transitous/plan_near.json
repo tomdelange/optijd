@@ -1,0 +1,345 @@
+{
+ "itineraries": [
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort Schothorst",
+      "track": "2",
+      "scheduledTrack": "2"
+     },
+     "startTime": "2026-12-22T07:29:00Z",
+     "endTime": "2026-12-22T07:34:00Z",
+     "scheduledStartTime": "2026-12-22T07:29:00Z",
+     "scheduledEndTime": "2026-12-22T07:34:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Schothorst",
+      "track": "2",
+      "scheduledTrack": "2"
+     },
+     "to": {
+      "name": "Amersfoort Centraal",
+      "track": "7",
+      "scheduledTrack": "7"
+     },
+     "startTime": "2026-12-22T07:34:00Z",
+     "endTime": "2026-12-22T07:38:00Z",
+     "scheduledStartTime": "2026-12-22T07:34:00Z",
+     "scheduledEndTime": "2026-12-22T07:38:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "ICD18",
+     "routeShortName": "ICD18",
+     "headsign": "Breda"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "track": "7",
+      "scheduledTrack": "7"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:38:00Z",
+     "endTime": "2026-12-22T07:43:00Z",
+     "scheduledStartTime": "2026-12-22T07:38:00Z",
+     "scheduledEndTime": "2026-12-22T07:43:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Snouckaertlaan"
+     },
+     "startTime": "2026-12-22T07:30:00Z",
+     "endTime": "2026-12-22T07:43:00Z",
+     "scheduledStartTime": "2026-12-22T07:30:00Z",
+     "scheduledEndTime": "2026-12-22T07:43:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Snouckaertlaan"
+     },
+     "to": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "startTime": "2026-12-22T07:43:00Z",
+     "endTime": "2026-12-22T07:45:00Z",
+     "scheduledStartTime": "2026-12-22T07:43:00Z",
+     "scheduledEndTime": "2026-12-22T07:45:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "5",
+     "routeShortName": "5",
+     "headsign": "Centraal Station"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:45:00Z",
+     "endTime": "2026-12-22T07:49:00Z",
+     "scheduledStartTime": "2026-12-22T07:45:00Z",
+     "scheduledEndTime": "2026-12-22T07:49:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Snouckaertlaan"
+     },
+     "startTime": "2026-12-22T07:31:00Z",
+     "endTime": "2026-12-22T07:44:00Z",
+     "scheduledStartTime": "2026-12-22T07:31:00Z",
+     "scheduledEndTime": "2026-12-22T07:44:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Snouckaertlaan"
+     },
+     "to": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "startTime": "2026-12-22T07:44:00Z",
+     "endTime": "2026-12-22T07:46:00Z",
+     "scheduledStartTime": "2026-12-22T07:44:00Z",
+     "scheduledEndTime": "2026-12-22T07:46:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "17",
+     "routeShortName": "17",
+     "headsign": "Centraal Station"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:46:00Z",
+     "endTime": "2026-12-22T07:50:00Z",
+     "scheduledStartTime": "2026-12-22T07:46:00Z",
+     "scheduledEndTime": "2026-12-22T07:50:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort Schothorst",
+      "track": "1",
+      "scheduledTrack": "1"
+     },
+     "startTime": "2026-12-22T07:37:00Z",
+     "endTime": "2026-12-22T07:42:00Z",
+     "scheduledStartTime": "2026-12-22T07:37:00Z",
+     "scheduledEndTime": "2026-12-22T07:42:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "from": {
+      "name": "Amersfoort Schothorst",
+      "track": "1",
+      "scheduledTrack": "1"
+     },
+     "to": {
+      "name": "Amersfoort Centraal",
+      "track": "6",
+      "scheduledTrack": "6"
+     },
+     "startTime": "2026-12-22T07:42:00Z",
+     "endTime": "2026-12-22T07:46:00Z",
+     "scheduledStartTime": "2026-12-22T07:42:00Z",
+     "scheduledEndTime": "2026-12-22T07:46:00Z",
+     "realTime": true,
+     "cancelled": false,
+     "displayName": "S56",
+     "routeShortName": "S56",
+     "headsign": "Utrecht Centraal"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort Centraal",
+      "track": "6",
+      "scheduledTrack": "6"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:46:00Z",
+     "endTime": "2026-12-22T07:51:00Z",
+     "scheduledStartTime": "2026-12-22T07:46:00Z",
+     "scheduledEndTime": "2026-12-22T07:51:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Centrum-West"
+     },
+     "startTime": "2026-12-22T07:40:00Z",
+     "endTime": "2026-12-22T07:52:00Z",
+     "scheduledStartTime": "2026-12-22T07:40:00Z",
+     "scheduledEndTime": "2026-12-22T07:52:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Centrum-West"
+     },
+     "to": {
+      "name": "Amersfoort, Centraal Station",
+      "track": "A",
+      "scheduledTrack": "A"
+     },
+     "startTime": "2026-12-22T07:52:00Z",
+     "endTime": "2026-12-22T07:55:00Z",
+     "scheduledStartTime": "2026-12-22T07:52:00Z",
+     "scheduledEndTime": "2026-12-22T07:55:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "302",
+     "routeShortName": "302",
+     "headsign": "Vianen"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort, Centraal Station",
+      "track": "A",
+      "scheduledTrack": "A"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:55:00Z",
+     "endTime": "2026-12-22T07:59:00Z",
+     "scheduledStartTime": "2026-12-22T07:55:00Z",
+     "scheduledEndTime": "2026-12-22T07:59:00Z",
+     "realTime": false
+    }
+   ]
+  },
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "Amersfoort, Centrum-West"
+     },
+     "startTime": "2026-12-22T07:41:00Z",
+     "endTime": "2026-12-22T07:53:00Z",
+     "scheduledStartTime": "2026-12-22T07:41:00Z",
+     "scheduledEndTime": "2026-12-22T07:53:00Z",
+     "realTime": false
+    },
+    {
+     "mode": "BUS",
+     "from": {
+      "name": "Amersfoort, Centrum-West"
+     },
+     "to": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "startTime": "2026-12-22T07:53:00Z",
+     "endTime": "2026-12-22T07:56:00Z",
+     "scheduledStartTime": "2026-12-22T07:53:00Z",
+     "scheduledEndTime": "2026-12-22T07:56:00Z",
+     "realTime": false,
+     "cancelled": false,
+     "displayName": "7",
+     "routeShortName": "7",
+     "headsign": "Centraal Station"
+    },
+    {
+     "mode": "WALK",
+     "from": {
+      "name": "Amersfoort, Centraal Station"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:56:00Z",
+     "endTime": "2026-12-22T08:00:00Z",
+     "scheduledStartTime": "2026-12-22T07:56:00Z",
+     "scheduledEndTime": "2026-12-22T08:00:00Z",
+     "realTime": false
+    }
+   ]
+  }
+ ],
+ "direct": [
+  {
+   "legs": [
+    {
+     "mode": "BIKE",
+     "from": {
+      "name": "START"
+     },
+     "to": {
+      "name": "END"
+     },
+     "startTime": "2026-12-22T07:45:00Z",
+     "endTime": "2026-12-22T08:00:00Z",
+     "scheduledStartTime": "2026-12-22T07:45:00Z",
+     "scheduledEndTime": "2026-12-22T08:00:00Z",
+     "realTime": false
+    }
+   ]
+  }
+ ],
+ "nextPageCursor": "LATER|1797926460"
+}

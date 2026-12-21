@@ -1,0 +1,16 @@
+{
+ "response": {
+  "numFound": 1,
+  "start": 0,
+  "maxScore": 11.2487545,
+  "numFoundExact": true,
+  "docs": [
+   {
+    "type": "adres",
+    "weergavenaam": "Padualaan 99, 3584CH Utrecht",
+    "id": "adr-d2964379b2f51ab98368834125c19772",
+    "centroide_ll": "POINT(5.16924746 52.08451085)"
+   }
+  ]
+ }
+}
