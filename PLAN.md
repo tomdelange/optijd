@@ -25,7 +25,9 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Techniek | Kotlin + Jetpack Compose, Material 3 |
 | Kleuren | Material You (wallpaper), donker/licht volgt systeem |
 | Bouwen | lokaal (JDK 21 + Android SDK in home-map) + GitHub Actions |
-| Installeren | privé repo → GitHub Releases → downloaden via telefoonbrowser |
+| Installeren | **openbare** repo → GitHub Releases → downloaden via telefoonbrowser (geen login nodig) |
+| Licentie | GPL-3.0; commits met anoniem GitHub-adres |
+| Treindata | **Transitous** (gratis, open, geen account; NS-portaal lukte niet). Voorwaarden: open-source, User-Agent met repo-URL, bronvermelding in de app, < 720 planverzoeken/dag |
 | Projectmap | `SynologyDrive/project's/Plan app` |
 | Vertrekpunt | huidige locatie van de telefoon (GPS), of zelf een plek als "Thuis" met locatie aangeven |
 | Treinkeuze | automatisch laatste trein die past, knop voor eerder/later |
@@ -61,7 +63,7 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok
 - [x] **0. Fundament** — tools, privé repo, lege app, GitHub bouwt + publiceert ondertekende APK
 - [x] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
 - [x] **2. Schermen** — planscherm, sjabloon-editor (slepen, −/+), plekken + bestemmingen, wekker-knop
-- [ ] **3. NS** — API-key, stations zoeken, treinen ophalen, beste trein + wisselen
+- [ ] **3. Treinen** — Transitous: stations zoeken, treinen ophalen, beste trein + wisselen, bronvermelding
 - [ ] **4. Locatie** — huidige locatie via GPS; locatie van "Thuis" aangeven
 - [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
 
