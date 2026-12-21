@@ -36,7 +36,7 @@ jobs:
           echo "OPTIJD_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Test & build
-        run: ./gradlew testReleaseUnitTest assembleRelease
+        run: ./gradlew test assembleRelease
         env:
           OPTIJD_STORE_FILE: ${{ runner.temp }}/optijd.p12
           OPTIJD_STORE_PASSWORD: ${{ secrets.OPTIJD_STORE_PASSWORD }}

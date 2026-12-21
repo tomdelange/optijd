@@ -14,7 +14,7 @@ sjabloon en de NS-treinen. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 ```sh
 export JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk
-./gradlew testReleaseUnitTest assembleRelease   # → app/build/outputs/apk/release/app-release.apk
+./gradlew test assembleRelease   # → app/build/outputs/apk/release/app-release.apk
 ```
 
 De ondertekensleutel staat in `.signing/` (niet in git). **Kwijt = updates niet meer mogelijk**
