@@ -27,7 +27,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Bouwen | lokaal (JDK 21 + Android SDK in home-map) + GitHub Actions |
 | Installeren | privé repo → GitHub Releases → downloaden via telefoonbrowser |
 | Projectmap | `SynologyDrive/project's/Plan app` |
-| Vertrekpunt | opgeslagen plekken; GPS kiest automatisch de dichtstbijzijnde |
+| Vertrekpunt | huidige locatie van de telefoon (GPS), of zelf een plek als "Thuis" met locatie aangeven |
 | Treinkeuze | automatisch laatste trein die past, knop voor eerder/later |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
@@ -37,6 +37,12 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de NS-trei
 | Zonder trein | per bestemming "met trein" of "direct" (bijv. 15 min fietsen) |
 | Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
 | Marge | per bestemming, aanpasbaar in het bestemming-scherm (standaard 0) |
+| Navigatie | onderbalk: Plannen · Sjablonen · Plekken |
+| Planscherm | boven: groot vak met lijstje van vorige keer + knop **⏰ Wekker**; daaronder vak met Waar (uitklap, toevoegen/verwijderen), tijd, dag, sjabloon, vanaf; rechts **⟳** maakt nieuw lijstje |
+| Laatste stuk | eigen regel in het lijstje: `08:28  Naar School  30 min` |
+| Minuten | − / + knoppen (5 min), tik op getal = typen |
+| Volgorde stappen | slepen aan handvat ≡ |
+| Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
 
 ## Code-opbouw
 
@@ -54,11 +60,10 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK < 1 MB), elk blok
 
 - [x] **0. Fundament** — tools, privé repo, lege app, GitHub bouwt + publiceert ondertekende APK
 - [x] **1. Rekenhart** — model + planner + opslag; de 3 lijstjes als tests
-- [ ] **2. Schermen** — sjabloon-editor (stappen, volgorde, tussentijden), plekken, plan-scherm
+- [x] **2. Schermen** — planscherm, sjabloon-editor (slepen, −/+), plekken + bestemmingen, wekker-knop
 - [ ] **3. NS** — API-key, stations zoeken, treinen ophalen, beste trein + wisselen
-- [ ] **4. Locatie** — GPS kiest dichtstbijzijnde opgeslagen plek
-- [ ] **5. Wekker** — wekker zetten in klok-app
-- [ ] **6. Extra's** — live vertraging, terugkerende plannen, agenda
+- [ ] **4. Locatie** — huidige locatie via GPS; locatie van "Thuis" aangeven
+- [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
 
 ## Release maken
 

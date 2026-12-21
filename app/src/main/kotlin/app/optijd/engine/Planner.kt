@@ -4,6 +4,7 @@ import app.optijd.model.Destination
 import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.Plan
+import app.optijd.model.PlanInput
 import app.optijd.model.PlanItem
 import app.optijd.model.Step
 import app.optijd.model.Trip
@@ -53,6 +54,7 @@ object Planner {
             leave = trip.depart.minusMinutes(from.toStationMinutes.toLong())
             tail += PlanItem(leave, from.travelLabel, from.toStationMinutes, Kind.LEAVE)
             tail += PlanItem(trip.depart, "Trein", trip.minutes, Kind.TRAIN, until = trip.arrive)
+            if (dest.travelMinutes > 0) tail += PlanItem(trip.arrive, "Naar ${dest.name}", dest.travelMinutes, Kind.LEG)
         } else {
             leave = arriveBy.minusMinutes((dest.travelMinutes + dest.marginMinutes).toLong())
             tail += PlanItem(leave, from.travelLabel, dest.travelMinutes, Kind.LEAVE)
@@ -62,9 +64,13 @@ object Planner {
         var t = leave
         val head = steps.asReversed().map { s ->
             t = t.minusMinutes(s.minutes.toLong())
-            PlanItem(t, s.name, s.minutes, Kind.STEP)
+            PlanItem(t, s.name, s.minutes, Kind.STEP, stepId = s.id)
         }.asReversed()
 
         return Plan(head + tail, index, late)
     }
 }
+
+/** Recomputes a saved plan, including its own tweaks. */
+fun PlanInput.compute(): Plan? =
+    Planner.plan(Planner.effectiveSteps(steps, skipped, minutes), from, dest, arriveBy, trips, pick)

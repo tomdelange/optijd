@@ -1,14 +1,15 @@
 package app.optijd.data
 
+import app.optijd.model.Destination
+import app.optijd.model.Place
+import app.optijd.model.PlanInput
+import app.optijd.model.Step
+import app.optijd.model.Template
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import app.optijd.model.Destination
-import app.optijd.model.Place
-import app.optijd.model.Step
-import app.optijd.model.Template
 import java.io.File
 
 /** Everything the user saves. New fields need a default so older files keep loading. */
@@ -17,8 +18,18 @@ data class AppData(
     val templates: List<Template> = emptyList(),
     val places: List<Place> = emptyList(),
     val destinations: List<Destination> = emptyList(),
+    val last: PlanInput? = null,
+    val recentTimes: List<String> = listOf("09:00", "12:00", "17:00"),
     val nsApiKey: String = "",
 ) {
+    fun withTemplate(t: Template) = copy(templates = templates.upsert(t, Template::id))
+    fun withPlace(p: Place) = copy(places = places.upsert(p, Place::id))
+    fun withDestination(d: Destination) = copy(destinations = destinations.upsert(d, Destination::id))
+    fun withoutTemplate(id: Long) = copy(templates = templates.filterNot { it.id == id })
+    fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
+    fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
+    fun editLast(change: (PlanInput) -> PlanInput) = copy(last = last?.let(change))
+
     companion object {
         /** First launch: the handwritten 09:00 list as a starting point. */
         val seed = AppData(
@@ -34,9 +45,16 @@ data class AppData(
     }
 }
 
+/** Replace the item with the same id, or append it. */
+fun <T> List<T>.upsert(item: T, id: (T) -> Long): List<T> =
+    if (any { id(it) == id(item) }) map { if (id(it) == id(item)) item else it } else this + item
+
+/** Move one element, e.g. when dragging a step. */
+fun <T> List<T>.moved(from: Int, to: Int): List<T> = toMutableList().apply { add(to, removeAt(from)) }
+
 /** One small JSON file, kept in memory as a StateFlow; every change is written straight away. */
 class Store(private val file: File) {
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val json = Json { ignoreUnknownKeys = true }
     private val state = MutableStateFlow(load())
     val data: StateFlow<AppData> = state.asStateFlow()
 

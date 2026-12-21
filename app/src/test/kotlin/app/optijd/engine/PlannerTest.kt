@@ -4,6 +4,7 @@ import app.optijd.model.Destination
 import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.Plan
+import app.optijd.model.PlanInput
 import app.optijd.model.Step
 import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
@@ -29,7 +30,7 @@ class PlannerTest {
         val trips = listOf(trip("06:50", "07:58"), trip("07:20", "08:28"), trip("07:50", "08:58"))
         val plan = Planner.plan(ochtend, thuis, school, at("09:00"), trips)!!
         assertEquals(
-            listOf("06:10 Opstaan", "06:30 Aankleden", "06:55 Tanden / WC", "07:05 Naar beneden", "07:10 Fietsen", "07:20 Trein", "09:00 School"),
+            listOf("06:10 Opstaan", "06:30 Aankleden", "06:55 Tanden / WC", "07:05 Naar beneden", "07:10 Fietsen", "07:20 Trein", "08:28 Naar School", "09:00 School"),
             plan.lines(),
         )
         assertEquals(1, plan.tripIndex)
@@ -44,7 +45,7 @@ class PlannerTest {
             listOf(trip("10:07", "11:21"), trip("10:37", "11:51"), trip("11:07", "12:21")),
         )!!
         assertEquals(
-            listOf("09:00 Opstaan", "09:25 Aankleden", "10:05 Tanden / WC", "10:15 Naar beneden", "10:25 Fietsen", "10:37 Trein", "12:00 Zijn"),
+            listOf("09:00 Opstaan", "09:25 Aankleden", "10:05 Tanden / WC", "10:15 Naar beneden", "10:25 Fietsen", "10:37 Trein", "11:51 Naar Zijn", "12:00 Zijn"),
             plan.lines(),
         )
     }
@@ -56,7 +57,7 @@ class PlannerTest {
             listOf(trip("14:37", "15:57"), trip("15:07", "16:27"), trip("15:37", "16:57")),
         )!!
         assertEquals(
-            listOf("14:10 Aankleden", "14:40 Tanden / WC", "14:50 Naar beneden", "14:55 Fietsen", "15:07 Trein", "17:00 School"),
+            listOf("14:10 Aankleden", "14:40 Tanden / WC", "14:50 Naar beneden", "14:55 Fietsen", "15:07 Trein", "16:27 Naar School", "17:00 School"),
             plan.lines(),
         )
     }
@@ -88,6 +89,21 @@ class PlannerTest {
             plan.lines(),
         )
         assertNull(plan.tripIndex)
+    }
+
+    @Test fun `opgeslagen plan met eigen aanpassingen en andere trein`() {
+        val trips = listOf(trip("06:50", "07:58"), trip("07:20", "08:28"))
+        val input = PlanInput(1, ochtend, thuis, school, at("09:00"), trips, pick = 0, skipped = setOf(1L), minutes = mapOf(2L to 30))
+        assertEquals(
+            listOf("05:55 Aankleden", "06:25 Tanden / WC", "06:35 Naar beneden", "06:40 Fietsen", "06:50 Trein", "07:58 Naar School", "09:00 School"),
+            input.compute()!!.lines(),
+        )
+    }
+
+    @Test fun `voorbeeldtreinen bevatten de trein van 0720`() {
+        val trips = kotlinx.coroutines.runBlocking { ExampleTrains.trips(thuis, school, at("09:00")) }
+        assertEquals(1, trips.count { it.depart == at("07:20") && it.arrive == at("08:28") })
+        assertEquals(at("07:20"), trips[Planner.latestFitting(trips, Planner.trainDeadline(school, at("09:00")))!!].depart)
     }
 
     @Test fun `over middernacht terugrekenen`() {
