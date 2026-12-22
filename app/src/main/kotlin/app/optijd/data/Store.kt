@@ -4,6 +4,7 @@ import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
+import app.optijd.model.Rules
 import app.optijd.model.Step
 import app.optijd.model.Template
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +27,14 @@ data class Settings(
     val extraMinutes: Int = 3,
     val askedLocation: Boolean = false,
     val lastUpdateCheck: Long = 0,
+    val ownWeight: Int = 100,
+    val moreChoices: Boolean = false,
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
+
+    /** The trip rules for a list: [ownWeight] in percent (200 = a minute of cycling counts as 2). */
+    val rules get() = Rules(directWithin, extraMinutes, ownWeight / 100.0)
 }
 
 /** Everything the user saves. New fields need a default so older files keep loading. */
@@ -99,6 +105,18 @@ data class AppData(
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
     fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
     fun editLast(change: (PlanInput) -> PlanInput) = copy(last = last?.let(change))
+
+    /**
+     * New Instellingen. They count straight away, also for the current list: its trip goes back to the suggestion
+     * when the rules changed (no new search needed, the trips are saved).
+     */
+    fun withSettings(s: Settings): AppData {
+        val list = last?.let { p ->
+            val new = p.copy(preferDirect = s.directWithin, extra = s.extraMinutes, weight = s.ownWeight)
+            if (new == p) p else new.copy(pick = null)
+        }
+        return copy(settings = s, last = list)
+    }
 
     /** Remember a search pick, newest first, so the next search shows it straight away. */
     fun withRecent(hit: Hit) = copy(recentHits = (listOf(hit) + recentHits.filterNot { it.label == hit.label }).take(8))

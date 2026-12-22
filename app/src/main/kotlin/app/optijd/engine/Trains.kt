@@ -2,6 +2,7 @@ package app.optijd.engine
 
 import app.optijd.model.Hit
 import app.optijd.model.Place
+import app.optijd.model.Rules
 import app.optijd.model.Spot
 import app.optijd.model.Trip
 import java.time.LocalDateTime
@@ -15,9 +16,10 @@ import kotlin.math.sqrt
 fun interface TrainSource {
     /**
      * Door-to-door trips [from] → [to] that arrive around [arriveBy], cycling ([bike]) or walking to the first stop:
-     * some in time, a few later (to pick with ‹ ›), sorted by when you leave.
+     * some in time, a few later (to pick with ‹ ›), sorted by when you leave. [rules] decide which ones are worth
+     * an extra search with less cycling or walking.
      */
-    suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip>
+    suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules): List<Trip>
 }
 
 /** Finds addresses, places and stops by name, and the address at a point. */

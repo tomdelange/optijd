@@ -13,11 +13,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +48,7 @@ import androidx.core.net.toUri
 import app.optijd.data.AppData
 import app.optijd.data.Release
 import app.optijd.data.Settings
+import app.optijd.engine.Planner
 import app.optijd.system.UpdateState
 import app.optijd.system.Updater
 import kotlin.math.roundToInt
@@ -54,17 +60,20 @@ private const val OSM = "https://www.openstreetmap.org/copyright"
 @Composable
 fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Unit) = Screen("Instellingen", onBack) {
     val s = data.settings
-    fun set(change: (Settings) -> Settings) = edit { it.copy(settings = change(it.settings)) }
+    fun set(change: (Settings) -> Settings) = edit { it.withSettings(change(it.settings)) }
 
     Section(title = "Welke reis?") {
-        Choice("Zo lang mogelijk slapen", "Elke minuut fietsen of lopen telt als een minuut eerder weg", !s.preferDirect) { set { it.copy(preferDirect = false) } }
+        WeightSlider(s.ownWeight) { w -> set { it.copy(ownWeight = w) } }
+        Choice("Zo lang mogelijk slapen", "De reis waarmee je het langst kunt slapen, met fietsen en lopen zoals hierboven", !s.preferDirect) {
+            set { it.copy(preferDirect = false) }
+        }
         Choice(
             "Liever direct", "Een reis zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
             s.preferDirect,
         ) { set { it.copy(preferDirect = true) } }
         if (s.preferDirect) StepperRow("Hooguit eerder", s.preferDirectMinutes) { m -> set { it.copy(preferDirectMinutes = m) } }
         Text(
-            "Geldt voor nieuwe lijstjes. Met ‹ › kies je altijd zelf een andere reis.",
+            "Geldt meteen, ook voor je huidige lijstje. Met ‹ › kies je altijd zelf een andere reis.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -74,6 +83,13 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             "Transitous rekent fietsen of lopen precies tot de vertrektijd. Dit komt erbovenop: fiets stallen en naar het perron of de halte.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+    Section(title = "Experimenteel") {
+        SwitchRow(
+            "Meer keuzes bij weinig treinen",
+            "Zijn er minder dan ${Planner.FEW_CHOICES} zinnige keuzes voor ‹ ›, dan komen de beste andere treinen erbij — ook als je daarvoor eerder op moet én later aankomt.",
+            s.moreChoices,
+        ) { on -> set { it.copy(moreChoices = on) } }
     }
     Section(title = "Updates") { UpdatePanel(updater) }
     Section(title = "Over optijd") {
@@ -143,6 +159,50 @@ private fun UpdatePanel(updater: Updater) {
         }
         is UpdateState.Failed -> Line(s.message, c.error, "Opnieuw") { s.release?.let(::start) ?: updater.check() }
     }
+}
+
+/**
+ * How much a minute of cycling or walking counts: 0× … 3× in steps of ½ ([percent] 0…300), with an example
+ * that moves along: 2 min to a station beats 17 min if you leave at most 15 × weight min earlier for it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
+    val small = MaterialTheme.typography.bodySmall
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Fietsen en lopen weegt mee", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text("${halves(percent / 50)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+    val state = rememberSliderState(percent / 100f, 5, 0f..3f) // 0× … 3×, 5 stops in between
+    Slider(state, { v ->
+        state.value = v
+        (v * 2).roundToInt().times(50).takeIf { it != percent }?.let(onChange)
+    })
+    Text(
+        if (percent == 0) "Fietsen en lopen tellen niet: de reis waarmee je het laatst weg kunt, hoe ver je ook fietst."
+        else "1 min fietsen of lopen telt als ${halves(percent / 50)} min eerder weg. Voorbeeld: 2 min fietsen naar het station " +
+            "wint van 17 min als je er hooguit ${halves(15 * percent / 50)} min eerder voor weg moet.",
+        Modifier.padding(bottom = 8.dp), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A number of halves as text: 3 → "1½", 1 → "½", 4 → "2". */
+private fun halves(n: Int) = when {
+    n % 2 == 0 -> "${n / 2}"
+    n < 2 -> "½"
+    else -> "${n / 2}½"
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(on, null)
 }
 
 @Composable

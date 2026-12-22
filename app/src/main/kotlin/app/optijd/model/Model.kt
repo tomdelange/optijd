@@ -136,8 +136,9 @@ data class Trip(
 /**
  * Everything needed to (re)compute one list: snapshots of template/place/destination, the trains
  * that were found, and this plan's own tweaks (skipped steps, changed minutes, chosen train).
- * Settings when it was made: [preferDirect] = take a trip without transfers if it leaves at most this many minutes
- * earlier; [bike] = cycle (or walk) to the first stop; [extra] = minutes on the station to park and reach the platform.
+ * Settings (kept in step with Instellingen): [preferDirect] = take a trip without transfers if it leaves at most this
+ * many minutes earlier; [bike] = cycle (or walk) to the first stop; [extra] = minutes on the station to park and reach
+ * the platform; [weight] = how much each minute of cycling or walking counts, in percent (200 = as 2 minutes).
  */
 @Serializable
 data class PlanInput(
@@ -153,7 +154,16 @@ data class PlanInput(
     val preferDirect: Int? = null,
     val bike: Boolean = true,
     val extra: Int = 0,
-)
+    val weight: Int = 100,
+) {
+    val rules get() = Rules(preferDirect, extra, weight / 100.0)
+}
+
+/**
+ * How to pick a trip. [preferDirect]: a trip without transfers wins if you leave for it at most N min earlier.
+ * [extra]: minutes on the station. [weight]: each minute you cycle or walk counts as this many minutes earlier away.
+ */
+data class Rules(val preferDirect: Int? = null, val extra: Int = 0, val weight: Double = 1.0)
 
 enum class Kind { STEP, LEAVE, TRAIN, LEG, ARRIVE }
 

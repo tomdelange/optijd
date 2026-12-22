@@ -5,6 +5,7 @@ import app.optijd.engine.TrainSource
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.Ride
+import app.optijd.model.Rules
 import app.optijd.model.Spot
 import app.optijd.model.Trip
 import kotlinx.coroutines.CancellationException
@@ -28,7 +29,7 @@ class Transitous(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : TrainSource {
 
-    override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip> = coroutineScope {
+    override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules): List<Trip> = coroutineScope {
         val way = if (bike) "BIKE" else "WALK"
         fun query(maxPre: Int? = null, maxPost: Int? = null, until: LocalDateTime = arriveBy) =
             "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.atZone(zone).toOffsetDateTime().toString())}" +
@@ -41,11 +42,11 @@ class Transitous(
         val later = first.next?.let { cursor -> ask("${query()}&pageCursor=${enc(cursor)}") }
         // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
         // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with less of it (all at once).
-        val best = Planner.bestTrip(first.trips, arriveBy)?.let(first.trips::get)
+        val best = Planner.bestTrip(first.trips, arriveBy, rules)?.let(first.trips::get)
         val closer = best?.let(::followUps).orEmpty().map { (pre, post) -> ask(query(pre, post)) }
         // The same for the other choices of ‹ ›, each up to its own arrival, so they don't cycle far either.
         val found = first.trips + later?.await().orEmpty()
-        val others = otherFollowUps(found, best, arriveBy).map { (pre, post, until) -> ask(query(pre, post, until)) }
+        val others = otherFollowUps(found, best, arriveBy, rules).map { (pre, post, until) -> ask(query(pre, post, until)) }
         combine(found + (closer + others).flatMap { it.await().orEmpty() }, arriveBy)
     }
 
@@ -89,8 +90,10 @@ internal fun followUps(trip: Trip): List<Pair<Int?, Int?>> =
  * Extra searches for the other ‹ › choices (not [best]): for each with 6+ min cycling or walking at one end,
  * one search with at most half of it, up to its own arrival. In-time ones first, nearest [arriveBy]; at most [max].
  */
-internal fun otherFollowUps(trips: List<Trip>, best: Trip?, arriveBy: LocalDateTime, max: Int = 3): List<Triple<Int?, Int?, LocalDateTime>> =
-    Planner.choices(trips, arriveBy).map(trips::get).filter { it != best }
+internal fun otherFollowUps(
+    trips: List<Trip>, best: Trip?, arriveBy: LocalDateTime, rules: Rules = Rules(), max: Int = 3,
+): List<Triple<Int?, Int?, LocalDateTime>> =
+    Planner.choices(trips, arriveBy, rules).map(trips::get).filter { it != best }
         .sortedWith(compareBy({ it.arrive.isAfter(arriveBy) }, { Duration.between(it.arrive, arriveBy).abs() }))
         .flatMap { t ->
             listOfNotNull(

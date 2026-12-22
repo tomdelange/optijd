@@ -100,6 +100,17 @@ class StoreTest {
         assertEquals(copy.id, back.withoutTemplate(1).last!!.templateId) // deleting the one in use switches to the next
     }
 
+    @Test fun `instellingen werken meteen, ook in het huidige lijstje`() {
+        val picked = withList.withSettings(withList.settings).editLast { it.copy(pick = 2) }
+        val heavier = picked.withSettings(picked.settings.copy(ownWeight = 200, extraMinutes = 5))
+        assertEquals(200, heavier.last!!.weight)
+        assertEquals(5, heavier.last.extra)
+        assertNull(heavier.last.pick) // regels anders: terug naar het voorstel
+        val experiment = picked.withSettings(picked.settings.copy(moreChoices = true))
+        assertEquals(2, experiment.last!!.pick) // alleen de pijltjes veranderen: je keuze blijft
+        assertTrue(experiment.settings.moreChoices)
+    }
+
     @Test fun `welkomscherm zet de locatie in Thuis`() {
         assertTrue(AppData.seed.needsHome)
         val d = AppData.seed.withHome(52.087, 5.177, "Voorbeeldstraat 1, Utrecht", bike = false)

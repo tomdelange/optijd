@@ -97,13 +97,13 @@ private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState) = Sec
             "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak. Met ✏ pas je je sjabloon aan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        else -> LastPlan(input, edit, snack)
+        else -> LastPlan(input, edit, snack, data.settings.moreChoices)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState) {
+private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, more: Boolean) {
     val plan = remember(input) { input.compute() }
     fun tweak(change: (PlanInput) -> PlanInput) = edit { it.editLast(change) }
     if (plan == null) {
@@ -111,9 +111,9 @@ private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState) {
         return
     }
     // ‹ › step through the sensible choices only (see Planner.choices); null = nothing further that way.
-    val (earlier, later) = remember(input, plan) {
+    val (earlier, later) = remember(input, plan, more) {
         val from = plan.tripIndex ?: 0
-        fun step(by: Int) = Planner.shift(input.trips, from, by, Planner.deadline(input.dest, input.arriveBy), input.preferDirect, input.extra)
+        fun step(by: Int) = Planner.shift(input.trips, from, by, Planner.deadline(input.dest, input.arriveBy), input.rules, more)
         step(-1) to step(1)
     }
     PlanList(
@@ -227,7 +227,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
         }
         val start = from.spot ?: return "Kies eerst waar ${place.name} is"
         val trips = try {
-            trains.trips(start, to, Planner.deadline(dest, arriveBy), bike)
+            trains.trips(start, to, Planner.deadline(dest, arriveBy), bike, settings.rules)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -235,7 +235,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
         }
         val input = PlanInput(
             template.id, template.steps, from.copy(bike = bike), dest, arriveBy, trips,
-            preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes,
+            preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes, weight = settings.ownWeight,
         )
         return when {
             trips.isEmpty() -> "Geen reis gevonden naar ${dest.name}"

@@ -7,6 +7,7 @@ import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
 import app.optijd.model.Ride
+import app.optijd.model.Rules
 import app.optijd.model.Step
 import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
@@ -79,7 +80,7 @@ class PlannerTest {
     }
 
     @Test fun `extra minuten op het station komen bij het fietsen`() {
-        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(trip("07:20", "08:28")), bike = false, extra = 3)!!
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(trip("07:20", "08:28")), bike = false, rules = Rules(extra = 3))!!
         val leave = plan.items.single { it.kind == Kind.LEAVE }
         assertEquals("07:07 Lopen naar Amersfoort", "${leave.time.toLocalTime()} ${leave.label}")
         assertEquals(13, leave.minutes)
@@ -144,15 +145,31 @@ class PlannerTest {
             noord("08:07", "09:02", 6), // 5: aan 09:08 (te laat)
         )
         val deadline = at("09:00")
-        fun shift(from: Int, by: Int) = Planner.shift(trips, from, by, deadline, extra = 3)
-        assertEquals(listOf(1, 3, 5), Planner.choices(trips, deadline, extra = 3))
-        assertEquals(3, Planner.bestTrip(trips, deadline, extra = 3))
+        val rules = Rules(extra = 3)
+        fun shift(from: Int, by: Int) = Planner.shift(trips, from, by, deadline, rules)
+        assertEquals(listOf(1, 3, 5), Planner.choices(trips, deadline, rules))
+        assertEquals(3, Planner.bestTrip(trips, deadline, rules))
         assertEquals(1, shift(3, -1))
         assertEquals(5, shift(3, 1))
         assertNull(shift(1, -1))
         assertNull(shift(5, 1))
         assertEquals(1, shift(0, -1)) // een oud opgeslagen keuze die geen keuze meer is: gewoon de buren
         assertEquals(3, shift(0, 1))
+        // Experiment "meer keuzes": 3 is te weinig, de beste weggefilterde trein (08:27 vanaf Alkmaar) komt erbij.
+        assertEquals(listOf(1, 3, 5, 4), Planner.choices(trips, deadline, rules, more = true))
+    }
+
+    @Test fun `schuif - fietsen zwaarder laten wegen kiest het dichte station`() {
+        // Noord: 2 min fietsen, maar 20 min eerder weg. Alkmaar: 17 min fietsen (15 min meer).
+        val near = trip("06:52", "07:50", access = 2, egress = 5, from = "Alkmaar Noord")
+        val far = trip("07:27", "08:12", access = 17, egress = 5, from = "Alkmaar")
+        fun best(weight: Double) = Planner.bestTrip(listOf(near, far), at("09:00"), Rules(weight = weight))
+        assertEquals(1, best(0.0)) // fietsen telt niet: zo laat mogelijk weg
+        assertEquals(1, best(1.0)) // 15 min meer fietsen < 20 min eerder weg
+        assertEquals(0, best(1.5)) // 22½ > 20
+        assertEquals(0, best(2.0))
+        val input = PlanInput(1, ochtend, thuis, school, at("09:00"), listOf(near, far), weight = 200)
+        assertEquals(0, input.compute()!!.tripIndex)
     }
 
     @Test fun `geen passende reis geeft null`() {
@@ -188,15 +205,15 @@ class PlannerTest {
         val trips = listOf(trip("06:50", "07:58"), trip("07:05", "08:20", transfers = 1), trip("07:20", "08:28", transfers = 1))
         val deadline = Planner.deadline(school, at("09:00"))
         assertEquals(2, Planner.bestTrip(trips, deadline))
-        assertEquals(2, Planner.bestTrip(trips, deadline, preferDirect = 15)) // direct gaat 30 min eerder: te vroeg
-        assertEquals(0, Planner.bestTrip(trips, deadline, preferDirect = 30))
+        assertEquals(2, Planner.bestTrip(trips, deadline, Rules(preferDirect = 15))) // direct gaat 30 min eerder: te vroeg
+        assertEquals(0, Planner.bestTrip(trips, deadline, Rules(preferDirect = 30)))
         val input = PlanInput(1, ochtend, thuis, school, at("09:00"), trips, preferDirect = 30)
         assertEquals(at("05:40"), input.compute()!!.wakeUp)
     }
 
     @Test fun `liever direct - laatste trein is al direct`() {
         val trips = listOf(trip("06:50", "07:58", transfers = 1), trip("07:20", "08:28"))
-        assertEquals(1, Planner.bestTrip(trips, Planner.deadline(school, at("09:00")), preferDirect = 60))
+        assertEquals(1, Planner.bestTrip(trips, Planner.deadline(school, at("09:00")), Rules(preferDirect = 60)))
     }
 
     @Test fun `automatisch de plek kiezen waar je bent`() {

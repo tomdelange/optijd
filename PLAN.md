@@ -33,6 +33,9 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Vertrekpunt | **automatische suggestie** bij openen: opgeslagen plek waar je bent (binnen 300 m), anders **Hier (GPS)**; altijd zelf te wijzigen (blijft dan staan, link "Automatisch kiezen" terug) |
 | Treinkeuze | automatisch **zo lang mogelijk slapen, maar elke minuut fietsen/lopen telt als een minuut eerder weg** (naar de halte, aan het eind, of de hele reis); knop ‹ › voor eerder/later; instelling **"Liever direct"**: reis zonder overstap als die hooguit N min (standaard 15) eerder gaat |
 | Dichterbij station (v0.7.1) | Transitous weegt alleen "later weg" en "minder overstappen" en laat "zelfde trein vanaf een dichter station, 1 min eerder weg" weg. Daarom: heeft de beste reis ≥ 6 min fietsen/lopen aan begin of eind, dan extra zoekvragen met hooguit ½ en ¾ daarvan — **apart** voor begin en eind (v0.7.2: samen beperken gaf vaak 0 reizen). Gelijke score → minder fietsen/lopen wint. Reizen die > 2 uur te vroeg zijn of > 2× de snelste + 30 min duren vallen af. v0.8.1: ook voor de **andere keuzes van ‹ ›** (max 3 zoekvragen, ½ van hun fietsen/lopen, elk tot hun eigen aankomst) |
+| Fietsen weegt mee (v0.8.2) | **schuif** in Instellingen, 0× – 3× in stappen van ½ (standaard 1×), voor fietsen **én** lopen: bij 2× telt 1 min fietsen als 2 min eerder weg. Voorbeeldzin beweegt mee ("2 min fietsen wint van 17 min als je er hooguit 30 min eerder voor weg moet"). Test rond Alkmaar Noord → UvA: bij 1× wint Alkmaar op 3 van 4 tijden, bij 1½× overal Noord |
+| Instellingen (v0.8.2) | werken **meteen**, ook voor het huidige lijstje (de reizen zijn bewaard, geen nieuwe zoekvraag); je eigen ‹ ›-keuze gaat dan terug naar het voorstel |
+| Experimenteel (v0.8.2) | schakelaar **"Meer keuzes bij weinig treinen"** (standaard uit): minder dan 4 zinnige keuzes → de beste weggefilterde treinen (1 variant per trein) vullen aan tot 4 |
 | ‹ › (v0.8.1) | alleen **zinnige keuzes**: ‹ = eerder aan (en eerder op), › = langer slapen (en later aan). Per trein waar je instapt telt alleen de beste variant; een reis die later aankomt én slechter scoort valt weg (bv. 17 min naar Alkmaar als 2 min naar Alkmaar Noord eerder aankomt). Grijs aan het eind |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
@@ -89,5 +92,5 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 ## Release maken
 
 ```sh
-git tag v0.8.1 && git push origin v0.8.1   # GitHub bouwt en zet optijd-v0.8.1.apk bij Releases
+git tag v0.8.2 && git push origin v0.8.2   # GitHub bouwt en zet optijd-v0.8.2.apk bij Releases
 ```

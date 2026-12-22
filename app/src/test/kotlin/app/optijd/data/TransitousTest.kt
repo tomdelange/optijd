@@ -9,6 +9,7 @@ import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
 import app.optijd.model.Ride
+import app.optijd.model.Rules
 import app.optijd.model.Spot
 import app.optijd.model.Step
 import app.optijd.model.Trip
@@ -160,7 +161,7 @@ class TransitousTest {
                 else -> "{}"
             }
         }
-        val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), bike = true)
+        val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), bike = true, Rules())
         // First answer, next page, at most 5 and 7 min cycling, and 3 more for the other choices of ‹ ›.
         assertEquals(7, asked.size)
         assertTrue(asked.none { "maxPreTransitTime=1800" !in it && "maxPostTransitTime" in it })
