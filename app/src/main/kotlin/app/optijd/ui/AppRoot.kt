@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -42,6 +43,7 @@ fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSear
     var told by rememberSaveable { mutableStateOf(false) }
     var toldProblem by rememberSaveable { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
+    val planning = rememberCoroutineScope() // here, so a search goes on while you look at the settings
     val screens = rememberSaveableStateHolder() // the plan form keeps its choices while you are in the settings
     val searcher = remember(search, data.recentHits) { Searcher(search, data.recentHits) { hit -> store.update { it.withRecent(hit) } } }
 
@@ -82,7 +84,7 @@ fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSear
                     }
                     data.needsHome && !later -> WelcomeScreen(store::update) { later = true }
                     else -> screens.SaveableStateProvider("plan") {
-                        PlanScreen(data, store::update, trains, car, snack, update is UpdateState.Available) { settings = true }
+                        PlanScreen(data, store::update, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
                     }
                 }
             }

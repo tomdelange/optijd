@@ -1,7 +1,9 @@
 package app.optijd.data
 
 import app.optijd.model.Spot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -68,20 +70,44 @@ class CarTest {
         assertTrue(runCatching { car(emptyList()) { throw HttpError(502, "") }.trip(alkmaar, amsterdam, nine) }.exceptionOrNull() is IOException)
     }
 
-    @Test fun `lijst met werkzaamheden - een keer per dag laden, oude lijst bij geen internet, niet ouder dan 3 dagen`() = runBlocking {
+    @Test fun `trage lijst met werkzaamheden - een keer wachten, daarna op de achtergrond`() = runBlocking {
+        val file = tmp.root.resolve("traag.gz")
+        val go = CompletableDeferred<Unit>()
+        val time = System.currentTimeMillis()
+        val r = Roadworks(file, { f -> go.await(); gz(f, "a", made = time) }, { time })
+        assertNull(r.index())
+        assertNull(withTimeout(1000) { r.index() }) // niet nog eens 4 seconden
+        go.complete(Unit)
+        r.refresh()
+        assertNotNull(r.index())
+    }
+
+    @Test fun `zelfde rit op een andere tijd vraagt de server niets`() = runBlocking {
+        var asked = 0
+        val car = car(emptyList()) { asked++; body }
+        val busy = car.trip(alkmaar, amsterdam, nine)!!.minutes
+        val quiet = car.trip(alkmaar, amsterdam, nine.withHour(23))!!.minutes
+        assertEquals(1, asked)
+        assertTrue(quiet < busy) // de files worden wel opnieuw berekend
+    }
+
+    @Test fun `werkzaamheden - een keer laden, oude lijst meteen gebruiken, niet ouder dan 3 dagen`() = runBlocking {
         val file = tmp.root.resolve("w.gz")
         var time = System.currentTimeMillis()
         var online = true
         var loads = 0
         val r = Roadworks(file, { f -> loads++; if (online) gz(f, "a", "b", made = time) else throw IOException() }, { time })
-        assertEquals(listOf("a", "b"), r.lines())
-        assertNotNull(r.lines())
+        assertNotNull(r.index())
+        r.refresh()
+        assertTrue(r.index() === r.index()) // uit het geheugen
         assertEquals(1, loads)
         online = false
         time += 30 * 3_600_000L
-        assertEquals(listOf("a", "b"), r.lines())
+        assertNotNull(r.index())
+        assertEquals(1, loads) // een lijst van gisteren is goed genoeg: niet op wachten
+        r.refresh()
         assertEquals(2, loads)
         time += 50 * 3_600_000L
-        assertNull(r.lines())
+        assertNull(r.index())
     }
 }

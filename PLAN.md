@@ -44,6 +44,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Rijtijd auto | rustige weg (Valhalla, OpenStreetMap) + **gewone files** op die weekdag en dat halfuur (een jaar filedata van Rijkswaterstaat, per 2 km snelweg de lengte die op 80% van de dagen genoeg was) + 5% spits op snelwegen + **werkzaamheden** (NDW, elke dag). De snelste van max. 3 routes wint; is er een weg dicht als je er rijdt, dan zoekt hij eromheen. Liever te vroeg dan te laat, maar **nooit een garantie**: ongelukken van vandaag kent hij niet |
 | Rijtijd getest | op 1500 stukken over een jaar was de filetijd op **90%** van de echte dagen genoeg (gewoon gemiddelde: 64%). Tegen gemeten tijden (NDW, di 22 dec 2026 17:19, rustige kerstweek): genoeg op **92%** van 1571 stukken snelweg. Zonder file is Valhalla zelf al voorzichtig: snelweg +6%, stad +36% |
 | Files bijwerken | 1× per jaar `python3 tools/jams.py <map met 12 maanden>`. Werkzaamheden gaan vanzelf: `.github/workflows/roads.yml` → branch `data` |
+| Snelheid (v0.8.4) | Transitous staat ± **11 vragen** ineens toe, daarna 3 s wachten per vraag (gemeten); één lijstje kost er tot 9. Daarom: lijstje tonen zodra de beste reis bekend is, extra keuzes voor ‹ › daarna (dun streepje boven het lijstje) en alleen als er genoeg "budget" over is; antwoorden 2 min onthouden. Auto: route 1 uur onthouden (andere tijd = geen nieuwe vraag), files en werkzaamheden laden zodra je Auto kiest, werkzaamheden per vak van 10 km. Verbinding gaat open bij het starten; een hangende verbinding krijgt na 3 s een tweede poging |
 | Reservekopie | elke start met een goed bestand maakt `optijd.json.bak`. Is het bestand kapot, dan komt de kopie terug (met melding) en blijft het kapotte bewaard als `.kapot` |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
 | Reistijden | **geen** vaste reistijden meer: plek en bestemming hebben alleen een **locatie**; Transitous rekent fietsen/lopen + OV van deur tot deur (v0.7) |
@@ -101,5 +102,5 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 ## Release maken
 
 ```sh
-git tag v0.8.3 && git push origin v0.8.3   # GitHub bouwt en zet optijd-v0.8.3.apk bij Releases
+git tag v0.8.4 && git push origin v0.8.4   # GitHub bouwt en zet optijd-v0.8.4.apk bij Releases
 ```

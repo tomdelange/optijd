@@ -9,8 +9,10 @@ import app.optijd.model.Rules
 import app.optijd.model.Spot
 import app.optijd.model.Trip
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -27,35 +29,49 @@ class Transitous(
     private val http: Fetch,
     private val base: String = "https://api.transitous.org/api",
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val budget: Budget = Budget(),
 ) : TrainSource {
+    private val answers = Answers(ttl = 120_000) // short: there is live info in it
 
-    override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules): List<Trip> = coroutineScope {
+    private suspend fun get(url: String, reserve: Int = 0): String = answers.find(url) ?: run {
+        budget.take(reserve)
+        http.get(url, NAME).also { answers.keep(url, it) }
+    }
+
+    override suspend fun trips(
+        from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit,
+    ): List<Trip> = withContext(Dispatchers.Default) {
         val way = if (bike) "BIKE" else "WALK"
         fun query(maxPre: Int? = null, maxPost: Int? = null, until: LocalDateTime = arriveBy) =
             "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.atZone(zone).toOffsetDateTime().toString())}" +
                 "&arriveBy=true&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=${maxPre ?: 1800}" +
                 "&postTransitModes=WALK" + (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
-        fun ask(url: String) = async { orNull { parsePlan(http.get(url, NAME), zone).trips } }
+        fun ask(url: String, reserve: Int = 0) = async { orNull { parsePlan(get(url, reserve), zone).trips } }
 
-        val first = parsePlan(http.get(query(), NAME), zone)
-        // One page more: trips that arrive a bit later, so ‹ › can show them. Not needed to make the list.
-        val later = first.next?.let { cursor -> ask("${query()}&pageCursor=${enc(cursor)}") }
+        val first = parsePlan(get(query()), zone)
         // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
         // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with less of it (all at once).
         val best = Planner.bestTrip(first.trips, arriveBy, rules)?.let(first.trips::get)
-        val closer = best?.let(::followUps).orEmpty().map { (pre, post) -> ask(query(pre, post)) }
+        val closer = best?.let(::followUps).orEmpty().map { (pre, post) -> ask(query(pre, post)) }.awaitAll().flatMap { it.orEmpty() }
+        early(combine(first.trips + closer, arriveBy))
+        // From here on only for ‹ ›: these wait when the server's budget runs low, so your next list stays quick.
+        // One page more: trips that arrive a bit later.
+        val later = first.next?.let { cursor -> ask("${query()}&pageCursor=${enc(cursor)}", RESERVE).await() }.orEmpty()
         // The same for the other choices of ‹ ›, each up to its own arrival, so they don't cycle far either.
-        val found = first.trips + later?.await().orEmpty()
-        val others = otherFollowUps(found, best, arriveBy, rules).map { (pre, post, until) -> ask(query(pre, post, until)) }
-        combine(found + (closer + others).flatMap { it.await().orEmpty() }, arriveBy)
+        val found = first.trips + later
+        val others = otherFollowUps(found, best, arriveBy, rules).map { (pre, post, until) -> ask(query(pre, post, until), RESERVE) }.awaitAll()
+        combine(found + closer + others.flatMap { it.orEmpty() }, arriveBy)
     }
+
+    override suspend fun warm() = http.warm(base.removeSuffix("api")) // not the api itself: that would count as a question
 
     /** Places (schools, shops), stops and addresses by name: OpenStreetMap data. */
     suspend fun geocode(query: String): List<Hit> =
-        parseHits(http.get("$base/v1/geocode?text=${enc(query)}&language=nl&numResults=10", NAME))
+        parseHits(get("$base/v1/geocode?text=${enc(query)}&language=nl&numResults=10"))
 
     private companion object {
         const val NAME = "Transitous"
+        const val RESERVE = 4
         fun point(s: Spot) = "${coord(s.lat)},${coord(s.lon)}"
 
         /** An extra answer that is nice to have: a failure just leaves it out. */

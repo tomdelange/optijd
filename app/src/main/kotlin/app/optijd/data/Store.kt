@@ -8,6 +8,7 @@ import app.optijd.model.PlanInput
 import app.optijd.model.Rules
 import app.optijd.model.Step
 import app.optijd.model.Template
+import app.optijd.model.Trip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,6 +109,17 @@ data class AppData(
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
     fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
     fun editLast(change: (PlanInput) -> PlanInput) = copy(last = last?.let(change))
+
+    /**
+     * The rest of the trips for [list] came in (more choices for ‹ ›). Your own changes stay, also the trip you picked.
+     * Nothing happens when you made another list in the meantime.
+     */
+    fun withMoreTrips(list: PlanInput, trips: List<Trip>): AppData {
+        val now = last?.takeIf { it.trips == list.trips && it.arriveBy == list.arriveBy && it.dest.id == list.dest.id } ?: return this
+        val picked = now.pick?.let(now.trips::getOrNull)
+        val all = if (picked == null || picked in trips) trips else trips + picked
+        return copy(last = now.copy(trips = all, pick = picked?.let(all::indexOf)))
+    }
 
     /**
      * New Instellingen. They count straight away, also for the current list: its trip goes back to the suggestion

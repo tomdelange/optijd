@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -50,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
 import app.optijd.engine.AlarmCheck
@@ -66,6 +70,7 @@ import app.optijd.model.Place
 import app.optijd.model.PlanInput
 import app.optijd.model.Spot
 import app.optijd.model.Template
+import app.optijd.model.Trip
 import app.optijd.system.ageMinutes
 import app.optijd.system.currentLocation
 import app.optijd.system.hasLocation
@@ -74,24 +79,30 @@ import app.optijd.system.setAlarm
 import app.optijd.system.showAlarms
 import app.optijd.ui.theme.warning
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
-fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) =
+fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) {
+    val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
     Screen("optijd", actions = {
         IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
     }) {
-        ListBlock(data, edit, snack)
-        PlanForm(data, edit, trains, car, snack)
+        ListBlock(data, edit, snack, searching.value)
+        PlanForm(data, edit, trains, car, planning, snack) { searching.value = it }
     }
+}
 
 /** The list, or (after ✏) the routine editor in the same block. */
 @Composable
-private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState) = Section {
+private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState, searching: Boolean) = Section {
     val input = data.last
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(editing) { editing = false }
@@ -106,6 +117,7 @@ private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState) = Sec
             Text("Klaar")
         } else IconButton({ editing = true }) { Icon(Ic.Edit, "Sjabloon aanpassen") }
     }
+    if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = "Meer reizen zoeken" })
     when {
         editing -> TemplateEditor(data, edit)
         input == null -> Text(
@@ -212,7 +224,9 @@ private fun AlarmButton(at: LocalDateTime, message: String, old: LocalDateTime?,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, snack: SnackbarHostState) {
+private fun PlanForm(
+    data: AppData, edit: Edit, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState, onSearching: (Boolean) -> Unit,
+) {
     val last = data.last
     var destId by rememberSaveable { mutableStateOf(last?.dest?.id) }
     var placeId by rememberSaveable { mutableStateOf(last?.from?.id) }
@@ -225,7 +239,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSou
     var auto by rememberSaveable { mutableStateOf(true) } // GPS suggests "Vanaf" until you choose yourself
     var note by remember { mutableStateOf<String?>(null) }
     var here by remember { mutableStateOf<Location?>(null) }
-    val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
     val context = LocalContext.current
     val settings = data.settings
 
@@ -260,7 +274,12 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSou
         }
     }
 
-    /** Gets trips and saves the new list; returns a message for the snackbar when that did not work. */
+    LaunchedEffect(settings.car) { if (settings.car) car.warm() else trains.warm() }
+
+    /**
+     * Gets trips and saves the new list; returns a message for the snackbar when that did not work. The list
+     * is there as soon as the best trip is known ([busy] ends); more choices for ‹ › follow.
+     */
     suspend fun plan(dest: Destination, template: Template, arriveBy: LocalDateTime): String? {
         val to = dest.spot ?: return "Kies eerst waar ${dest.name} is"
         var from = place
@@ -275,23 +294,40 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSou
             from = place.copy(lat = loc.latitude, lon = loc.longitude)
         }
         val start = from.spot ?: return "Kies eerst waar ${place.name} is"
-        val trips = try {
-            val deadline = Planner.deadline(dest, arriveBy)
-            if (settings.car) listOfNotNull(car.trip(start, to, deadline)) else trains.trips(start, to, deadline, bike, settings.rules)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return e.message ?: "Reizen ophalen lukt nu niet"
-        }
-        val input = PlanInput(
+        fun list(trips: List<Trip>) = PlanInput(
             template.id, template.steps, from.copy(bike = bike), dest, arriveBy, trips,
             preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes, weight = settings.ownWeight,
         )
+        fun save(input: PlanInput) =
+            edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
+        var shown: PlanInput? = null
+        val trips = try {
+            val deadline = Planner.deadline(dest, arriveBy)
+            if (settings.car) listOfNotNull(car.trip(start, to, deadline))
+            else trains.trips(start, to, deadline, bike, settings.rules) { first ->
+                val input = list(first)
+                if (input.compute() != null) withContext(Dispatchers.Main) {
+                    save(input)
+                    shown = input
+                    busy = false
+                    onSearching(true)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return if (shown != null) null else e.message ?: "Reizen ophalen lukt nu niet"
+        }
+        shown?.let { input ->
+            edit { it.withMoreTrips(input, trips) }
+            return null
+        }
+        val input = list(trips)
         return when {
             trips.isEmpty() -> "Geen reis gevonden naar ${dest.name}"
             input.compute() == null -> "Geen reis gevonden waarmee je op tijd bent"
             else -> {
-                edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
+                save(input)
                 null
             }
         }
@@ -313,12 +349,18 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSou
             return
         }
         val arriveBy = date.atTime(time)
-        scope.launch {
+        job?.cancel() // still looking for more choices for the previous list
+        job = planning.launch {
+            val me = coroutineContext[Job]
             busy = true
+            onSearching(false)
             val problem = try {
                 plan(dest, template, arriveBy)
             } finally {
-                busy = false
+                if (job == me) {
+                    busy = false
+                    onSearching(false)
+                }
             }
             problem?.let { snack.showSnackbar(it) }
         }

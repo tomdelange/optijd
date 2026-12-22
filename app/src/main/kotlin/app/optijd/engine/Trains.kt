@@ -13,19 +13,28 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Where trips come from (Transitous); the rest of the app only knows this. */
-fun interface TrainSource {
+interface TrainSource {
     /**
      * Door-to-door trips [from] → [to] that arrive around [arriveBy], cycling ([bike]) or walking to the first stop:
      * some in time, a few later (to pick with ‹ ›), sorted by when you leave. [rules] decide which ones are worth
-     * an extra search with less cycling or walking.
+     * an extra search with less cycling or walking. As soon as the best trip is known, [early] gets what is there: enough
+     * for the list. The rest (more choices for ‹ ›) can take seconds longer.
      */
-    suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules): List<Trip>
+    suspend fun trips(
+        from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit = {},
+    ): List<Trip>
+
+    /** You will probably ask for trips soon. */
+    suspend fun warm() {}
 }
 
 /** Driving all the way (Valhalla + jams + roadworks). */
 fun interface CarSource {
     /** The quickest drive that is at the door at [arriveBy], or null when there is no road. */
     suspend fun trip(from: Spot, to: Spot, arriveBy: LocalDateTime): Trip?
+
+    /** You will probably ask for a drive soon: load what can be loaded already. */
+    suspend fun warm() {}
 }
 
 /** Finds addresses, places and stops by name, and the address at a point. */

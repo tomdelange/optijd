@@ -67,6 +67,13 @@ class DriveTest {
         }
     }
 
+    @Test fun `index geeft dezelfde werkzaamheden als alles nalopen`() {
+        val lines = listOf("kapot", line('L', 2, 52.05, 52.06), line('L', 2, 53.4, 53.5), line('C', 2, 52.31, 52.33, id = "z"), line('S', 30, 52.2, 52.21, lon = 6.5))
+        val near = WorkIndex(lines).near(north).toList()
+        assertEquals(listOf(lines[1], lines[3]), near)
+        assertEquals(worksOn(north, lines.asSequence()).map { it.situation }, worksOn(north, near.asSequence()).map { it.situation })
+    }
+
     @Test fun `regels die niet kloppen worden overgeslagen`() {
         assertTrue(worksOn(north, sequenceOf("optijd-works 1 123", "", "C|x|1|1,2|5200000")).isEmpty())
         assertNull(north.near(52.05, 5.01, 0.0, 100.0, 40.0))

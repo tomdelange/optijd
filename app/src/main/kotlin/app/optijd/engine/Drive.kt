@@ -60,22 +60,6 @@ class Route(val points: List<Spot>, val seconds: DoubleArray) {
         return best
     }
 
-    private val north = points.maxOf(Spot::lat) + MARGIN
-    private val south = points.minOf(Spot::lat) - MARGIN
-    private val east = points.maxOf(Spot::lon) + 2 * MARGIN
-    private val west = points.minOf(Spot::lon) - 2 * MARGIN
-
-    /** Quick look at the first point of a roadworks line: most of the country is nowhere near. */
-    fun maybe(line: String): Boolean {
-        val start = line.lastIndexOf('|') + 1
-        val comma = line.indexOf(',', start)
-        val end = line.indexOf(',', comma + 1).let { if (it < 0) line.length else it }
-        if (comma < 0) return false
-        val lat = (line.substring(start, comma).toIntOrNull() ?: return false) / 1e5
-        val lon = (line.substring(comma + 1, end).toIntOrNull() ?: return false) / 1e5
-        return lat in south..north && lon in west..east
-    }
-
     /** Heading and length in metres from one point to another, on this route's flat map. */
     fun vector(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Pair<Double, Double> {
         val dx = (lon2 - lon1) * scale
@@ -88,7 +72,6 @@ class Route(val points: List<Spot>, val seconds: DoubleArray) {
     private companion object {
         const val METRES = 111_320.0 // per degree
         const val CELL = 400.0
-        const val MARGIN = .1 // degrees: 11 km, longer than any closure
         fun degrees(dx: Double, dy: Double) = (Math.toDegrees(atan2(dx, dy)) + 360) % 360
         fun apart(a: Double, b: Double) = abs((a - b + 540) % 360 - 180)
     }
@@ -130,12 +113,42 @@ class Work(val kind: Char, val situation: String, val value: Int, val periods: L
     }
 }
 
+/** All roadworks by square of about 10 km, so a route only has to look at the ones nearby. */
+class WorkIndex(private val lines: List<String>) {
+    private val squares = HashMap<Int, MutableList<Int>>()
+
+    init {
+        lines.forEachIndexed { n, line ->
+            // Reads the numbers itself: this passes 4.6 MB of text, and split() would make a million small strings.
+            var i = line.lastIndexOf('|') + 1
+            if (i == 0) return@forEachIndexed
+            var lat = 0
+            var isLat = true
+            var last = -1
+            while (i < line.length) {
+                var v = 0
+                while (i < line.length && line[i] != ',') v = v * 10 + (line[i++] - '0')
+                i++
+                if (isLat) lat = v else square(lat / 1e5, v / 1e5).let { if (it != last) { squares.getOrPut(it) { mutableListOf() } += n; last = it } }
+                isLat = !isLat
+            }
+        }
+    }
+
+    fun near(route: Route): Sequence<String> {
+        val around = HashSet<Int>()
+        route.points.mapTo(HashSet()) { square(it.lat, it.lon) }.forEach { s -> for (a in -1..1) for (b in -1..1) around += s + a * 10_000 + b }
+        return around.flatMapTo(sortedSetOf()) { squares[it].orEmpty() }.asSequence().map(lines::get)
+    }
+
+    private fun square(lat: Double, lon: Double) = (lat * 10).toInt() * 10_000 + (lon * 7).toInt()
+}
+
 /**
  * The roadworks (lines of works.txt, see tools/works.py) that lie on [route], in your driving direction. A side street
  * or the other carriageway doesn't count: at least 60% of it, or 150 m, has to lie within 10 m of the route.
  */
 fun worksOn(route: Route, lines: Sequence<String>): List<Work> = lines.mapNotNull { line ->
-    if (!route.maybe(line)) return@mapNotNull null
     val f = line.split('|')
     if (f.size != 5) return@mapNotNull null
     val n = f[4].split(',').map { it.toInt() / 1e5 }

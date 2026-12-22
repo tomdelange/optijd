@@ -4,6 +4,7 @@ import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.PlanInput
 import app.optijd.model.Step
+import app.optijd.model.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,6 +110,18 @@ class StoreTest {
         val experiment = picked.withSettings(picked.settings.copy(moreChoices = true))
         assertEquals(2, experiment.last!!.pick) // alleen de pijltjes veranderen: je keuze blijft
         assertTrue(experiment.settings.moreChoices)
+    }
+
+    @Test fun `meer reizen komen erbij, je eigen keuze blijft staan`() {
+        fun trip(h: Int) = LocalDateTime.of(2026, 12, 22, h, 0).let { Trip(it, it.plusMinutes(30)) }
+        val first = withList.last!!.copy(trips = listOf(trip(7), trip(8)))
+        val d = withList.copy(last = first.copy(pick = 1)).withMoreTrips(first, listOf(trip(6), trip(7), trip(8), trip(9)))
+        assertEquals(4, d.last!!.trips.size)
+        assertEquals(trip(8), d.last.trips[d.last.pick!!])
+        assertEquals(setOf(3L), d.last.skipped)
+        assertNull(withList.copy(last = first).withMoreTrips(first, listOf(trip(6))).last!!.pick)
+        val other = withList.copy(last = first.copy(arriveBy = first.arriveBy.plusDays(1))) // intussen een ander lijstje gemaakt
+        assertEquals(other, other.withMoreTrips(first, listOf(trip(6))))
     }
 
     @Test fun `welkomscherm zet de locatie in Thuis`() {
