@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +28,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -46,18 +52,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.optijd.data.AppData
+import app.optijd.engine.AlarmCheck
+import app.optijd.engine.CarSource
 import app.optijd.engine.Planner
+import app.optijd.engine.checkAlarm
 import app.optijd.engine.nearestPlace
 import app.optijd.engine.TrainSource
 import app.optijd.engine.compute
+import app.optijd.engine.outdated
+import app.optijd.model.AlarmSet
 import app.optijd.model.Destination
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
+import app.optijd.model.Spot
 import app.optijd.model.Template
 import app.optijd.system.ageMinutes
 import app.optijd.system.currentLocation
 import app.optijd.system.hasLocation
+import app.optijd.system.openMaps
 import app.optijd.system.setAlarm
+import app.optijd.system.showAlarms
+import app.optijd.ui.theme.warning
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -66,12 +81,12 @@ import java.time.LocalTime
 
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
-fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) =
+fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) =
     Screen("optijd", actions = {
         IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
     }) {
         ListBlock(data, edit, snack)
-        PlanForm(data, edit, trains, snack)
+        PlanForm(data, edit, trains, car, snack)
     }
 
 /** The list, or (after ✏) the routine editor in the same block. */
@@ -97,14 +112,16 @@ private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState) = Sec
             "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak. Met ✏ pas je je sjabloon aan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        else -> LastPlan(input, edit, snack, data.settings.moreChoices)
+        else -> LastPlan(input, edit, snack, data.settings.moreChoices, data.alarm)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, more: Boolean) {
+private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, more: Boolean, alarm: AlarmSet?) {
     val plan = remember(input) { input.compute() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     fun tweak(change: (PlanInput) -> PlanInput) = edit { it.editLast(change) }
     if (plan == null) {
         Text("Geen reis gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
@@ -122,6 +139,11 @@ private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, mor
         onSkip = { id -> tweak { it.copy(skipped = it.skipped + id) } },
         onEarlier = earlier?.let { i -> { tweak { it.copy(pick = i) } } },
         onLater = later?.let { i -> { tweak { it.copy(pick = i) } } },
+        onMaps = {
+            val drive = input.trips.firstNotNullOfOrNull { it.car }
+            val to = input.dest.spot
+            if (drive != null && to != null && !openMaps(context, Spot(drive.lat, drive.lon), to)) scope.launch { snack.showSnackbar("Google Maps openen lukt niet") }
+        },
     )
 
     val skipped = input.steps.filter { it.id in input.skipped }
@@ -132,29 +154,56 @@ private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, mor
         }
     }
 
+    val old = alarm?.takeIf { it.outdated(input, plan.wakeUp, LocalDateTime.now()) }
+    old?.let { AlarmWarning(it.at, plan.wakeUp) }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
             TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null) } }) { Text("Terug naar sjabloon") }
         }
         Spacer(Modifier.weight(1f))
-        AlarmButton(plan.wakeUp, "optijd: ${input.dest.name} ${input.arriveBy.format(hhmm)}", snack)
+        AlarmButton(plan.wakeUp, "optijd: ${input.dest.name} ${input.arriveBy.format(hhmm)}", old?.at, snack) {
+            edit { it.copy(alarm = AlarmSet(plan.wakeUp, input.dest.id, input.arriveBy)) }
+        }
     }
-    Credits(Modifier.padding(top = 4.dp))
+    Credits(Modifier.padding(top = 4.dp), input.car)
 }
 
+/** You changed the list after setting the alarm: the clock app still has the old time. */
 @Composable
-private fun AlarmButton(at: LocalDateTime, message: String, snack: SnackbarHostState) {
+private fun AlarmWarning(old: LocalDateTime, new: LocalDateTime) = Row(
+    Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val c = MaterialTheme.colorScheme
+    Icon(Ic.Alarm, null, Modifier.padding(end = 8.dp).size(18.dp), tint = c.warning)
+    Text(
+        "Je wekker staat nog op ${old.format(hhmm)}, je lijstje begint nu om ${new.format(hhmm)}. Zet hem opnieuw.",
+        style = MaterialTheme.typography.bodyMedium, color = c.warning,
+    )
+}
+
+/** Sets the alarm in the clock app; [old] = the time of an earlier alarm for this trip, which you have to switch off yourself. */
+@Composable
+private fun AlarmButton(at: LocalDateTime, message: String, old: LocalDateTime?, snack: SnackbarHostState, onSet: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val now = LocalDateTime.now()
+    fun say(text: String) = scope.launch { snack.showSnackbar(text) }
     Button({
-        val text = when {
-            !setAlarm(context, at, message) -> "Geen klok-app gevonden"
-            at.isAfter(now.plusDays(1)) -> "Let op: je klok zet de wekker op de eerstvolgende ${at.format(hhmm)}, niet op ${at.format(dayFmt)}"
-            else -> "Wekker gezet op ${at.format(hhmm)}"
+        // Look at the time again: the screen can have been open since yesterday.
+        when (checkAlarm(at, LocalDateTime.now())) {
+            AlarmCheck.PAST -> say("${at.format(hhmm)} is al geweest")
+            AlarmCheck.TOO_EARLY -> say("Nog niet gezet: je klok-app kan maar 24 uur vooruit. Het kan vanaf ${at.minusDays(1).format(dayFmt)} ${at.format(hhmm)}.")
+            AlarmCheck.OK -> if (!setAlarm(context, at, message)) say("Geen klok-app gevonden") else {
+                onSet()
+                if (old == null) say("Wekker gezet op ${at.format(hhmm)}")
+                else scope.launch {
+                    val answer = snack.showSnackbar(
+                        "Wekker gezet op ${at.format(hhmm)}. Die van ${old.format(hhmm)} moet je zelf uitzetten.", "Open klok", duration = SnackbarDuration.Long,
+                    )
+                    if (answer == SnackbarResult.ActionPerformed && !showAlarms(context)) say("Geen klok-app gevonden")
+                }
+            }
         }
-        scope.launch { snack.showSnackbar(text) }
-    }, enabled = at.isAfter(now)) {
+    }, enabled = at.isAfter(LocalDateTime.now())) {
         Icon(Ic.Alarm, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Wekker ${at.format(hhmm)}")
@@ -163,7 +212,7 @@ private fun AlarmButton(at: LocalDateTime, message: String, snack: SnackbarHostS
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: SnackbarHostState) {
+private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, snack: SnackbarHostState) {
     val last = data.last
     var destId by rememberSaveable { mutableStateOf(last?.dest?.id) }
     var placeId by rememberSaveable { mutableStateOf(last?.from?.id) }
@@ -227,7 +276,8 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
         }
         val start = from.spot ?: return "Kies eerst waar ${place.name} is"
         val trips = try {
-            trains.trips(start, to, Planner.deadline(dest, arriveBy), bike, settings.rules)
+            val deadline = Planner.deadline(dest, arriveBy)
+            if (settings.car) listOfNotNull(car.trip(start, to, deadline)) else trains.trips(start, to, deadline, bike, settings.rules)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -275,6 +325,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     }
 
     Section {
+        ModeButtons(settings.car) { on -> edit { it.copy(settings = it.settings.copy(car = on)) } }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Picker(
@@ -308,7 +359,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
                     note = null
                     locate.start()
                 }
-                WayChips(bike) { on ->
+                if (!settings.car) WayChips(bike) { on ->
                     bike = on
                     if (place.here) edit { it.copy(settings = it.settings.copy(hereBike = on)) }
                 }
@@ -339,6 +390,18 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
             edit { it.withPlace(new) }
             if (new.id == place.id) bike = new.bike
         }
+    }
+}
+
+/** Trein (all public transport) or Auto: how the next list travels. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModeButtons(car: Boolean, onChange: (Boolean) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    listOf(Triple(false, "Trein", Ic.Train), Triple(true, "Auto", Ic.Car)).forEachIndexed { i, (value, label, icon) ->
+        SegmentedButton(
+            car == value, { onChange(value) }, SegmentedButtonDefaults.itemShape(i, 2),
+            icon = { Icon(icon, null, Modifier.size(18.dp)) },
+        ) { Text(label) }
     }
 }
 

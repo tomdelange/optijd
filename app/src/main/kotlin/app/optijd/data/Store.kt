@@ -1,5 +1,6 @@
 package app.optijd.data
 
+import app.optijd.model.AlarmSet
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -17,7 +18,7 @@ import java.io.File
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
- * [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
+ * [car]: the last choice between public transport and driving. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
 @Serializable
 data class Settings(
@@ -29,6 +30,7 @@ data class Settings(
     val lastUpdateCheck: Long = 0,
     val ownWeight: Int = 100,
     val moreChoices: Boolean = false,
+    val car: Boolean = false,
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
@@ -48,6 +50,7 @@ data class AppData(
     val settings: Settings = Settings(),
     val recentHits: List<Hit> = emptyList(),
     val activeTemplate: Long? = null,
+    val alarm: AlarmSet? = null,
 ) {
     /** The routine for new lists (switched with the chips in the ✏ editor). */
     val template get() = templates.find { it.id == (activeTemplate ?: last?.templateId) } ?: templates.firstOrNull()
@@ -167,22 +170,53 @@ fun <T> List<T>.upsert(item: T, id: (T) -> Long): List<T> =
 /** Move one element, e.g. when dragging a step. */
 fun <T> List<T>.moved(from: Int, to: Int): List<T> = toMutableList().apply { add(to, removeAt(from)) }
 
-/** One small JSON file, kept in memory as a StateFlow; every change is written straight away. */
+/** What happened when the saved file could not be read: the backup was used, or there was none and you start again. */
+enum class LoadProblem { RESTORED, LOST }
+
+/**
+ * One small JSON file, kept in memory as a StateFlow; every change is written straight away. Each start with a
+ * readable file refreshes a backup (.bak). An unreadable file is kept as .kapot, and the backup takes its place.
+ */
 class Store(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val backup = File(file.path + ".bak")
+
+    /** Set when the file was unreadable at this start; the app tells you once. */
+    var problem: LoadProblem? = null
+        private set
     private val state = MutableStateFlow(load())
     val data: StateFlow<AppData> = state.asStateFlow()
 
     fun update(change: (AppData) -> AppData) {
         val next = change(state.value).takeIf { it != state.value } ?: return
         state.value = next
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(json.encodeToString(next))
-        tmp.renameTo(file)
+        write(file, json.encodeToString(next))
     }
 
-    private fun load(): AppData =
-        runCatching { json.decodeFromString<AppData>(file.readText()) }.getOrNull()?.migrated() ?: AppData.seed
+    private fun load(): AppData {
+        if (!file.exists()) return AppData.seed
+        read(file)?.let { data ->
+            val _ = runCatching { write(backup, file.readText()) } // no backup (disk full) is no reason not to start
+            return data
+        }
+        val saved = read(backup)
+        problem = if (saved != null) LoadProblem.RESTORED else LoadProblem.LOST
+        val data = saved ?: AppData.seed
+        val _ = runCatching {
+            file.copyTo(File(file.path + ".kapot"), overwrite = true)
+            write(file, json.encodeToString(data))
+        }
+        return data
+    }
+
+    private fun read(f: File): AppData? = runCatching { json.decodeFromString<AppData>(f.readText()).migrated() }.getOrNull()
+
+    /** First a temporary file, then swap: a crash halfway never leaves half a file. */
+    private fun write(to: File, text: String) {
+        val tmp = File(to.path + ".tmp")
+        tmp.writeText(text)
+        tmp.renameTo(to)
+    }
 
     companion object {
         fun newId() = java.util.UUID.randomUUID().mostSignificantBits

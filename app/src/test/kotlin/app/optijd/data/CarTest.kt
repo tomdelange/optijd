@@ -1,0 +1,87 @@
+package app.optijd.data
+
+import app.optijd.model.Spot
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.time.LocalDateTime
+import java.util.zip.GZIPOutputStream
+
+class CarTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val body = javaClass.getResource("/valhalla/alkmaar_amsterdam.json")!!.readText()
+    private val alkmaar = Spot(52.6379, 4.7397)
+    private val amsterdam = Spot(52.3791, 4.9003)
+    private val nine = LocalDateTime.of(2027, 1, 12, 9, 0)
+    private val now = 1_800_000_000_000L
+
+    private fun gz(file: File, vararg lines: String, made: Long = now) =
+        GZIPOutputStream(file.outputStream()).bufferedWriter().use { it.write((listOf("optijd-works 1 ${made / 60_000}") + lines).joinToString("\n")) }
+
+    private fun car(works: List<String>?, answer: (String) -> String): Car {
+        val store = Roadworks(tmp.newFolder().resolve("w.gz"), { f -> if (works == null) throw IOException() else gz(f, *works.toTypedArray()) }, { now })
+        return Car({ url, _ -> answer(url) }, store, { File("src/main/assets/jams.bin").inputStream() }, pause = 0)
+    }
+
+    @Test fun `antwoord van de routeplanner lezen`() {
+        val routes = parseRoutes(body)
+        assertTrue(routes.size > 1)
+        routes.forEach { r ->
+            assertEquals(alkmaar.lat, r.points.first().lat, .01)
+            assertEquals(amsterdam.lat, r.points.last().lat, .01)
+            assertTrue(r.seconds.last() / 60 in 40.0..55.0)
+            assertTrue(r.seconds.toList().zipWithNext().all { (a, b) -> b >= a })
+            assertTrue((0 until r.size).sumOf(r::length) / 1000 in 40.0..60.0)
+        }
+    }
+
+    @Test fun `snelste route, op tijd aan de deur`() = runBlocking {
+        val trip = car(emptyList()) { body }.trip(alkmaar, amsterdam, nine)!!
+        assertEquals(nine, trip.arrive)
+        val c = trip.car!!
+        assertEquals(c.road + c.jam + c.works, trip.minutes)
+        assertNull(c.note)
+        assertEquals("Zonder werkzaamheden: die lijst laden lukte niet", car(null) { body }.trip(alkmaar, amsterdam, nine)!!.car!!.note)
+    }
+
+    @Test fun `weg dicht - vraagt een route eromheen, en waarschuwt als die er niet is`() = runBlocking {
+        val shut = parseRoutes(body).mapIndexed { i, r ->
+            val m = r.size / 2
+            val p = (m..m + 12).joinToString(",") { "${(r.points[it].lat * 1e5).toInt()},${(r.points[it].lon * 1e5).toInt()}" }
+            "C|dicht$i|10|0,99999999|$p"
+        }
+        val asked = mutableListOf<String>()
+        val stuck = car(shut) { asked += it; if ("exclude_locations" in it) throw IOException("geen route") else body }.trip(alkmaar, amsterdam, nine)!!
+        assertEquals(2, asked.size)
+        assertEquals("Let op: er is een weg dicht op deze route", stuck.car!!.note)
+    }
+
+    @Test fun `geen weg ertussen is geen reis, een storing wel een melding`() = runBlocking {
+        assertNull(car(emptyList()) { throw HttpError(400, "") }.trip(alkmaar, amsterdam, nine))
+        assertTrue(runCatching { car(emptyList()) { throw HttpError(502, "") }.trip(alkmaar, amsterdam, nine) }.exceptionOrNull() is IOException)
+    }
+
+    @Test fun `lijst met werkzaamheden - een keer per dag laden, oude lijst bij geen internet, niet ouder dan 3 dagen`() = runBlocking {
+        val file = tmp.root.resolve("w.gz")
+        var time = System.currentTimeMillis()
+        var online = true
+        var loads = 0
+        val r = Roadworks(file, { f -> loads++; if (online) gz(f, "a", "b", made = time) else throw IOException() }, { time })
+        assertEquals(listOf("a", "b"), r.lines())
+        assertNotNull(r.lines())
+        assertEquals(1, loads)
+        online = false
+        time += 30 * 3_600_000L
+        assertEquals(listOf("a", "b"), r.lines())
+        assertEquals(2, loads)
+        time += 50 * 3_600_000L
+        assertNull(r.lines())
+    }
+}

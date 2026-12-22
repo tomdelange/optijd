@@ -119,13 +119,13 @@ object Planner {
         val extra = rules.extra
         val index = (pick ?: bestTrip(trips, deadline, rules))?.takeIf { it in trips.indices } ?: return null
         val trip = trips[index]
-        val way = if (bike) "Fietsen" else "Lopen"
+        val way = if (trip.car != null) "Rijden" else if (bike) "Fietsen" else "Lopen"
         val tail = mutableListOf<PlanItem>()
         val door: LocalDateTime
 
         if (trip.rides.isEmpty()) { // just cycling/walking there
             door = leave(trip)
-            tail += PlanItem(door, "$way naar ${dest.name}", trip.minutes, Kind.LEAVE)
+            tail += PlanItem(door, "$way naar ${dest.name}", trip.minutes, Kind.LEAVE, trip = trip.takeIf { it.car != null })
         } else {
             val toFirst = trip.access + extra
             door = leave(trip, extra)
@@ -145,10 +145,11 @@ object Planner {
         val spare = Duration.between(trip.due, arriveBy).toMinutes()
         val arrival = when {
             spare < 0 -> Arrival.LATE
+            trip.car != null -> Arrival.ON_TIME // planned to be there exactly then, and already on the safe side
             spare <= TIGHT_MINUTES || spare < dest.marginMinutes -> Arrival.TIGHT
             else -> Arrival.ON_TIME
         }
-        return Plan(head + tail, index, arrival)
+        return Plan(head + tail, index, arrival, trip.due.takeIf { arrival == Arrival.LATE })
     }
 }
 

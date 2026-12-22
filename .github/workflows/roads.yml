@@ -1,0 +1,38 @@
+name: Roadworks
+
+# Every morning: NDW's planning of roadworks -> works.txt.gz on the branch "data", which the app reads for car times.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+    - cron: '17 14 * * *' # second chance, and new roadworks of today
+  push:
+    branches: [main]
+    paths: [tools/works.py, .github/workflows/roads.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: roadworks
+
+jobs:
+  works:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/works.py works.txt.gz
+      - name: Publish on branch data (one commit, no history)
+        run: |
+          mkdir out && mv works.txt.gz out/ && cd out
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add works.txt.gz && git commit -qm "Roadworks $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+      - name: Keep the schedule on (GitHub stops it after 60 quiet days)
+        run: gh workflow enable roads.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

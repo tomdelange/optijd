@@ -15,6 +15,9 @@ internal val json = Json { ignoreUnknownKeys = true }
 internal fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 internal fun coord(d: Double) = String.format(Locale.ROOT, "%.6f", d)
 
+/** The server answered, but with an error [code]. */
+class HttpError(val code: Int, message: String) : IOException(message)
+
 /** GET → body; a test can answer with saved files instead of the internet. */
 fun interface Fetch {
     suspend fun get(url: String, service: String): String
@@ -38,7 +41,7 @@ class Http(private val userAgent: String) : Fetch {
         when (code) {
             in 200..299 -> body
             429 -> throw IOException("$service is even druk — probeer het zo opnieuw")
-            else -> throw IOException("$service gaf een fout (code $code)")
+            else -> throw HttpError(code, "$service gaf een fout (code $code)")
         }
     }
 

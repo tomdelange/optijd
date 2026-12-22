@@ -1,7 +1,7 @@
 # optijd
 
 Android-app die je opsta-lijstje terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
-sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram). Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
+sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 ## Installeren op je telefoon
 
@@ -28,11 +28,18 @@ van vrijwilligers. Zie [hun bronnen](https://transitous.org/sources/) (o.a. Open
 © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers). Adressen komen van de
 [PDOK Locatieserver](https://www.pdok.nl/) van de Nederlandse overheid.
 
+Autoroutes komen van [Valhalla](https://github.com/valhalla/valhalla) op de server van
+[FOSSGIS](https://www.fossgis.de/), gewone files uit de
+[filedata van Rijkswaterstaat](https://downloads.rijkswaterstaatdata.nl/filedata/) en werkzaamheden uit de
+[planning van NDW](https://opendata.ndw.nu/). `tools/jams.py` maakt van een jaar files `assets/jams.bin`;
+`tools/works.py` draait elke dag op GitHub en zet de werkzaamheden op de branch `data`.
+
 ## Privacy
 
-Alles wat je invult blijft op je telefoon. Naar Transitous en PDOK gaan alleen je zoekvragen en
-de twee punten (vertrek en bestemming) die nodig zijn om een reis te vinden. Naar GitHub gaat
-alleen de vraag "wat is de nieuwste versie?" (1× per dag). Je locatie wordt alleen gebruikt
+Alles wat je invult blijft op je telefoon. Naar Transitous (OV), Valhalla/FOSSGIS (auto)
+en PDOK gaan alleen je zoekvragen en de twee punten (vertrek en bestemming) die nodig zijn om een reis
+te vinden. Google krijgt die twee punten alleen als je op de knop **Google Maps** tikt. Naar GitHub gaat
+alleen de vraag "wat is de nieuwste versie?" en "welke werkzaamheden zijn er in Nederland?" (1× per dag). Je locatie wordt alleen gebruikt
 terwijl de app open is.
 
 ## Licentie

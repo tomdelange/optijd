@@ -36,7 +36,7 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
             }
         }
         Text(
-            "Je adres blijft op je telefoon. Alleen om te zoeken en te plannen gaat een locatie naar PDOK en Transitous. " +
+            "Je adres blijft op je telefoon. Alleen om te zoeken en te plannen gaat een locatie naar PDOK, Transitous (OV) of Valhalla (auto). " +
                 "Aanpassen kan later met ✏ bij Vanaf.",
             style = MaterialTheme.typography.bodySmall, color = faint,
         )

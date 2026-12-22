@@ -1,9 +1,11 @@
 package app.optijd
 
 import android.app.Application
+import app.optijd.data.Car
 import app.optijd.data.Http
 import app.optijd.data.Places
 import app.optijd.data.Releases
+import app.optijd.data.Roadworks
 import app.optijd.data.Store
 import app.optijd.data.Transitous
 import app.optijd.system.Updater
@@ -17,6 +19,10 @@ class OptijdApp : Application() {
     /** One client for all servers. Transitous asks every app to say who it is and where to find it. */
     private val http by lazy { Http("optijd/$version (+https://github.com/tomdelange/optijd)") }
     val transitous by lazy { Transitous(http) }
+    val car by lazy {
+        val works = Roadworks(File(cacheDir, "works.txt.gz"), { http.download(Roadworks.URL, it) {} })
+        Car(http, works, { assets.open("jams.bin") })
+    }
     val places by lazy { Places(http, transitous) }
     val updater by lazy { Updater(this, Releases(http), version) }
 }

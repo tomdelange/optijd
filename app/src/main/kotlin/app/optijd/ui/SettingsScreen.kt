@@ -95,6 +95,8 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
     Section(title = "Over optijd") {
         Link("Reisinfo: Transitous", "Gratis en open reisinformatie — bekijk de bronnen", SOURCES)
         Link("Transitous steunen", "Doneer aan het project dat de reisinfo levert", "https://transitous.org/donate/")
+        Link("Autoroutes: Valhalla", "Open routeplanner op de server van FOSSGIS", "https://github.com/valhalla/valhalla")
+        Link("Files en werkzaamheden", "Open data van Rijkswaterstaat en NDW", "https://opendata.ndw.nu/")
         Link("Adressen: PDOK", "Locatieserver van de Nederlandse overheid (Kadaster)", "https://www.pdok.nl/")
         Link("Broncode", "Open source onder GPL-3.0", "https://github.com/tomdelange/optijd")
         Text(
@@ -234,14 +236,22 @@ private fun Link(title: String, subtitle: String, url: String) {
 
 /** Credit line under a list with trains; Transitous asks for a visible link to its sources. */
 @Composable
-fun Credits(modifier: Modifier = Modifier) {
+fun Credits(modifier: Modifier = Modifier, car: Boolean = false) {
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     Text(
         buildAnnotatedString {
-            append("Reisinfo: Transitous · ")
-            withLink(LinkAnnotation.Url(SOURCES, link)) { append("bronnen") }
+            if (car) {
+                append("Route: Valhalla/FOSSGIS · Files: Rijkswaterstaat · Werk: NDW")
+            } else {
+                append("Reisinfo: Transitous · ")
+                withLink(LinkAnnotation.Url(SOURCES, link)) { append("bronnen") }
+            }
             append(" · © ")
             withLink(LinkAnnotation.Url(OSM, link)) { append("OpenStreetMap") }
+            if (car) {
+                append(" · ")
+                withLink(LinkAnnotation.Url("https://www.openstreetmap.org/fixthemap", link)) { append("kaart verbeteren") }
+            }
         },
         modifier,
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

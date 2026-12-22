@@ -103,6 +103,15 @@ data class Ride(
 }
 
 /**
+ * Driving all the way: minutes [road] without traffic, [jam] usual jams (most on [jamRoad], "A9") and [works] roadworks.
+ * [lat]/[lon] = where you leave (for Google Maps); [note] = something to watch out for.
+ */
+@Serializable
+data class CarInfo(
+    val road: Int, val jam: Int, val works: Int, val jamRoad: String? = null, val lat: Double, val lon: Double, val note: String? = null,
+)
+
+/**
  * A connection door to door. [depart] = the first vehicle leaves, [arrive] = you are at the door
  * (both on the safe side: earliest departure, latest arrival). [access] = minutes cycling/walking to the
  * first vehicle, [egress] = walking after the last one. Without [rides] it is just cycling/walking, from [depart].
@@ -115,6 +124,7 @@ data class Trip(
     val rides: List<Ride> = emptyList(),
     val access: Int = 0,
     val egress: Int = 0,
+    val car: CarInfo? = null,
 ) {
     /** When you leave the door (before any extra minutes on the station). */
     val start: LocalDateTime get() = depart.minusMinutes(access.toLong())
@@ -156,8 +166,13 @@ data class PlanInput(
     val extra: Int = 0,
     val weight: Int = 100,
 ) {
+    val car get() = trips.any { it.car != null }
     val rules get() = Rules(preferDirect, extra, weight / 100.0)
 }
+
+/** The last alarm put in the clock app: rings [at], for being at [destId] by [arriveBy]. To warn when the list changes after that. */
+@Serializable
+data class AlarmSet(val at: LocalDateTime, val destId: Long, val arriveBy: LocalDateTime)
 
 /**
  * How to pick a trip. [preferDirect]: a trip without transfers wins if you leave for it at most N min earlier.
@@ -178,8 +193,10 @@ data class PlanItem(
     val trip: Trip? = null,
 )
 
-/** The computed list; [tripIndex] = chosen train in the trip list, [late] = that train arrives too late. */
-data class Plan(val items: List<PlanItem>, val tripIndex: Int? = null, val arrival: Arrival = Arrival.ON_TIME) {
+/** The computed list; [tripIndex] = chosen trip in the trip list. [expected] = when you will be there, if that is too late. */
+data class Plan(
+    val items: List<PlanItem>, val tripIndex: Int? = null, val arrival: Arrival = Arrival.ON_TIME, val expected: LocalDateTime? = null,
+) {
     val wakeUp get() = items.first().time
     val late get() = arrival == Arrival.LATE
 }

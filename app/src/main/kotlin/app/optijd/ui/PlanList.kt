@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,9 +26,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.optijd.model.Arrival
+import app.optijd.model.CarInfo
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.Trip
@@ -52,6 +55,7 @@ fun PlanList(
     onSkip: (stepId: Long) -> Unit = {},
     onEarlier: (() -> Unit)? = null,
     onLater: (() -> Unit)? = null,
+    onMaps: () -> Unit = {},
 ) {
     val arrows = onEarlier != null || onLater != null
     val c = MaterialTheme.colorScheme
@@ -72,12 +76,18 @@ fun PlanList(
                     plan.arrival == Arrival.TIGHT -> c.warning to "krap"
                     else -> c.primary to "op tijd"
                 }
-                Text(
-                    item.time.format(hhmm),
-                    Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier),
-                    style = MaterialTheme.typography.titleMedium, color = color,
-                    fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
-                )
+                // Too late: the time you wanted struck through, with the time you will really be there under it.
+                val expected = plan.expected?.takeIf { item.kind == Kind.ARRIVE }
+                Column(Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)) {
+                    if (expected != null) Text(
+                        item.time.format(hhmm), style = MaterialTheme.typography.bodyMedium, color = color,
+                        textDecoration = TextDecoration.LineThrough,
+                    )
+                    Text(
+                        (expected ?: item.time).format(hhmm), style = MaterialTheme.typography.titleMedium, color = color,
+                        fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
                 if (item.kind == Kind.TRAIN) {
                     Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
                     Text("${item.label} → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
@@ -92,6 +102,7 @@ fun PlanList(
                 item.minutes?.let { Text("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
             }
             item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
+            item.trip?.car?.let { CarLine(it, onMaps) }
             if (id != null && open == id) {
                 Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     MinuteStepper(item.minutes ?: 0, { onMinutes(id, it) }, title = item.label)
@@ -147,6 +158,21 @@ private fun TripInfo(trip: Trip) {
             Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { "$track $it" })
         }
     }
+}
+
+/** Under the drive: "46 min rijden · +7 file (A9) · +2 werk", and a button that opens the route in Google Maps. */
+@Composable
+private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(start = 60.dp, bottom = 6.dp)) {
+    val c = MaterialTheme.colorScheme
+    val small = MaterialTheme.typography.bodyMedium
+    val parts = listOfNotNull(
+        "${car.road} min rijden",
+        if (car.jam > 0) "+${car.jam} file" + (car.jamRoad?.let { " ($it)" } ?: "") else "geen file",
+        if (car.works > 0) "+${car.works} werkzaamheden" else null,
+    )
+    Text(parts.joinToString(" · "), style = small, color = c.onSurfaceVariant)
+    car.note?.let { Text(it, style = small, color = c.warning) }
+    AssistChip(onMaps, { Text("Google Maps") }, leadingIcon = { Icon(Ic.OpenInNew, null, Modifier.size(18.dp)) })
 }
 
 /** 07:20 +3  Amersfoort Centraal   spoor 7 */

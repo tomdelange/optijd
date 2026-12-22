@@ -20,7 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.optijd.data.LoadProblem
 import app.optijd.data.Store
+import app.optijd.engine.CarSource
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
 import app.optijd.system.UpdateState
@@ -32,12 +34,13 @@ import java.time.LocalDate
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
-fun AppRoot(store: Store, trains: TrainSource, search: PlaceSearch, updater: Updater) {
+fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater) {
     val data by store.data.collectAsState()
     val update by updater.state.collectAsState()
     var settings by rememberSaveable { mutableStateOf(false) }
     var later by rememberSaveable { mutableStateOf(false) } // "Later" on the welcome screen: until the app opens again
     var told by rememberSaveable { mutableStateOf(false) }
+    var toldProblem by rememberSaveable { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
     val screens = rememberSaveableStateHolder() // the plan form keeps its choices while you are in the settings
     val searcher = remember(search, data.recentHits) { Searcher(search, data.recentHits) { hit -> store.update { it.withRecent(hit) } } }
@@ -48,6 +51,18 @@ fun AppRoot(store: Store, trains: TrainSource, search: PlaceSearch, updater: Upd
             store.update { it.copy(settings = it.settings.copy(lastUpdateCheck = today)) }
             updater.check(quiet = true)
         }
+    }
+    LaunchedEffect(Unit) {
+        val problem = store.problem
+        if (problem == null || toldProblem) return@LaunchedEffect
+        toldProblem = true
+        snack.showSnackbar(
+            when (problem) {
+                LoadProblem.RESTORED -> "Je gegevens waren beschadigd. De reservekopie is teruggezet; kijk of alles klopt."
+                LoadProblem.LOST -> "Je gegevens waren beschadigd en er was geen reservekopie. Je begint opnieuw."
+            },
+            withDismissAction = true, duration = SnackbarDuration.Indefinite,
+        )
     }
     LaunchedEffect(update) {
         val u = update as? UpdateState.Available ?: return@LaunchedEffect
@@ -67,7 +82,7 @@ fun AppRoot(store: Store, trains: TrainSource, search: PlaceSearch, updater: Upd
                     }
                     data.needsHome && !later -> WelcomeScreen(store::update) { later = true }
                     else -> screens.SaveableStateProvider("plan") {
-                        PlanScreen(data, store::update, trains, snack, update is UpdateState.Available) { settings = true }
+                        PlanScreen(data, store::update, trains, car, snack, update is UpdateState.Available) { settings = true }
                     }
                 }
             }

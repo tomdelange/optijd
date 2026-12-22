@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.CarInfo
 import app.optijd.model.Arrival
 import app.optijd.model.Destination
 import app.optijd.model.Kind
@@ -229,5 +230,23 @@ class PlannerTest {
     @Test fun `over middernacht terugrekenen`() {
         val plan = Planner.plan(ochtend, Destination(3, "Nacht"), at("00:30"), listOf(direct(at("00:15"), at("00:30"))))!!
         assertEquals(LocalDateTime.of(day.minusDays(1), LocalTime.of(23, 15)), plan.wakeUp)
+    }
+
+    @Test fun `te laat - de verwachte aankomsttijd komt erbij`() {
+        fun plan(arrive: LocalDateTime) = Planner.plan(ochtend, school, at("09:00"), listOf(direct(at("08:30"), arrive)), pick = 0)!!
+        assertEquals(at("09:08"), plan(at("09:08")).expected)
+        assertEquals(at("09:00"), plan(at("09:08")).items.last().time) // de tijd die je wilde blijft ook staan
+        assertEquals(null, plan(at("09:00")).expected)
+    }
+
+    @Test fun `auto - rijden tot aan de deur, zonder extra minuten op het station en niet krap`() {
+        val drive = Trip(at("08:05"), at("09:00"), car = CarInfo(46, 7, 2, "A9", 52.6, 4.7))
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(drive), rules = Rules(extra = 3))!!
+        val item = plan.items[plan.items.size - 2]
+        assertEquals("Rijden naar School", item.label)
+        assertEquals(at("08:05"), item.time)
+        assertEquals(55, item.minutes)
+        assertEquals(drive, item.trip)
+        assertEquals(Arrival.ON_TIME, plan.arrival)
     }
 }

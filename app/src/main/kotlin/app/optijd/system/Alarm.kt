@@ -19,3 +19,11 @@ fun setAlarm(context: Context, at: LocalDateTime, message: String): Boolean = tr
 } catch (_: ActivityNotFoundException) {
     false
 }
+
+/** Opens the clock app on its alarms, to switch an old one off (an app can't do that itself). */
+fun showAlarms(context: Context): Boolean = try {
+    context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}

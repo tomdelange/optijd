@@ -38,7 +38,13 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Experimenteel (v0.8.2) | schakelaar **"Meer keuzes bij weinig treinen"** (standaard uit): minder dan 4 zinnige keuzes → de beste weggefilterde treinen (1 variant per trein) vullen aan tot 4 |
 | ‹ › (v0.8.1) | alleen **zinnige keuzes**: ‹ = eerder aan (en eerder op), › = langer slapen (en later aan). Per trein waar je instapt telt alleen de beste variant; een reis die later aankomt én slechter scoort valt weg (bv. 17 min naar Alkmaar als 2 min naar Alkmaar Noord eerder aankomt). Grijs aan het eind |
 | Per keer aanpassen | ja, los van het sjabloon |
-| Wekker | wekker zetten in de klok-app (één tik) |
+| Wekker | wekker zetten in de klok-app (één tik). Verandert je lijstje daarna (zelfde bestemming en dag), dan **waarschuwt** optijd in het geel: "Je wekker staat nog op 10:02…"; opnieuw zetten geeft een knop **Open klok** om de oude uit te zetten (dat kan een app niet zelf). Meer dan 24 uur vooruit wordt hij **niet gezet**: de klok-app kent geen datum en zou een dag te vroeg afgaan |
+| Te laat (v0.8.3) | kies je met › een reis die te laat aankomt, dan staat bij de bestemming je tijd **doorgestreept** met daaronder de verwachte aankomst, allebei rood |
+| Auto (v0.8.3) | twee knoppen boven het maak-vak: **Trein** (al het OV, zoals het was) en **Auto** (de hele weg). Geen eigen kaart of navigatie: alleen de rijtijd en een knop **Google Maps** met de route ingevuld |
+| Rijtijd auto | rustige weg (Valhalla, OpenStreetMap) + **gewone files** op die weekdag en dat halfuur (een jaar filedata van Rijkswaterstaat, per 2 km snelweg de lengte die op 80% van de dagen genoeg was) + 5% spits op snelwegen + **werkzaamheden** (NDW, elke dag). De snelste van max. 3 routes wint; is er een weg dicht als je er rijdt, dan zoekt hij eromheen. Liever te vroeg dan te laat, maar **nooit een garantie**: ongelukken van vandaag kent hij niet |
+| Rijtijd getest | op 1500 stukken over een jaar was de filetijd op **90%** van de echte dagen genoeg (gewoon gemiddelde: 64%). Tegen gemeten tijden (NDW, di 22 dec 2026 17:19, rustige kerstweek): genoeg op **92%** van 1571 stukken snelweg. Zonder file is Valhalla zelf al voorzichtig: snelweg +6%, stad +36% |
+| Files bijwerken | 1× per jaar `python3 tools/jams.py <map met 12 maanden>`. Werkzaamheden gaan vanzelf: `.github/workflows/roads.yml` → branch `data` |
+| Reservekopie | elke start met een goed bestand maakt `optijd.json.bak`. Is het bestand kapot, dan komt de kopie terug (met melding) en blijft het kapotte bewaard als `.kapot` |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
 | Reistijden | **geen** vaste reistijden meer: plek en bestemming hebben alleen een **locatie**; Transitous rekent fietsen/lopen + OV van deur tot deur (v0.7) |
 | Fiets of lopen | per plek (Thuis = Fiets), per keer te wisselen met de chips op het planscherm; laatste stuk naar de bestemming = lopen |
@@ -71,7 +77,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
  ├─ engine/   Planner: rekent terug            — puur Kotlin, getest met de 3 papieren lijstjes
- ├─ data/     opslag (JSON), Transitous (reizen), PDOK (adressen), GitHub (updates) — geen extra libraries
+ ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
  ├─ system/   wekker, GPS, updater
  └─ ui/       schermen + thema
 ```
@@ -87,10 +93,13 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4. Locatie** — automatische suggestie vanaf waar, "Hier (GPS)" met fiets/lopen, locatie van plekken, nieuw zoekscherm
 - [x] **4b. Deur tot deur** (v0.7) — alleen locaties, Transitous kiest zelf halte/station/bus; snel zoeken (PDOK + Transitous, recent); update-knop
 - [x] **4c. Eén scherm** (v0.8) — sjabloon-editor in het lijstje-vak (✏), meerdere sjablonen met chips, plekken via ✏ in de keuzelijsten, welkomscherm, ⚙ rechtsboven, geen tabbalk
-- [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
+- [x] **4d. Fixes** — wekker-waarschuwing, geen wekker op de verkeerde dag, reservekopie
+- [x] **4e. Auto** (v0.8.3) — knoppen Trein/Auto, rijtijd met gewone files en werkzaamheden, knop naar Google Maps
+- [ ] **4f. UI en animaties** — na auto, zodat de schermen dan compleet zijn; wensen nog bespreken
+- [ ] **5. Extra's** — eerst live vertraging, dan terugkerende plannen, dan agenda
 
 ## Release maken
 
 ```sh
-git tag v0.8.2 && git push origin v0.8.2   # GitHub bouwt en zet optijd-v0.8.2.apk bij Releases
+git tag v0.8.3 && git push origin v0.8.3   # GitHub bouwt en zet optijd-v0.8.3.apk bij Releases
 ```

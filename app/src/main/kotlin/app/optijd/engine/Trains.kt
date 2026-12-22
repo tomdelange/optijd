@@ -22,6 +22,12 @@ fun interface TrainSource {
     suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules): List<Trip>
 }
 
+/** Driving all the way (Valhalla + jams + roadworks). */
+fun interface CarSource {
+    /** The quickest drive that is at the door at [arriveBy], or null when there is no road. */
+    suspend fun trip(from: Spot, to: Spot, arriveBy: LocalDateTime): Trip?
+}
+
 /** Finds addresses, places and stops by name, and the address at a point. */
 interface PlaceSearch {
     suspend fun places(query: String): List<Hit>

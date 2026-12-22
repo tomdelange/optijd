@@ -124,4 +124,28 @@ class StoreTest {
     @Test fun `kapot bestand valt terug op standaard`() {
         assertEquals(AppData.seed, load("{kapot"))
     }
+
+    @Test fun `kapot bestand - reservekopie komt terug en het kapotte bestand blijft bewaard`() {
+        val file = tmp.root.resolve("optijd.json")
+        assertNull(Store(file).problem) // eerste start: niets aan de hand
+        Store(file).update { it.copyTemplate("Middag") }
+        val good = Store(file).also { assertNull(it.problem) }.data.value // deze start maakt de kopie
+
+        file.writeText("{kapot")
+        val store = Store(file)
+        assertEquals(LoadProblem.RESTORED, store.problem)
+        assertEquals(good, store.data.value)
+        assertEquals("{kapot", tmp.root.resolve("optijd.json.kapot").readText())
+
+        val next = Store(file) // volgende keer is alles weer gewoon
+        assertNull(next.problem)
+        assertEquals(good, next.data.value)
+    }
+
+    @Test fun `kapot bestand zonder kopie - opnieuw beginnen, maar het oude blijft bewaard`() {
+        val file = tmp.root.resolve("optijd.json").apply { writeText("") }
+        assertEquals(LoadProblem.LOST, Store(file).problem)
+        assertTrue(tmp.root.resolve("optijd.json.kapot").exists())
+        assertNull(Store(file).problem)
+    }
 }
