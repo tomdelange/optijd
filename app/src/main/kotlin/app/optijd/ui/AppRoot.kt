@@ -1,6 +1,13 @@
 package app.optijd.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -29,6 +36,8 @@ import app.optijd.engine.TrainSource
 import app.optijd.system.UpdateState
 import app.optijd.system.Updater
 import java.time.LocalDate
+
+private enum class Page { WELCOME, PLAN, SETTINGS }
 
 /**
  * One main screen (list + plan form); ⚙ opens the settings, ← goes back. On first start the welcome screen
@@ -77,14 +86,20 @@ fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSear
     CompositionLocalProvider(LocalSearch provides searcher) {
         Scaffold(snackbarHost = { SnackbarHost(snack) }) { inner ->
             Box(Modifier.padding(inner).consumeWindowInsets(inner)) {
-                when {
-                    settings -> screens.SaveableStateProvider("settings") {
-                        BackHandler { settings = false }
-                        SettingsScreen(data, store::update, updater) { settings = false }
-                    }
-                    data.needsHome && !later -> WelcomeScreen(store::update) { later = true }
-                    else -> screens.SaveableStateProvider("plan") {
-                        PlanScreen(data, store::update, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
+                val page = if (settings) Page.SETTINGS else if (data.needsHome && !later) Page.WELCOME else Page.PLAN
+                BackHandler(settings) { settings = false }
+                // Going deeper slides a little to the left, going back to the right.
+                AnimatedContent(page, label = "scherm", transitionSpec = {
+                    val way = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(tween(250)) { way * it / 10 } + fadeIn(tween(200))) togetherWith
+                        (slideOutHorizontally(tween(250)) { -way * it / 10 } + fadeOut(tween(100)))
+                }) { p ->
+                    screens.SaveableStateProvider(p.name) {
+                        when (p) {
+                            Page.WELCOME -> WelcomeScreen(store::update) { later = true }
+                            Page.PLAN -> PlanScreen(data, store::update, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
+                            Page.SETTINGS -> SettingsScreen(data, store::update, updater) { settings = false }
+                        }
                     }
                 }
             }

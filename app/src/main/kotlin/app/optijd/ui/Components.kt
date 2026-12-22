@@ -1,5 +1,12 @@
 package app.optijd.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -8,22 +15,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -31,30 +46,38 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.optijd.data.AppData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 /** Change the saved data: pass a function from old to new (always applied to the latest state). */
 typealias Edit = ((AppData) -> AppData) -> Unit
@@ -64,18 +87,25 @@ typealias Edit = ((AppData) -> AppData) -> Unit
 fun Screen(
     title: String,
     onBack: (() -> Unit)? = null,
+    scroll: ScrollState = rememberScrollState(),
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, "Terug") } }
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        actions()
+    val fluid = remember(scroll) { Fluid(scroll) }
+    LaunchedEffect(fluid) { fluid.follow() }
+    CompositionLocalProvider(LocalFluid provides fluid) {
+        Column(
+            Modifier.fillMaxSize().touches(fluid).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fluidBlock(), verticalAlignment = Alignment.CenterVertically) {
+                onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, "Terug") } }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                actions()
+            }
+            content()
+        }
     }
-    content()
 }
 
 /** A rounded block with optional title, used for every section; tappable when [onClick] is set. */
@@ -87,14 +117,47 @@ fun Section(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val area = remember { Area() }
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.padding(16.dp)) {
             title?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp)) }
-            content()
+            CompositionLocalProvider(LocalArea provides area) { content() }
         }
     }
-    if (onClick != null) Card(onClick, modifier.fillMaxWidth(), colors = colors, content = body)
-    else Card(modifier.fillMaxWidth(), colors = colors, content = body)
+    val m = Modifier.fluidBlock(area).then(modifier).fillMaxWidth()
+    if (onClick != null) Card(onClick, m, colors = colors, content = body)
+    else Card(m, colors = colors, content = body)
+}
+
+/** The button for the main thing to do: a pill that gets squarer while you press it; a spinner when [busy]. */
+@Composable
+fun MainButton(onClick: () -> Unit, icon: ImageVector, text: String, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
+    Button(onClick, ButtonDefaults.shapes(), modifier, enabled) {
+        AnimatedContent(busy, transitionSpec = { swap() }, label = "bezig") {
+            if (it) CircularProgressIndicator(Modifier.size(18.dp), LocalContentColor.current, strokeWidth = 2.dp)
+            else Icon(icon, null, Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        RollText(text)
+    }
+
+/** A chip you choose; its colour fades in and out. */
+@Composable
+fun PickChip(selected: Boolean, onClick: () -> Unit, text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val c = MaterialTheme.colorScheme
+    val on by animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "gekozen")
+    val back = c.secondaryContainer.copy(alpha = on)
+    val front = lerp(c.onSurfaceVariant, c.onSecondaryContainer, on)
+    val edge = c.outlineVariant.copy(alpha = 1 - on)
+    FilterChip(
+        selected, onClick, { Text(text) }, modifier,
+        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(18.dp)) } },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = back, labelColor = front, iconColor = front,
+            selectedContainerColor = back, selectedLabelColor = front, selectedLeadingIconColor = front,
+        ),
+        border = BorderStroke(1.dp, edge),
+    )
 }
 
 /** Label on the left, − n min + on the right. */
@@ -234,18 +297,25 @@ fun <T> ReorderColumn(
     val move by rememberUpdatedState(onMove)
     var dragging by remember { mutableStateOf<Any?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
     val heights = remember { mutableMapOf<Any, Int>() }
 
     Column {
         items.forEach { item ->
             val k = keyOf(item)
             key(k) {
+                val slide = remember { Slide() }
+                val drop = {
+                    slide.from(offset, scope) // lands softly from where you let go
+                    dragging = null
+                    offset = 0f
+                }
                 val handle = Modifier.pointerInput(k) {
                     var order = emptyList<Any>() // local mirror, so fast drags never act on a stale list
                     detectDragGestures(
                         onDragStart = { order = current.map(keyOf); dragging = k; offset = 0f },
-                        onDragEnd = { dragging = null; offset = 0f },
-                        onDragCancel = { dragging = null; offset = 0f },
+                        onDragEnd = drop,
+                        onDragCancel = drop,
                     ) { change, amount ->
                         change.consume()
                         offset += amount.y
@@ -266,12 +336,35 @@ fun <T> ReorderColumn(
                     Modifier
                         .onSizeChanged { heights[k] = it.height }
                         .zIndex(if (lifted) 1f else 0f)
-                        .graphicsLayer { translationY = if (lifted) offset else 0f },
+                        .onPlaced { slide.placed(it.positionInParent().y, scope, jump = dragging == k) }
+                        .graphicsLayer { translationY = if (dragging == k) offset else slide.shift },
                     shape = MaterialTheme.shapes.medium,
                     color = if (lifted) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
                     shadowElevation = if (lifted) 6.dp else 0.dp,
                 ) { row(item, handle) }
             }
+        }
+    }
+}
+
+/** Lets a row slide to its new place in the list instead of jumping there. */
+private class Slide {
+    private val at = Animatable(0f)
+    private var place by mutableFloatStateOf(Float.NaN)
+
+    val shift get() = if (place.isNaN()) 0f else at.value - place
+
+    fun placed(y: Float, scope: CoroutineScope, jump: Boolean) {
+        if (y == place) return
+        val first = place.isNaN()
+        place = y
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { if (first || jump) at.snapTo(y) else at.animateTo(y, spring(0.85f, 600f)) }
+    }
+
+    fun from(offset: Float, scope: CoroutineScope) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            at.snapTo(place + offset)
+            at.animateTo(place, spring(0.85f, 600f))
         }
     }
 }

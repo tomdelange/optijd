@@ -1,5 +1,8 @@
 package app.optijd.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,13 +19,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -64,50 +68,55 @@ fun PlanList(
         plan.items.forEachIndexed { i, item ->
             val accent = i == 0 || item.kind == Kind.ARRIVE
             val id = item.stepId
-            Row(
-                Modifier.fillMaxWidth()
-                    .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
-                    .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val (color, state) = when {
-                    item.kind != Kind.ARRIVE -> (if (accent) c.primary else c.onSurface) to null
-                    plan.arrival == Arrival.LATE -> c.error to "te laat"
-                    plan.arrival == Arrival.TIGHT -> c.warning to "krap"
-                    else -> c.primary to "op tijd"
-                }
-                // Too late: the time you wanted struck through, with the time you will really be there under it.
-                val expected = plan.expected?.takeIf { item.kind == Kind.ARRIVE }
-                Column(Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)) {
-                    if (expected != null) Text(
-                        item.time.format(hhmm), style = MaterialTheme.typography.bodyMedium, color = color,
-                        textDecoration = TextDecoration.LineThrough,
-                    )
-                    Text(
-                        (expected ?: item.time).format(hhmm), style = MaterialTheme.typography.titleMedium, color = color,
-                        fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
-                    )
-                }
-                if (item.kind == Kind.TRAIN) {
-                    Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
-                    Text("${item.label} → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.weight(1f))
-                    if (arrows) {
-                        IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, "Eerdere reis") }
-                        IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, "Latere reis") }
+            key(id ?: "${item.kind} $i") {
+                Column(Modifier.fluid()) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
+                            .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val (target, state) = when {
+                            item.kind != Kind.ARRIVE -> (if (accent) c.primary else c.onSurface) to null
+                            plan.arrival == Arrival.LATE -> c.error to "te laat"
+                            plan.arrival == Arrival.TIGHT -> c.warning to "krap"
+                            else -> c.primary to "op tijd"
+                        }
+                        val color by animateColorAsState(target, label = "aankomst")
+                        // Too late: the time you wanted struck through, with the time you will really be there under it.
+                        val expected = plan.expected?.takeIf { item.kind == Kind.ARRIVE }
+                        Column(Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)) {
+                            Unfold(item.time.takeIf { expected != null }) {
+                                Text(it.format(hhmm), style = MaterialTheme.typography.bodyMedium, color = color, textDecoration = TextDecoration.LineThrough)
+                            }
+                            RollText(
+                                (expected ?: item.time).format(hhmm), style = MaterialTheme.typography.titleMedium, color = color,
+                                fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                        if (item.kind == Kind.TRAIN) {
+                            Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
+                            Text("${item.label} → ", style = MaterialTheme.typography.titleMedium)
+                            RollText(item.until!!.format(hhmm), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.weight(1f))
+                            if (arrows) {
+                                IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, "Eerdere reis") }
+                                IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, "Latere reis") }
+                            }
+                        } else {
+                            Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        }
+                        item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
                     }
-                } else {
-                    Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                }
-                item.minutes?.let { Text("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
-            }
-            item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
-            item.trip?.car?.let { CarLine(it, onMaps) }
-            if (id != null && open == id) {
-                Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MinuteStepper(item.minutes ?: 0, { onMinutes(id, it) }, title = item.label)
-                    Spacer(Modifier.weight(1f))
-                    TextButton({ onSkip(id); open = null }) { Text("Overslaan") }
+                    item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
+                    item.trip?.car?.let { CarLine(it, onMaps) }
+                    Unfold(id?.takeIf { open == it }) {
+                        Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MinuteStepper(item.minutes ?: 0, { m -> onMinutes(it, m) }, title = item.label)
+                            Spacer(Modifier.weight(1f))
+                            TextButton({ onSkip(it); open = null }) { Text("Overslaan") }
+                        }
+                    }
                 }
             }
         }
@@ -121,6 +130,7 @@ private fun modeIcon(mode: String?) = if (mode == "BUS" || mode == "COACH") Ic.B
 private fun TripInfo(trip: Trip) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, spring(0.8f, 500f), label = "pijl")
     Row(
         Modifier.padding(start = 56.dp).clip(MaterialTheme.shapes.small).clickable { open = !open }.padding(start = 4.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,10 +144,17 @@ private fun TripInfo(trip: Trip) {
         }
         Icon(
             Ic.ExpandMore, if (open) "Minder info" else "Meer info",
-            Modifier.size(22.dp).rotate(if (open) 180f else 0f), tint = c.onSurfaceVariant,
+            Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, tint = c.onSurfaceVariant,
         )
     }
-    if (open) Column(Modifier.padding(start = 60.dp, bottom = 8.dp)) {
+    Unfold(trip.takeIf { open }) { RideList(it) }
+}
+
+/** Every ride with its track and direction, and the changes in between. */
+@Composable
+private fun RideList(trip: Trip) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.padding(start = 60.dp, bottom = 8.dp)) {
         trip.rides.forEachIndexed { i, r ->
             if (i > 0) {
                 val prev = trip.rides[i - 1]

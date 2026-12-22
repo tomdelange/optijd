@@ -4,27 +4,28 @@ import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,7 +72,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             "Liever direct", "Een reis zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
             s.preferDirect,
         ) { set { it.copy(preferDirect = true) } }
-        if (s.preferDirect) StepperRow("Hooguit eerder", s.preferDirectMinutes) { m -> set { it.copy(preferDirectMinutes = m) } }
+        Unfold(s.preferDirectMinutes.takeIf { s.preferDirect }) { StepperRow("Hooguit eerder", it) { m -> set { it.copy(preferDirectMinutes = m) } } }
         Text(
             "Geldt meteen, ook voor je huidige lijstje. Met ‹ › kies je altijd zelf een andere reis.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -91,7 +92,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             s.moreChoices,
         ) { on -> set { it.copy(moreChoices = on) } }
     }
-    Section(title = "Updates") { UpdatePanel(updater) }
+    Section(Modifier.animateContentSize(), title = "Updates") { UpdatePanel(updater) }
     Section(title = "Over optijd") {
         Link("Reisinfo: Transitous", "Gratis en open reisinformatie — bekijk de bronnen", SOURCES)
         Link("Transitous steunen", "Doneer aan het project dat de reisinfo levert", "https://transitous.org/donate/")

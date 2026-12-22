@@ -2,8 +2,13 @@ package app.optijd.ui
 
 import android.location.Location
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,24 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -42,15 +44,26 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,14 +72,15 @@ import app.optijd.data.AppData
 import app.optijd.engine.AlarmCheck
 import app.optijd.engine.CarSource
 import app.optijd.engine.Planner
-import app.optijd.engine.checkAlarm
-import app.optijd.engine.nearestPlace
 import app.optijd.engine.TrainSource
+import app.optijd.engine.checkAlarm
 import app.optijd.engine.compute
+import app.optijd.engine.nearestPlace
 import app.optijd.engine.outdated
 import app.optijd.model.AlarmSet
 import app.optijd.model.Destination
 import app.optijd.model.Place
+import app.optijd.model.Plan
 import app.optijd.model.PlanInput
 import app.optijd.model.Spot
 import app.optijd.model.Template
@@ -78,60 +92,81 @@ import app.optijd.system.openMaps
 import app.optijd.system.setAlarm
 import app.optijd.system.showAlarms
 import app.optijd.ui.theme.warning
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
 fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) {
     val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
-    Screen("optijd", actions = {
+    val scroll = rememberScrollState()
+    Screen("optijd", scroll = scroll, actions = {
         IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
     }) {
         ListBlock(data, edit, snack, searching.value)
-        PlanForm(data, edit, trains, car, planning, snack) { searching.value = it }
+        PlanForm(
+            data, edit, trains, car, planning, snack, onSearching = { searching.value = it },
+            onList = { planning.launch { scroll.animateScrollTo(0, spring(Spring.DampingRatioNoBouncy, 200f)) } }, // up to the new list
+        )
     }
+}
+
+/** What the list block shows. */
+private data class Shown(val editing: Boolean, val input: PlanInput?, val plan: Plan?) {
+    /** The same rows = the same look: then only the times roll. Other rows: the whole list fades over. */
+    val look: Any get() = if (editing) "edit" else plan?.items?.map { it.stepId ?: it.kind.name } ?: (input != null)
 }
 
 /** The list, or (after ✏) the routine editor in the same block. */
 @Composable
 private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState, searching: Boolean) = Section {
     val input = data.last
+    val plan = remember(input) { input?.compute() }
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(editing) { editing = false }
-    Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
+    Row(Modifier.fluid().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        RollText(
             input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) "Sjabloon" else "Nog geen lijstje",
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
         )
-        if (editing) FilledTonalButton({ editing = false }, contentPadding = PaddingValues(horizontal = 14.dp)) {
-            Icon(Ic.Check, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Klaar")
-        } else IconButton({ editing = true }) { Icon(Ic.Edit, "Sjabloon aanpassen") }
+        AnimatedContent(editing, transitionSpec = { swap() }, contentAlignment = Alignment.CenterEnd, label = "potlood") { on ->
+            if (on) FilledTonalButton({ editing = false }, ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 14.dp)) {
+                Icon(Ic.Check, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Klaar")
+            } else IconButton({ editing = true }) { Icon(Ic.Edit, "Sjabloon aanpassen") }
+        }
     }
-    if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = "Meer reizen zoeken" })
-    when {
-        editing -> TemplateEditor(data, edit)
-        input == null -> Text(
-            "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak. Met ✏ pas je je sjabloon aan.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        else -> LastPlan(input, edit, snack, data.settings.moreChoices, data.alarm)
+    // Always takes its 2 dp, so the list does not jump when it comes and goes.
+    Box(Modifier.fillMaxWidth().height(2.dp)) {
+        Fade(searching) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = "Meer reizen zoeken" })
+        }
+    }
+    AnimatedContent(Shown(editing, input, plan), transitionSpec = { swap() }, contentKey = { it.look }, label = "lijstje") { now ->
+        Column {
+            when {
+                now.editing -> TemplateEditor(data, edit)
+                now.input == null -> Text(
+                    "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak lijstje. Met ✏ pas je je sjabloon aan.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> LastPlan(now.input, now.plan, edit, snack, data.settings.moreChoices, data.alarm)
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, more: Boolean, alarm: AlarmSet?) {
-    val plan = remember(input) { input.compute() }
+private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, snack: SnackbarHostState, more: Boolean, alarm: AlarmSet?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun tweak(change: (PlanInput) -> PlanInput) = edit { it.editLast(change) }
@@ -167,9 +202,9 @@ private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState, mor
     }
 
     val old = alarm?.takeIf { it.outdated(input, plan.wakeUp, LocalDateTime.now()) }
-    old?.let { AlarmWarning(it.at, plan.wakeUp) }
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
+    Unfold(old) { AlarmWarning(it.at, plan.wakeUp) }
+    Row(Modifier.fluid().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
             TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null) } }) { Text("Terug naar sjabloon") }
         }
         Spacer(Modifier.weight(1f))
@@ -199,7 +234,7 @@ private fun AlarmButton(at: LocalDateTime, message: String, old: LocalDateTime?,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun say(text: String) = scope.launch { snack.showSnackbar(text) }
-    Button({
+    MainButton({
         // Look at the time again: the screen can have been open since yesterday.
         when (checkAlarm(at, LocalDateTime.now())) {
             AlarmCheck.PAST -> say("${at.format(hhmm)} is al geweest")
@@ -215,17 +250,14 @@ private fun AlarmButton(at: LocalDateTime, message: String, old: LocalDateTime?,
                 }
             }
         }
-    }, enabled = at.isAfter(LocalDateTime.now())) {
-        Icon(Ic.Alarm, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Wekker ${at.format(hhmm)}")
-    }
+    }, Ic.Alarm, "Wekker ${at.format(hhmm)}", enabled = at.isAfter(LocalDateTime.now()))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanForm(
-    data: AppData, edit: Edit, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState, onSearching: (Boolean) -> Unit,
+    data: AppData, edit: Edit, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState,
+    onSearching: (Boolean) -> Unit, onList: () -> Unit,
 ) {
     val last = data.last
     var destId by rememberSaveable { mutableStateOf(last?.dest?.id) }
@@ -298,8 +330,10 @@ private fun PlanForm(
             template.id, template.steps, from.copy(bike = bike), dest, arriveBy, trips,
             preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes, weight = settings.ownWeight,
         )
-        fun save(input: PlanInput) =
+        fun save(input: PlanInput) {
             edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
+            onList()
+        }
         var shown: PlanInput? = null
         val trips = try {
             val deadline = Planner.deadline(dest, arriveBy)
@@ -366,55 +400,56 @@ private fun PlanForm(
         }
     }
 
+    // Close together = belongs together; the wide gap starts the next question.
     Section {
-        ModeButtons(settings.car) { on -> edit { it.copy(settings = it.settings.copy(car = on)) } }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Picker(
-                    "Waar moet je zijn?", data.destinations, dest, Destination::name, { destId = it.id },
-                    addLabel = "Nieuwe bestemming…", onAdd = { dialog = "dest" },
-                    onDelete = { d -> edit { it.withoutDestination(d.id) } }, onEdit = { editDest = it },
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (data.recentTimes.map(LocalTime::parse) + time).distinct().sorted().forEach { t ->
-                        FilterChip(time == t, { time = t }, { Text(t.format(hhmm)) })
-                    }
-                    AssistChip({ dialog = "time" }, { Text("Anders…") }, leadingIcon = { Icon(Ic.Clock, null, Modifier.size(18.dp)) })
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(date == today, { date = today }, { Text("Vandaag") })
-                    FilterChip(date == today.plusDays(1), { date = today.plusDays(1) }, { Text("Morgen") })
+        SlideSwitch(
+            listOf(false, true), settings.car, { on -> edit { it.copy(settings = it.settings.copy(car = on)) } },
+            { if (it) "Auto" else "Trein" }, { if (it) Ic.Car else Ic.Train }, Modifier.fluid(),
+        )
+        Picker(
+            "Waar moet je zijn?", data.destinations, dest, Destination::name, { destId = it.id }, Modifier.padding(top = GAP).fluid(),
+            addLabel = "Nieuwe bestemming…", onAdd = { dialog = "dest" },
+            onDelete = { d -> edit { it.withoutDestination(d.id) } }, onEdit = { editDest = it },
+        )
+        Column(Modifier.padding(top = GAP).fluid()) {
+            Text("Hoe laat moet je er zijn?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Chips are 32 dp high; 40 to tap (not 48) keeps the time and the day together.
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+                TimeRow((data.recentTimes.map(LocalTime::parse) + time).distinct().sorted(), time, { time = it }) { dialog = "time" }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PickChip(date == today, { date = today }, "Vandaag")
+                    PickChip(date == today.plusDays(1), { date = today.plusDays(1) }, "Morgen")
                     val other = date != today && date != today.plusDays(1)
-                    FilterChip(
-                        other, { dialog = "date" }, { Text(if (other) date.format(dayFmt) else "Datum") },
-                        leadingIcon = { Icon(Ic.Calendar, null, Modifier.size(18.dp)) },
-                    )
-                }
-                Picker(
-                    "Vanaf", fromChoices, place, Place::name, { placeId = it.id; auto = false },
-                    addLabel = "Nieuwe plek…", onAdd = { dialog = "place" },
-                    onDelete = { p -> edit { it.withoutPlace(p.id) } }, canDelete = { !it.here },
-                    icon = { if (it.here) Ic.MyLocation else Ic.Place }, onEdit = { editPlace = it },
-                )
-                FromNote(if (!auto) null else if (locate.busy) "Locatie zoeken…" else note) {
-                    auto = true
-                    note = null
-                    locate.start()
-                }
-                if (!settings.car) WayChips(bike) { on ->
-                    bike = on
-                    if (place.here) edit { it.copy(settings = it.settings.copy(hereBike = on)) }
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Button(::make, Modifier.size(width = 64.dp, height = 120.dp), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(0.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (busy) CircularProgressIndicator(Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
-                    else Icon(Ic.Refresh, null, Modifier.size(28.dp))
-                    Text("Maak", style = MaterialTheme.typography.labelMedium)
+                    PickChip(other, { dialog = "date" }, if (other) date.format(dayFmt) else "Datum", icon = Ic.Calendar)
                 }
             }
         }
+        Column(Modifier.padding(top = GAP).fluid()) {
+            Picker(
+                "Vanaf", fromChoices, place, Place::name, { placeId = it.id; auto = false },
+                addLabel = "Nieuwe plek…", onAdd = { dialog = "place" },
+                onDelete = { p -> edit { it.withoutPlace(p.id) } }, canDelete = { !it.here },
+                icon = { if (it.here) Ic.MyLocation else Ic.Place }, onEdit = { editPlace = it },
+            )
+            FromNote(if (!auto) null else if (locate.busy) "Locatie zoeken…" else note) {
+                auto = true
+                note = null
+                locate.start()
+            }
+            // The same height for both, so nothing moves under your finger when you switch.
+            AnimatedContent(settings.car, Modifier.padding(top = 6.dp), transitionSpec = { swap() }, label = "hoe") { car ->
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (car) Text(
+                        "Files en werkzaamheden zijn meegerekend.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) else WayChips(bike) { on ->
+                        bike = on
+                        if (place.here) edit { it.copy(settings = it.settings.copy(hereBike = on)) }
+                    }
+                }
+            }
+        }
+        MainButton(::make, Ic.Refresh, if (busy) "Zoeken…" else "Maak lijstje", Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
     }
 
     val close = { dialog = null }
@@ -435,16 +470,41 @@ private fun PlanForm(
     }
 }
 
-/** Trein (all public transport) or Auto: how the next list travels. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Space between the questions of the form. */
+private val GAP = 24.dp
+
+/** The times you use most on one line, the chosen one in view (swipe for more), with "Anders" always at the end. */
 @Composable
-private fun ModeButtons(car: Boolean, onChange: (Boolean) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-    listOf(Triple(false, "Trein", Ic.Train), Triple(true, "Auto", Ic.Car)).forEachIndexed { i, (value, label, icon) ->
-        SegmentedButton(
-            car == value, { onChange(value) }, SegmentedButtonDefaults.itemShape(i, 2),
-            icon = { Icon(icon, null, Modifier.size(18.dp)) },
-        ) { Text(label) }
+private fun TimeRow(times: List<LocalTime>, chosen: LocalTime, onChoose: (LocalTime) -> Unit, onOther: () -> Unit) = Row(
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    val scroll = rememberScrollState()
+    val middles = remember { mutableMapOf<LocalTime, Float>() }
+    LaunchedEffect(chosen, scroll.maxValue) {
+        withFrameNanos {} // the new chip has to have a place first
+        middles[chosen]?.let { scroll.animateScrollTo((it - scroll.viewportSize / 2).toInt().coerceIn(0, scroll.maxValue)) }
     }
+    Row(
+        Modifier.weight(1f, fill = false)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // Fades out at the side where there is more.
+                val edge = 20.dp.toPx() / size.width
+                val left = if (scroll.canScrollBackward) Color.Transparent else Color.Black
+                val right = if (scroll.canScrollForward) Color.Transparent else Color.Black
+                drawRect(Brush.horizontalGradient(0f to left, edge to Color.Black, 1 - edge to Color.Black, 1f to right), blendMode = BlendMode.DstIn)
+            }
+            .horizontalScroll(scroll),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        times.forEach { t ->
+            key(t) {
+                PickChip(chosen == t, { onChoose(t) }, t.format(hhmm), Modifier.onPlaced { middles[t] = it.positionInParent().x + it.size.width / 2f })
+            }
+        }
+    }
+    AssistChip(onOther, { Text("Anders") }, leadingIcon = { Icon(Ic.Clock, null, Modifier.size(18.dp)) })
 }
 
 /** Under "Vanaf": what the GPS suggested, or (after choosing yourself) a link back to automatic. */
@@ -452,7 +512,7 @@ private fun ModeButtons(car: Boolean, onChange: (Boolean) -> Unit) = SingleChoic
 private fun FromNote(text: String?, onAuto: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.then(if (text == null) Modifier.clickable(onClick = onAuto) else Modifier).padding(vertical = 2.dp),
+        Modifier.then(if (text == null) Modifier.clickable(onClick = onAuto) else Modifier).padding(top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ic.MyLocation, null, Modifier.padding(end = 6.dp).size(16.dp), tint = c.primary)

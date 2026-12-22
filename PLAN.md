@@ -96,11 +96,11 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4c. Eén scherm** (v0.8) — sjabloon-editor in het lijstje-vak (✏), meerdere sjablonen met chips, plekken via ✏ in de keuzelijsten, welkomscherm, ⚙ rechtsboven, geen tabbalk
 - [x] **4d. Fixes** — wekker-waarschuwing, geen wekker op de verkeerde dag, reservekopie
 - [x] **4e. Auto** (v0.8.3) — knoppen Trein/Auto, rijtijd met gewone files en werkzaamheden, knop naar Google Maps
-- [ ] **4f. UI en animaties** — na auto, zodat de schermen dan compleet zijn; wensen nog bespreken
+- [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak lijstje" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
 - [ ] **5. Extra's** — eerst live vertraging, dan terugkerende plannen, dan agenda
 
 ## Release maken
 
 ```sh
-git tag v0.8.4 && git push origin v0.8.4   # GitHub bouwt en zet optijd-v0.8.4.apk bij Releases
+git tag v0.8.5 && git push origin v0.8.5   # GitHub bouwt en zet optijd-v0.8.5.apk bij Releases
 ```

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +46,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
     fun editSteps(f: (List<Step>) -> List<Step>) = change { it.copy(steps = f(it.steps)) }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        data.templates.forEach { x -> FilterChip(x.id == t?.id, { edit { it.useTemplate(x.id) } }, { Text(x.name) }) }
+        data.templates.forEach { x -> PickChip(x.id == t?.id, { edit { it.useTemplate(x.id) } }, x.name) }
         AssistChip({ dialog = "new" }, { Text("Nieuw") }, leadingIcon = { Icon(Ic.Add, null, Modifier.size(18.dp)) })
     }
     if (t != null) {

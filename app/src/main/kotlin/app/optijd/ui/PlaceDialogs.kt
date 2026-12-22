@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,7 +77,5 @@ fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: ((
 
 /** Fiets or Lopen: how you get to the first stop or station (or all the way, when that is quicker). */
 @Composable
-fun WayChips(bike: Boolean, onChange: (Boolean) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    FilterChip(bike, { onChange(true) }, { Text("Fiets") }, leadingIcon = { Icon(Ic.Bike, null, Modifier.size(18.dp)) })
-    FilterChip(!bike, { onChange(false) }, { Text("Lopen") }, leadingIcon = { Icon(Ic.Walk, null, Modifier.size(18.dp)) })
-}
+fun WayChips(bike: Boolean, onChange: (Boolean) -> Unit) =
+    SlideSwitch(listOf(true, false), bike, onChange, { if (it) "Fiets" else "Lopen" }, { if (it) Ic.Bike else Ic.Walk })
