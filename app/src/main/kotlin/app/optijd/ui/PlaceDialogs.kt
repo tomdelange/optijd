@@ -1,6 +1,5 @@
 package app.optijd.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,48 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.optijd.data.AppData
 import app.optijd.data.Store
 import app.optijd.model.Destination
 import app.optijd.model.Place
-
-/** Where you leave from, and where you have to be. */
-@Composable
-fun PlacesScreen(data: AppData, edit: Edit) {
-    var place by remember { mutableStateOf<Place?>(null) }
-    var dest by remember { mutableStateOf<Destination?>(null) }
-    var adding by remember { mutableStateOf<String?>(null) }
-
-    Screen("Plekken") {
-        Section(title = "Vertrekplekken") {
-            data.places.forEach { p -> ItemRow(p.name, "${where(p.locationLabel, p.spot != null)} · ${if (p.bike) "fiets" else "lopen"}") { place = p } }
-            AddButton("Nieuwe vertrekplek") { adding = "place" }
-        }
-        Section(title = "Bestemmingen") {
-            data.destinations.forEach { d -> ItemRow(d.name, destSummary(d)) { dest = d } }
-            AddButton("Nieuwe bestemming") { adding = "dest" }
-        }
-    }
-
-    place?.let { p -> PlaceDialog(p, { place = null }, onDelete = { edit { it.withoutPlace(p.id) } }) { new -> edit { it.withPlace(new) } } }
-    dest?.let { d -> DestinationDialog(d, { dest = null }, onDelete = { edit { it.withoutDestination(d.id) } }) { new -> edit { it.withDestination(new) } } }
-    when (adding) {
-        "place" -> PlaceDialog(null, { adding = null }) { new -> edit { it.withPlace(new) } }
-        "dest" -> DestinationDialog(null, { adding = null }) { new -> edit { it.withDestination(new) } }
-    }
-}
-
-private fun destSummary(d: Destination) =
-    where(d.locationLabel, d.spot != null) + if (d.marginMinutes > 0) " · marge ${d.marginMinutes} min" else ""
-
-private fun where(label: String, set: Boolean) = label.ifEmpty { if (set) "Locatie ingesteld" else "Locatie nog kiezen" }
-
-@Composable
-private fun ItemRow(title: String, subtitle: String, onClick: () -> Unit) =
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 
 @Composable
 fun AddButton(label: String, onClick: () -> Unit) = TextButton(onClick) {

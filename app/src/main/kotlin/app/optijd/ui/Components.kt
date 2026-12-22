@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,15 +59,21 @@ import app.optijd.data.AppData
 /** Change the saved data: pass a function from old to new (always applied to the latest state). */
 typealias Edit = ((AppData) -> AppData) -> Unit
 
-/** A scrolling screen with a big title (and a back arrow when [onBack] is set). */
+/** A scrolling screen with a big title, a back arrow when [onBack] is set, and [actions] on the right. */
 @Composable
-fun Screen(title: String, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(
+fun Screen(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, "Terug") } }
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        actions()
     }
     content()
 }
@@ -103,14 +110,15 @@ fun StepperRow(label: String, value: Int, step: Int = 5, onChange: (Int) -> Unit
 fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = "Minuten", step: Int = 5) {
     var typing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, "$step minuten minder") }
+        val unit = if (step == 1) "minuut" else "minuten"
+        IconButton({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, "$step $unit minder") }
         Text(
             "$value min",
             Modifier.clickable { typing = true }.widthIn(min = 56.dp).padding(vertical = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        IconButton({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, "$step minuten meer") }
+        IconButton({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, "$step $unit meer") }
     }
     if (typing) NumberDialog(title, value, { typing = false }) { onChange(it); typing = false }
 }
@@ -154,7 +162,7 @@ fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = 
     dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
 )
 
-/** Fold-out choice field; optional "+ new" entry and a delete button per entry (with confirmation). */
+/** Fold-out choice field; optional "+ new" entry, and per entry ✏ (edit) and a delete button (with confirmation). */
 @Composable
 fun <T> Picker(
     label: String,
@@ -168,6 +176,7 @@ fun <T> Picker(
     onDelete: ((T) -> Unit)? = null,
     canDelete: (T) -> Boolean = { true },
     icon: (T) -> ImageVector? = { null },
+    onEdit: ((T) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<T?>(null) }
@@ -191,7 +200,14 @@ fun <T> Picker(
                     text = { Text(name(item)) },
                     onClick = { onSelect(item); open = false },
                     leadingIcon = icon(item)?.let { { Icon(it, null) } },
-                    trailingIcon = onDelete?.takeIf { canDelete(item) }?.let { { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, "Verwijderen") } } },
+                    trailingIcon = if (canDelete(item) && (onEdit != null || onDelete != null)) {
+                        {
+                            Row {
+                                onEdit?.let { IconButton({ open = false; it(item) }) { Icon(Ic.Edit, "Aanpassen") } }
+                                onDelete?.let { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, "Verwijderen") } }
+                            }
+                        }
+                    } else null,
                 )
             }
             if (addLabel != null) {

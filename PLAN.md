@@ -38,21 +38,24 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
 | Reistijden | **geen** vaste reistijden meer: plek en bestemming hebben alleen een **locatie**; Transitous rekent fietsen/lopen + OV van deur tot deur (v0.7) |
 | Fiets of lopen | per plek (Thuis = Fiets), per keer te wisselen met de chips op het planscherm; laatste stuk naar de bestemming = lopen |
-| Sjablonen | meerdere (Ochtend, Middag, …) + per keer stappen overslaan |
+| Sjablonen | meerdere (Ochtend, Middag, …) + per keer stappen overslaan. Sinds v0.8 **geen tab meer**: ✏ rechtsboven in het lijstje-vak maakt van datzelfde vak de editor — chips om te wisselen, **+ Nieuw** = kopie van het huidige ("Ochtend 2"), tik op naam = hernoemen, 🗑 (als er > 1 is) |
+| Sjabloon of per keer (v0.8) | in ✏-stand verandert het **sjabloon** (blijft) en het huidige lijstje rekent meteen mee; buiten ✏ tik je op een stap voor ± en Overslaan **alleen deze keer** |
 | Zonder OV | vanzelf: als alleen fietsen/lopen het laatst vertrekken is, wordt dat de reis |
 | Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
-| Marge | per bestemming, aanpasbaar in het bestemming-scherm (standaard 0) |
-| Navigatie | onderbalk: Plannen · Sjablonen · Plekken · Instellingen |
-| Planscherm | boven: groot vak met lijstje van vorige keer + knop **⏰ Wekker**; daaronder vak met Waar (uitklap, toevoegen/verwijderen), tijd, dag, sjabloon, vanaf; rechts **⟳** maakt nieuw lijstje |
+| Marge | per bestemming, aanpasbaar in het bestemming-venster (standaard 0) |
+| Navigatie (v0.8) | **geen onderbalk** meer: één hoofdscherm, **⚙** rechtsboven opent Instellingen (← terug); stip op ⚙ bij een update |
+| Planscherm | boven: groot vak met lijstje van vorige keer + **✏** + knop **⏰ Wekker**; daaronder vak met Waar (uitklap), tijd, dag, vanaf; rechts **⟳** maakt nieuw lijstje |
+| Plekken (v0.8) | **geen tab** meer: in de keuzelijsten "Waar moet je zijn?" en "Vanaf" heeft elke plek **✏** (naam, locatie, marge of fiets/lopen) en 🗑, plus "Nieuwe…". Maak zonder locatie → het ✏-venster gaat vanzelf open |
+| Eerste keer (v0.8) | **welkomscherm** "Waar woon je?" zolang er geen plek met locatie is: zoeken of **Gebruik mijn locatie**, Fiets/Lopen, Klaar (→ plek Thuis). **Later** mag; dan vraagt hij het de volgende keer dat je de app opent weer |
 | Laatste stuk | eigen regel in het lijstje: `08:51  Lopen naar School  4 min` |
-| Minuten | − / + knoppen (5 min), tik op getal = typen |
+| Minuten | − / + knoppen: **1 min** in het sjabloon (✏), 5 min voor alleen deze keer; tik op getal = typen |
 | Volgorde stappen | slepen aan handvat ≡ |
 | Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
 | Vervoer | alle OV (trein, bus, tram, metro, pont), **onbeperkt** overstappen |
 | Zoeken | eigen **zoekscherm**; **PDOK** (overheid: elk adres, postcode, straat) + **Transitous/OpenStreetMap** (scholen, winkels, haltes) tegelijk; met een cijfer erin eerst adressen; recente keuzes (max 8) meteen zichtbaar; verbinding blijft open, 150 ms wachten na typen |
-| Locatie van een plek | knop **"Ik ben nu hier"** (GPS + adres via PDOK) én **zoeken** |
+| Locatie van een plek | knop **"Ik ben nu hier"** (GPS + adres via PDOK; adres alleen als het binnen 1 km ligt) én **zoeken** |
 | Extra op het station | instelbaar (standaard 3 min: fiets stallen, naar perron/halte), geldt voor alle reizen met OV |
-| Updates | knop in Instellingen: **Bijwerken** downloadt de APK van GitHub en Android installeert hem; 1× per dag stil checken → stip op Instellingen + melding. Eerste keer: "installeren van onbekende apps" toestaan |
+| Updates | knop in Instellingen: **Bijwerken** downloadt de APK van GitHub en Android installeert hem; 1× per dag stil checken → stip op ⚙ + melding. Eerste keer: "installeren van onbekende apps" toestaan |
 | GPS | gewone LocationManager (geen Google-bibliotheken); toestemming gevraagd bij eerste keer openen |
 | Treinregel | standaard `1 overstap · +3 min` (of `op tijd` / `nog geen live-info`) + pijltje ⌄; uitgeklapt per rit: naam + spoor, vertraging, overstap (station + minuten), richting |
 | Veilig rekenen | vertrek volgens dienstregeling (vertraging kan inlopen), aankomst = de laatste van dienstregeling/live |
@@ -78,10 +81,11 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **3. Treinen** — Transitous: stations zoeken, treinen ophalen, beste trein + wisselen, bronvermelding, Instellingen-tab
 - [x] **4. Locatie** — automatische suggestie vanaf waar, "Hier (GPS)" met fiets/lopen, locatie van plekken, nieuw zoekscherm
 - [x] **4b. Deur tot deur** (v0.7) — alleen locaties, Transitous kiest zelf halte/station/bus; snel zoeken (PDOK + Transitous, recent); update-knop
+- [x] **4c. Eén scherm** (v0.8) — sjabloon-editor in het lijstje-vak (✏), meerdere sjablonen met chips, plekken via ✏ in de keuzelijsten, welkomscherm, ⚙ rechtsboven, geen tabbalk
 - [ ] **5. Extra's** — live vertraging, terugkerende plannen, agenda
 
 ## Release maken
 
 ```sh
-git tag v0.7.2 && git push origin v0.7.2   # GitHub bouwt en zet optijd-v0.7.2.apk bij Releases
+git tag v0.8.0 && git push origin v0.8.0   # GitHub bouwt en zet optijd-v0.8.0.apk bij Releases
 ```

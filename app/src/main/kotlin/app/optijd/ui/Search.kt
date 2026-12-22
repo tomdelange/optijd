@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.optijd.engine.PlaceSearch
+import app.optijd.engine.distanceMeters
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.system.currentLocation
@@ -192,7 +193,7 @@ fun PickRow(label: String, value: String?, empty: String, required: Boolean, onC
  * The route planner then finds the best way there by itself.
  */
 @Composable
-fun LocationRow(set: Boolean, label: String, onChange: (lat: Double, lon: Double, label: String) -> Unit) {
+fun LocationRow(set: Boolean, label: String, here: String = "Ik ben nu hier", onChange: (lat: Double, lon: Double, label: String) -> Unit) {
     val search = LocalSearch.current
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
@@ -201,7 +202,9 @@ fun LocationRow(set: Boolean, label: String, onChange: (lat: Double, lon: Double
         problem = if (loc == null) "Locatie niet gevonden — staat locatie aan en mag optijd erbij?" else null
         if (loc != null) scope.launch {
             val address = try {
-                search.source.addressAt(loc.latitude, loc.longitude)?.label
+                // PDOK always answers with the nearest Dutch address, however far away: only use one close by.
+                search.source.addressAt(loc.latitude, loc.longitude)
+                    ?.takeIf { distanceMeters(it.lat, it.lon, loc.latitude, loc.longitude) < 1000 }?.label
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -217,7 +220,7 @@ fun LocationRow(set: Boolean, label: String, onChange: (lat: Double, lon: Double
         OutlinedButton(locate.start, enabled = !locate.busy, contentPadding = tight) {
             if (locate.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Ic.MyLocation, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Ik ben nu hier", maxLines = 1)
+            Text(here, maxLines = 1)
         }
         OutlinedButton({ open = true }, contentPadding = tight) {
             Icon(Ic.Search, null, Modifier.size(18.dp))

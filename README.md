@@ -8,7 +8,7 @@ sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram). Zi
 1. Open op je telefoon de [nieuwste release](https://github.com/tomdelange/optijd/releases/latest).
 2. Tik op `optijd-vX.Y.Z.apk`.
 3. Open het gedownloade bestand en sta "installeren uit onbekende bron" toe voor je browser.
-4. Updaten: in de app bij **Instellingen → Updates → Bijwerken** (de eerste keer vraagt Android
+4. Updaten: in de app via **⚙ (rechtsboven) → Updates → Bijwerken** (de eerste keer vraagt Android
    of optijd apps mag installeren). Je gegevens blijven bewaard.
 
 ## Lokaal bouwen

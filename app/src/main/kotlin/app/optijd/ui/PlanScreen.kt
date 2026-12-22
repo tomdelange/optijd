@@ -1,6 +1,7 @@
 package app.optijd.ui
 
 import android.location.Location
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,13 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -59,33 +64,51 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-/** Top: the last list (+ alarm). Below: where / when / which routine, and ⟳ to make a new list. */
+/** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
-fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, snack: SnackbarHostState) = Screen("optijd") {
-    LastPlan(data.last, edit, snack)
-    PlanForm(data, edit, trains, snack)
+fun PlanScreen(data: AppData, edit: Edit, trains: TrainSource, snack: SnackbarHostState, updateDot: Boolean, onSettings: () -> Unit) =
+    Screen("optijd", actions = {
+        IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
+    }) {
+        ListBlock(data, edit, snack)
+        PlanForm(data, edit, trains, snack)
+    }
+
+/** The list, or (after ✏) the routine editor in the same block. */
+@Composable
+private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState) = Section {
+    val input = data.last
+    var editing by rememberSaveable { mutableStateOf(false) }
+    BackHandler(editing) { editing = false }
+    Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) "Sjabloon" else "Nog geen lijstje",
+            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        )
+        if (editing) FilledTonalButton({ editing = false }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(Ic.Check, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Klaar")
+        } else IconButton({ editing = true }) { Icon(Ic.Edit, "Sjabloon aanpassen") }
+    }
+    when {
+        editing -> TemplateEditor(data, edit)
+        input == null -> Text(
+            "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak. Met ✏ pas je je sjabloon aan.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> LastPlan(input, edit, snack)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastPlan(input: PlanInput?, edit: Edit, snack: SnackbarHostState) = Section {
-    if (input == null) {
-        Text("Nog geen lijstje", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return@Section
-    }
+private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState) {
     val plan = remember(input) { input.compute() }
     fun tweak(change: (PlanInput) -> PlanInput) = edit { it.editLast(change) }
-    Text(
-        "${input.dest.name} · ${input.arriveBy.format(dayFmt)} · ${input.arriveBy.format(hhmm)}",
-        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp),
-    )
     if (plan == null) {
         Text("Geen reis gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
-        return@Section
+        return
     }
     PlanList(
         plan,
@@ -139,11 +162,12 @@ private fun AlarmButton(at: LocalDateTime, message: String, snack: SnackbarHostS
 private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: SnackbarHostState) {
     val last = data.last
     var destId by rememberSaveable { mutableStateOf(last?.dest?.id) }
-    var templateId by rememberSaveable { mutableStateOf(last?.templateId) }
     var placeId by rememberSaveable { mutableStateOf(last?.from?.id) }
     var time by rememberSaveable { mutableStateOf(last?.arriveBy?.toLocalTime() ?: LocalTime.of(9, 0)) }
     var date by rememberSaveable { mutableStateOf(defaultDate(time)) }
     var dialog by remember { mutableStateOf<String?>(null) }
+    var editDest by remember { mutableStateOf<Destination?>(null) }
+    var editPlace by remember { mutableStateOf<Place?>(null) }
     var busy by remember { mutableStateOf(false) }
     var auto by rememberSaveable { mutableStateOf(true) } // GPS suggests "Vanaf" until you choose yourself
     var note by remember { mutableStateOf<String?>(null) }
@@ -155,7 +179,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     val herePlace = Place(Place.HERE, "Hier", bike = settings.hereBike)
     val fromChoices = listOf(herePlace) + data.places
     val dest = data.destinations.find { it.id == destId } ?: data.destinations.firstOrNull()
-    val template = data.templates.find { it.id == templateId } ?: data.templates.firstOrNull()
+    val template = data.template
     val place = fromChoices.find { it.id == placeId } ?: data.places.firstOrNull() ?: herePlace
     var bike by rememberSaveable(place.id) { mutableStateOf(place.bike) } // this time only; the place keeps its own
     val today = LocalDate.now()
@@ -185,7 +209,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
 
     /** Gets trips and saves the new list; returns a message for the snackbar when that did not work. */
     suspend fun plan(dest: Destination, template: Template, arriveBy: LocalDateTime): String? {
-        val to = dest.spot ?: return "Kies eerst waar ${dest.name} is (tab Plekken)"
+        val to = dest.spot ?: return "Kies eerst waar ${dest.name} is"
         var from = place
         if (place.here) {
             val loc = here?.takeIf { it.ageMinutes < 5 } ?: currentLocation(context)
@@ -197,7 +221,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
             here = loc
             from = place.copy(lat = loc.latitude, lon = loc.longitude)
         }
-        val start = from.spot ?: return "Kies eerst waar ${place.name} is (tab Plekken)"
+        val start = from.spot ?: return "Kies eerst waar ${place.name} is"
         val trips = try {
             trains.trips(start, to, Planner.deadline(dest, arriveBy), bike)
         } catch (e: CancellationException) {
@@ -222,7 +246,16 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
     fun make() {
         if (busy) return
         if (dest == null || template == null) {
-            scope.launch { snack.showSnackbar("Kies eerst waar en een sjabloon") }
+            if (dest == null) dialog = "dest"
+            return
+        }
+        // No location yet: open its ✏ window straight away instead of only saying so.
+        if (dest.spot == null) {
+            editDest = dest
+            return
+        }
+        if (!place.here && place.spot == null) {
+            editPlace = place
             return
         }
         val arriveBy = date.atTime(time)
@@ -243,7 +276,7 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
                 Picker(
                     "Waar moet je zijn?", data.destinations, dest, Destination::name, { destId = it.id },
                     addLabel = "Nieuwe bestemming…", onAdd = { dialog = "dest" },
-                    onDelete = { d -> edit { it.withoutDestination(d.id) } },
+                    onDelete = { d -> edit { it.withoutDestination(d.id) } }, onEdit = { editDest = it },
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (data.recentTimes.map(LocalTime::parse) + time).distinct().sorted().forEach { t ->
@@ -260,15 +293,12 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
                         leadingIcon = { Icon(Ic.Calendar, null, Modifier.size(18.dp)) },
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Picker("Sjabloon", data.templates, template, Template::name, { templateId = it.id }, Modifier.weight(1f))
-                    Picker(
-                        "Vanaf", fromChoices, place, Place::name, { placeId = it.id; auto = false }, Modifier.weight(1f),
-                        addLabel = "Nieuwe plek…", onAdd = { dialog = "place" },
-                        onDelete = { p -> edit { it.withoutPlace(p.id) } }, canDelete = { !it.here },
-                        icon = { if (it.here) Ic.MyLocation else Ic.Place },
-                    )
-                }
+                Picker(
+                    "Vanaf", fromChoices, place, Place::name, { placeId = it.id; auto = false },
+                    addLabel = "Nieuwe plek…", onAdd = { dialog = "place" },
+                    onDelete = { p -> edit { it.withoutPlace(p.id) } }, canDelete = { !it.here },
+                    icon = { if (it.here) Ic.MyLocation else Ic.Place }, onEdit = { editPlace = it },
+                )
                 FromNote(if (!auto) null else if (locate.busy) "Locatie zoeken…" else note) {
                     auto = true
                     note = null
@@ -296,6 +326,15 @@ private fun PlanForm(data: AppData, edit: Edit, trains: TrainSource, snack: Snac
         "place" -> PlaceDialog(null, close) { p -> edit { it.withPlace(p) }; placeId = p.id; auto = false }
         "time" -> TimeDialog(time, close) { time = it; close() }
         "date" -> DateDialog(date, close) { date = it; close() }
+    }
+    editDest?.let { d ->
+        DestinationDialog(d, { editDest = null }, onDelete = { edit { it.withoutDestination(d.id) } }) { new -> edit { it.withDestination(new) } }
+    }
+    editPlace?.let { p ->
+        PlaceDialog(p, { editPlace = null }, onDelete = { edit { it.withoutPlace(p.id) } }) { new ->
+            edit { it.withPlace(new) }
+            if (new.id == place.id) bike = new.bike
+        }
     }
 }
 

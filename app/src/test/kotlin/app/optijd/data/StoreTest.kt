@@ -2,12 +2,16 @@ package app.optijd.data
 
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
+import app.optijd.model.PlanInput
 import app.optijd.model.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDateTime
 
 class StoreTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -65,6 +69,45 @@ class StoreTest {
         (1..10).forEach { data = data.withRecent(Hit("", "Plek $it", "", 52.0, 5.0, HitKind.PLACE)) }
         data = data.withRecent(Hit("", "Plek 5", "", 52.0, 5.0, HitKind.PLACE))
         assertEquals(listOf("Plek 5", "Plek 10", "Plek 9", "Plek 8", "Plek 7", "Plek 6", "Plek 4", "Plek 3"), data.recentHits.map { it.name })
+    }
+
+    private val withList = AppData.seed.run {
+        copy(last = PlanInput(1, templates[0].steps, places[0], destinations[0], LocalDateTime.of(2026, 12, 22, 9, 0), minutes = mapOf(1L to 30, 2L to 40), skipped = setOf(3L)))
+    }
+
+    @Test fun `sjabloon aanpassen werkt meteen door in het lijstje`() {
+        val d = withList.editTemplate(1) { t -> t.copy(steps = t.steps.dropLast(1).map { if (it.id == 1L) it.copy(minutes = 21) else it }) }
+        assertEquals(listOf(21, 25, 10), d.templates[0].steps.map { it.minutes })
+        assertEquals(d.templates[0].steps, d.last!!.steps)
+        assertEquals(mapOf(2L to 40), d.last.minutes) // the step you just changed takes the routine's minutes
+        assertEquals(setOf(3L), d.last.skipped)
+    }
+
+    @Test fun `nieuw sjabloon is een kopie en wisselen past het lijstje aan`() {
+        assertEquals("Ochtend 2", withList.copyName("Ochtend"))
+        val d = withList.copyTemplate("Ochtend 2")
+        val copy = d.template!!
+        assertEquals("Ochtend 2", copy.name)
+        assertEquals(withList.templates[0].steps.map { it.name }, copy.steps.map { it.name })
+        assertTrue(copy.steps.none { s -> withList.templates[0].steps.any { it.id == s.id } })
+        assertEquals(copy.id, d.last!!.templateId)
+        assertEquals("Ochtend 3", d.copyName("Ochtend 2"))
+
+        val back = d.useTemplate(1)
+        assertEquals(1L, back.template!!.id)
+        assertEquals(1L, back.last!!.templateId)
+        assertEquals(emptyMap<Long, Int>(), back.last.minutes)
+        assertEquals(copy.id, back.withoutTemplate(1).last!!.templateId) // deleting the one in use switches to the next
+    }
+
+    @Test fun `welkomscherm zet de locatie in Thuis`() {
+        assertTrue(AppData.seed.needsHome)
+        val d = AppData.seed.withHome(52.087, 5.177, "Voorbeeldstraat 1, Utrecht", bike = false)
+        val thuis = d.places.single()
+        assertEquals("Thuis", thuis.name)
+        assertEquals("Voorbeeldstraat 1, Utrecht", thuis.locationLabel)
+        assertFalse(thuis.bike)
+        assertFalse(d.needsHome)
     }
 
     @Test fun `kapot bestand valt terug op standaard`() {

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Choices on the Instellingen tab. [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
+ * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
  * [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
@@ -41,11 +41,61 @@ data class AppData(
     val recentTimes: List<String> = listOf("09:00", "12:00", "17:00"),
     val settings: Settings = Settings(),
     val recentHits: List<Hit> = emptyList(),
+    val activeTemplate: Long? = null,
 ) {
+    /** The routine for new lists (switched with the chips in the ✏ editor). */
+    val template get() = templates.find { it.id == (activeTemplate ?: last?.templateId) } ?: templates.firstOrNull()
+
     fun withTemplate(t: Template) = copy(templates = templates.upsert(t, Template::id))
     fun withPlace(p: Place) = copy(places = places.upsert(p, Place::id))
     fun withDestination(d: Destination) = copy(destinations = destinations.upsert(d, Destination::id))
-    fun withoutTemplate(id: Long) = copy(templates = templates.filterNot { it.id == id })
+    /** Remove a routine; when it was the one in use, the next one takes over (also in the current list). */
+    fun withoutTemplate(id: Long): AppData {
+        val rest = copy(templates = templates.filterNot { it.id == id })
+        return if (template?.id == id && rest.templates.isNotEmpty()) rest.useTemplate(rest.templates.first().id) else rest
+    }
+
+    /**
+     * Change a routine (✏ editor). The current list made with it follows straight away; its own changes for this
+     * time stay, except for steps whose minutes you just changed in the routine.
+     */
+    fun editTemplate(id: Long, change: (Template) -> Template): AppData {
+        val old = templates.find { it.id == id } ?: return this
+        val new = change(old)
+        val list = last?.takeIf { it.templateId == id }?.let { p ->
+            val ids = new.steps.map(Step::id).toSet()
+            val changed = new.steps.filter { s -> old.steps.find { it.id == s.id }?.minutes != s.minutes }.map(Step::id).toSet()
+            p.copy(steps = new.steps, minutes = p.minutes.filterKeys { it in ids && it !in changed }, skipped = p.skipped intersect ids)
+        }
+        return copy(templates = templates.upsert(new, Template::id), last = list ?: last)
+    }
+
+    /** Use another routine: for new lists, and the current list switches straight away. */
+    fun useTemplate(id: Long): AppData {
+        val t = templates.find { it.id == id } ?: return this
+        return copy(activeTemplate = id, last = last?.copy(templateId = id, steps = t.steps, skipped = emptySet(), minutes = emptyMap()))
+    }
+    /** "+ Nieuw": a copy of the routine in use (or a one-step start), named [name], and switch to it. */
+    fun copyTemplate(name: String): AppData {
+        val steps = template?.steps ?: listOf(Step(0, "Opstaan", 20))
+        val t = Template(Store.newId(), name, steps.map { it.copy(id = Store.newId()) })
+        return withTemplate(t).useTemplate(t.id)
+    }
+
+    /** A free name for a copy: "Ochtend" → "Ochtend 2", "Ochtend 2" → "Ochtend 3". */
+    fun copyName(name: String): String {
+        val base = name.replace(Regex(" \\d+$"), "")
+        return generateSequence(2) { it + 1 }.map { "$base $it" }.first { n -> templates.none { it.name == n } }
+    }
+
+    /** No saved place with a location yet: the welcome screen asks where home is. */
+    val needsHome get() = places.none { it.spot != null }
+
+    /** Welcome screen: home goes in "Thuis" (or the first place without a location, or a new one). */
+    fun withHome(lat: Double, lon: Double, label: String, bike: Boolean): AppData {
+        val home = places.find { it.name.equals("Thuis", ignoreCase = true) } ?: places.find { it.spot == null } ?: Place(Store.newId(), "Thuis")
+        return withPlace(home.copy(lat = lat, lon = lon, locationLabel = label, bike = bike))
+    }
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
     fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
     fun editLast(change: (PlanInput) -> PlanInput) = copy(last = last?.let(change))

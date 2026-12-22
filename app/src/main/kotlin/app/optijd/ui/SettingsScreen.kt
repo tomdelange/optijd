@@ -52,7 +52,7 @@ private const val OSM = "https://www.openstreetmap.org/copyright"
 
 /** Train preference, time on the station, updates, and where the travel info comes from. */
 @Composable
-fun SettingsScreen(data: AppData, edit: Edit, updater: Updater) = Screen("Instellingen") {
+fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Unit) = Screen("Instellingen", onBack) {
     val s = data.settings
     fun set(change: (Settings) -> Settings) = edit { it.copy(settings = change(it.settings)) }
 
