@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.Arrival
 import app.optijd.model.Destination
 import app.optijd.model.Kind
 import app.optijd.model.Place
@@ -113,6 +114,45 @@ class PlannerTest {
         val plan = Planner.plan(ochtend, school, at("09:00"), trips, pick = 1)!!
         assertTrue(plan.late)
         assertEquals(at("06:40"), plan.wakeUp)
+    }
+
+    @Test fun `aankomst - blauw, geel bij 5 min of minder, rood pas na de tijd`() {
+        fun arrival(arrive: LocalDateTime, dest: Destination = school) =
+            Planner.plan(ochtend, dest, at("09:00"), listOf(direct(at("08:30"), arrive)), pick = 0)!!.arrival
+        assertEquals(Arrival.ON_TIME, arrival(at("08:54")))
+        assertEquals(Arrival.TIGHT, arrival(at("08:55")))
+        assertEquals(Arrival.TIGHT, arrival(at("09:00")))
+        assertEquals(Arrival.LATE, arrival(at("09:01")))
+        // Marge 5 min: 1 min van tevoren is krap, niet te laat.
+        assertEquals(Arrival.TIGHT, arrival(at("08:59"), school.copy(marginMinutes = 5)))
+        assertEquals(Arrival.TIGHT, arrival(at("08:52"), school.copy(marginMinutes = 10)))
+        // Live tijd met seconden (trein 30 s later): het lijstje zegt 09:00, dus niet te laat en nog steeds te kiezen.
+        assertEquals(Arrival.TIGHT, arrival(at("09:00").plusSeconds(30)))
+        assertEquals(0, Planner.bestTrip(listOf(direct(at("08:30"), at("09:00").plusSeconds(30))), at("09:00")))
+    }
+
+    @Test fun `pijltjes - alleen zinnige keuzes`() {
+        // Rond Alkmaar Noord (2 min fietsen) of Alkmaar (17 min); 3 min extra op het station.
+        fun noord(dep: String, end: String, walk: Int) = trip(dep, end, access = 2, egress = walk, transfers = 1, from = "Alkmaar Noord")
+        fun alkmaar(dep: String, end: String) = trip(dep, end, access = 17, egress = 5, transfers = 1, from = "Alkmaar")
+        val trips = listOf(
+            alkmaar("07:27", "08:12"), // 0: aan 08:17, maar eerder op dan 1 → valt weg
+            noord("07:07", "08:02", 6), // 1: aan 08:08
+            noord("07:37", "08:26", 13), // 2: zelfde trein als 3, eerder uitstappen en 13 min lopen: 1 min eerder aan → valt weg
+            noord("07:37", "08:35", 5), // 3: aan 08:40 — beste
+            alkmaar("08:27", "09:15"), // 4: aan 09:20, slechter dan 5 → valt weg
+            noord("08:07", "09:02", 6), // 5: aan 09:08 (te laat)
+        )
+        val deadline = at("09:00")
+        fun shift(from: Int, by: Int) = Planner.shift(trips, from, by, deadline, extra = 3)
+        assertEquals(listOf(1, 3, 5), Planner.choices(trips, deadline, extra = 3))
+        assertEquals(3, Planner.bestTrip(trips, deadline, extra = 3))
+        assertEquals(1, shift(3, -1))
+        assertEquals(5, shift(3, 1))
+        assertNull(shift(1, -1))
+        assertNull(shift(5, 1))
+        assertEquals(1, shift(0, -1)) // een oud opgeslagen keuze die geen keuze meer is: gewoon de buren
+        assertEquals(3, shift(0, 1))
     }
 
     @Test fun `geen passende reis geeft null`() {

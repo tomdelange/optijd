@@ -22,12 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.optijd.model.Arrival
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.Trip
+import app.optijd.ui.theme.warning
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -37,16 +41,19 @@ internal val hhmm: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 internal val dayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("nl"))
 
 /**
- * The computed list, paper style: start time · step · duration.
- * Tap a step to change its minutes or skip it (this plan only); ‹ › picks another train, ⌄ shows its rides.
+ * The computed list, paper style: start time · step · duration. The time at the destination is blue, yellow when
+ * tight and red when late. Tap a step to change its minutes or skip it (this plan only); ‹ › picks an earlier or
+ * later trip (greyed out at the end), ⌄ shows its rides.
  */
 @Composable
 fun PlanList(
     plan: Plan,
     onMinutes: (stepId: Long, minutes: Int) -> Unit = { _, _ -> },
     onSkip: (stepId: Long) -> Unit = {},
-    onShiftTrain: ((delta: Int) -> Unit)? = null,
+    onEarlier: (() -> Unit)? = null,
+    onLater: (() -> Unit)? = null,
 ) {
+    val arrows = onEarlier != null || onLater != null
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf<Long?>(null) }
     Column {
@@ -56,22 +63,28 @@ fun PlanList(
             Row(
                 Modifier.fillMaxWidth()
                     .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
-                    .padding(vertical = if (item.kind == Kind.TRAIN && onShiftTrain != null) 0.dp else 10.dp),
+                    .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val (color, state) = when {
+                    item.kind != Kind.ARRIVE -> (if (accent) c.primary else c.onSurface) to null
+                    plan.arrival == Arrival.LATE -> c.error to "te laat"
+                    plan.arrival == Arrival.TIGHT -> c.warning to "krap"
+                    else -> c.primary to "op tijd"
+                }
                 Text(
-                    item.time.format(hhmm), Modifier.width(60.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (accent) c.primary else c.onSurface,
+                    item.time.format(hhmm),
+                    Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier),
+                    style = MaterialTheme.typography.titleMedium, color = color,
                     fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
                 )
                 if (item.kind == Kind.TRAIN) {
                     Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
                     Text("${item.label} → ${item.until!!.format(hhmm)}", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
-                    onShiftTrain?.let { shift ->
-                        IconButton({ shift(-1) }, Modifier.size(36.dp)) { Icon(Ic.Left, "Eerdere reis") }
-                        IconButton({ shift(1) }, Modifier.size(36.dp)) { Icon(Ic.Right, "Latere reis") }
+                    if (arrows) {
+                        IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, "Eerdere reis") }
+                        IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, "Latere reis") }
                     }
                 } else {
                     Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -105,7 +118,7 @@ private fun TripInfo(trip: Trip) {
         Text(transfers(trip.transfers) + " · ", style = small, color = c.onSurfaceVariant)
         when {
             trip.delay > 0 -> Text("+${trip.delay} min", style = small, color = c.error, fontWeight = FontWeight.Bold)
-            trip.live -> Text("op tijd", style = small, color = c.primary)
+            trip.live -> Text("rijdt op tijd", style = small, color = c.primary)
             else -> Text("nog geen live-info", style = small, color = c.onSurfaceVariant)
         }
         Icon(

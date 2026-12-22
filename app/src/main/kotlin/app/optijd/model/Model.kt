@@ -169,9 +169,13 @@ data class PlanItem(
 )
 
 /** The computed list; [tripIndex] = chosen train in the trip list, [late] = that train arrives too late. */
-data class Plan(val items: List<PlanItem>, val tripIndex: Int? = null, val late: Boolean = false) {
+data class Plan(val items: List<PlanItem>, val tripIndex: Int? = null, val arrival: Arrival = Arrival.ON_TIME) {
     val wakeUp get() = items.first().time
+    val late get() = arrival == Arrival.LATE
 }
+
+/** How you arrive: in time, [TIGHT] (5 min or less to spare, or inside the destination's margin), or [LATE]. */
+enum class Arrival { ON_TIME, TIGHT, LATE }
 
 object DateTimeAsText : KSerializer<LocalDateTime> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDateTime", PrimitiveKind.STRING)

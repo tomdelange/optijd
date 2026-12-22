@@ -110,15 +110,19 @@ private fun LastPlan(input: PlanInput, edit: Edit, snack: SnackbarHostState) {
         Text("Geen reis gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
         return
     }
+    // ‹ › step through the sensible choices only (see Planner.choices); null = nothing further that way.
+    val (earlier, later) = remember(input, plan) {
+        val from = plan.tripIndex ?: 0
+        fun step(by: Int) = Planner.shift(input.trips, from, by, Planner.deadline(input.dest, input.arriveBy), input.preferDirect, input.extra)
+        step(-1) to step(1)
+    }
     PlanList(
         plan,
         onMinutes = { id, m -> tweak { it.copy(minutes = it.minutes + (id to m)) } },
         onSkip = { id -> tweak { it.copy(skipped = it.skipped + id) } },
-        onShiftTrain = if (input.trips.size > 1) { d ->
-            tweak { it.copy(pick = ((plan.tripIndex ?: 0) + d).coerceIn(0, it.trips.lastIndex)) }
-        } else null,
+        onEarlier = earlier?.let { i -> { tweak { it.copy(pick = i) } } },
+        onLater = later?.let { i -> { tweak { it.copy(pick = i) } } },
     )
-    if (plan.late) Text("Met deze reis ben je te laat!", color = MaterialTheme.colorScheme.error)
 
     val skipped = input.steps.filter { it.id in input.skipped }
     if (skipped.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

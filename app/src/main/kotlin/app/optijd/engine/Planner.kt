@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.Arrival
 import app.optijd.model.Destination
 import app.optijd.model.Kind
 import app.optijd.model.Plan
@@ -7,7 +8,9 @@ import app.optijd.model.PlanInput
 import app.optijd.model.PlanItem
 import app.optijd.model.Step
 import app.optijd.model.Trip
+import java.time.Duration
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * Counts back from "moet er zijn om [arriveBy]":
@@ -15,6 +18,9 @@ import java.time.LocalDateTime
  * Pure Kotlin, no Android: tested against the handwritten lists in PlannerTest.
  */
 object Planner {
+
+    /** At most this many minutes to spare = tight (yellow). */
+    const val TIGHT_MINUTES = 5
 
     /** This plan's steps: template minus skipped steps, with per-plan minute overrides. */
     fun effectiveSteps(steps: List<Step>, skipped: Set<Long> = emptySet(), minutes: Map<Long, Int> = emptyMap()) =
@@ -35,13 +41,52 @@ object Planner {
      * With [preferDirect] = N, a trip without transfers wins if you leave for it at most N minutes earlier.
      */
     fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null, extra: Int = 0): Int? {
-        val fitting = trips.indices.filter { !trips[it].arrive.isAfter(deadline) }
-        fun at(i: Int) = leave(trips[i], extra)
-        val order = compareBy<Int>({ at(it).minusMinutes(trips[it].ownMinutes.toLong()) }, { -trips[it].ownMinutes }, ::at, { -trips[it].transfers })
+        val fitting = trips.indices.filter { !trips[it].due.isAfter(deadline) }
+        val order = order(trips, extra)
         val best = fitting.maxWithOrNull(order) ?: return null
         if (preferDirect == null || trips[best].transfers == 0) return best
-        val earliest = at(best).minusMinutes(preferDirect.toLong())
-        return fitting.filter { trips[it].transfers == 0 && !at(it).isBefore(earliest) }.maxWithOrNull(order) ?: best
+        val earliest = leave(trips[best], extra).minusMinutes(preferDirect.toLong())
+        return fitting.filter { trips[it].transfers == 0 && !leave(trips[it], extra).isBefore(earliest) }.maxWithOrNull(order) ?: best
+    }
+
+    /** Worst first: [score], then more cycling/walking, then leaving earlier, then more transfers. */
+    private fun order(trips: List<Trip>, extra: Int) = compareBy<Int>(
+        { score(trips[it], extra) }, { -trips[it].ownMinutes }, { leave(trips[it], extra) }, { -trips[it].transfers },
+    )
+
+    /** When you leave, minus every minute you cycle or walk yourself: later = better. */
+    private fun score(trip: Trip, extra: Int) = leave(trip, extra).minusMinutes(trip.ownMinutes.toLong())
+
+    /** Arrival on whole minutes, as the list shows it: live times can have seconds (+30 s is not late). */
+    private val Trip.due get() = arrive.truncatedTo(ChronoUnit.MINUTES)
+
+    /**
+     * The trips worth stepping through with ‹ ›, earliest arrival first: each next one lets you sleep longer but
+     * arrives later. Per train you board only its best way counts (not: off at another station and walk 13 min).
+     * A trip that arrives later AND scores worse — say a train after 17 min cycling, when one 2 min away arrives
+     * earlier — is left out. With [preferDirect], the best ones without transfers stay too; [bestTrip] always does.
+     */
+    fun choices(trips: List<Trip>, deadline: LocalDateTime, preferDirect: Int? = null, extra: Int = 0): List<Int> {
+        val order = order(trips, extra)
+        val byArrival = compareBy<Int> { trips[it].due }.then(order.reversed())
+        fun front(ids: List<Int>): List<Int> {
+            var top: LocalDateTime? = null
+            val perTrain = ids.groupBy<Int, Any> { i -> trips[i].rides.firstOrNull()?.let { Triple(it.name, it.from, it.depart) } ?: i }
+            return perTrain.values.map { it.maxWith(order) }.sortedWith(byArrival).filter { i ->
+                val s = score(trips[i], extra)
+                (top?.let(s::isAfter) ?: true).also { if (it) top = s }
+            }
+        }
+        val direct = if (preferDirect == null) emptyList() else front(trips.indices.filter { trips[it].transfers == 0 })
+        val best = listOfNotNull(bestTrip(trips, deadline, preferDirect, extra))
+        return (front(trips.indices.toList()) + direct + best).distinct().sortedWith(byArrival)
+    }
+
+    /** ‹ (−1) or › (+1) from trip [from]: the neighbouring one of [choices], or null at the end. */
+    fun shift(trips: List<Trip>, from: Int, by: Int, deadline: LocalDateTime, preferDirect: Int? = null, extra: Int = 0): Int? {
+        val byArrival = compareBy<Int> { trips[it].due }.then(order(trips, extra).reversed())
+        val list = (choices(trips, deadline, preferDirect, extra) + from).distinct().sortedWith(byArrival)
+        return list.getOrNull(list.indexOf(from) + by)
     }
 
     /**
@@ -83,7 +128,14 @@ object Planner {
             PlanItem(t, s.name, s.minutes, Kind.STEP, stepId = s.id)
         }.asReversed()
 
-        return Plan(head + tail, index, trip.arrive.isAfter(deadline))
+        // Late only after the time itself; inside the margin or with 5 min or less to spare it is tight.
+        val spare = Duration.between(trip.due, arriveBy).toMinutes()
+        val arrival = when {
+            spare < 0 -> Arrival.LATE
+            spare <= TIGHT_MINUTES || spare < dest.marginMinutes -> Arrival.TIGHT
+            else -> Arrival.ON_TIME
+        }
+        return Plan(head + tail, index, arrival)
     }
 }
 

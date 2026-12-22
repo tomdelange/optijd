@@ -32,7 +32,8 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Projectmap | `SynologyDrive/project's/Plan app` |
 | Vertrekpunt | **automatische suggestie** bij openen: opgeslagen plek waar je bent (binnen 300 m), anders **Hier (GPS)**; altijd zelf te wijzigen (blijft dan staan, link "Automatisch kiezen" terug) |
 | Treinkeuze | automatisch **zo lang mogelijk slapen, maar elke minuut fietsen/lopen telt als een minuut eerder weg** (naar de halte, aan het eind, of de hele reis); knop ‹ › voor eerder/later; instelling **"Liever direct"**: reis zonder overstap als die hooguit N min (standaard 15) eerder gaat |
-| Dichterbij station (v0.7.1) | Transitous weegt alleen "later weg" en "minder overstappen" en laat "zelfde trein vanaf een dichter station, 1 min eerder weg" weg. Daarom: heeft de beste reis ≥ 6 min fietsen/lopen aan begin of eind, dan extra zoekvragen met hooguit ½ en ¾ daarvan — **apart** voor begin en eind (v0.7.2: samen beperken gaf vaak 0 reizen). Gelijke score → minder fietsen/lopen wint. Reizen die > 2 uur te vroeg zijn of > 2× de snelste + 30 min duren vallen af |
+| Dichterbij station (v0.7.1) | Transitous weegt alleen "later weg" en "minder overstappen" en laat "zelfde trein vanaf een dichter station, 1 min eerder weg" weg. Daarom: heeft de beste reis ≥ 6 min fietsen/lopen aan begin of eind, dan extra zoekvragen met hooguit ½ en ¾ daarvan — **apart** voor begin en eind (v0.7.2: samen beperken gaf vaak 0 reizen). Gelijke score → minder fietsen/lopen wint. Reizen die > 2 uur te vroeg zijn of > 2× de snelste + 30 min duren vallen af. v0.8.1: ook voor de **andere keuzes van ‹ ›** (max 3 zoekvragen, ½ van hun fietsen/lopen, elk tot hun eigen aankomst) |
+| ‹ › (v0.8.1) | alleen **zinnige keuzes**: ‹ = eerder aan (en eerder op), › = langer slapen (en later aan). Per trein waar je instapt telt alleen de beste variant; een reis die later aankomt én slechter scoort valt weg (bv. 17 min naar Alkmaar als 2 min naar Alkmaar Noord eerder aankomt). Grijs aan het eind |
 | Per keer aanpassen | ja, los van het sjabloon |
 | Wekker | wekker zetten in de klok-app (één tik) |
 | Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
@@ -42,7 +43,8 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Sjabloon of per keer (v0.8) | in ✏-stand verandert het **sjabloon** (blijft) en het huidige lijstje rekent meteen mee; buiten ✏ tik je op een stap voor ± en Overslaan **alleen deze keer** |
 | Zonder OV | vanzelf: als alleen fietsen/lopen het laatst vertrekken is, wordt dat de reis |
 | Weergave stap | begintijd + naam + duur (`06:30  Aankleden  25 min`) |
-| Marge | per bestemming, aanpasbaar in het bestemming-venster (standaard 0) |
+| Marge | per bestemming, aanpasbaar in het bestemming-venster (standaard 0). Telt voor de **reiskeuze**, niet als "te laat" (v0.8.1) |
+| Aankomst (v0.8.1) | geen extra zin: de **tijd bij de bestemming** kleurt — blauw = op tijd, **geel** = krap (≤ 5 min over, of binnen je marge), **rood** = na de tijd zelf. Alles in hele minuten (live-tijden met seconden tellen niet als te laat) |
 | Navigatie (v0.8) | **geen onderbalk** meer: één hoofdscherm, **⚙** rechtsboven opent Instellingen (← terug); stip op ⚙ bij een update |
 | Planscherm | boven: groot vak met lijstje van vorige keer + **✏** + knop **⏰ Wekker**; daaronder vak met Waar (uitklap), tijd, dag, vanaf; rechts **⟳** maakt nieuw lijstje |
 | Plekken (v0.8) | **geen tab** meer: in de keuzelijsten "Waar moet je zijn?" en "Vanaf" heeft elke plek **✏** (naam, locatie, marge of fiets/lopen) en 🗑, plus "Nieuwe…". Maak zonder locatie → het ✏-venster gaat vanzelf open |
@@ -87,5 +89,5 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 ## Release maken
 
 ```sh
-git tag v0.8.0 && git push origin v0.8.0   # GitHub bouwt en zet optijd-v0.8.0.apk bij Releases
+git tag v0.8.1 && git push origin v0.8.1   # GitHub bouwt en zet optijd-v0.8.1.apk bij Releases
 ```

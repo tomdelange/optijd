@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.time.ZoneId
 
 /**
@@ -28,23 +29,24 @@ class Transitous(
 ) : TrainSource {
 
     override suspend fun trips(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean): List<Trip> = coroutineScope {
-        val time = arriveBy.atZone(zone).toOffsetDateTime().toString()
         val way = if (bike) "BIKE" else "WALK"
-        fun query(maxPre: Int = 1800, maxPost: Int? = null) =
-            "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(time)}&arriveBy=true" +
-                "&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=$maxPre&postTransitModes=WALK" +
-                (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
+        fun query(maxPre: Int? = null, maxPost: Int? = null, until: LocalDateTime = arriveBy) =
+            "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.atZone(zone).toOffsetDateTime().toString())}" +
+                "&arriveBy=true&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=${maxPre ?: 1800}" +
+                "&postTransitModes=WALK" + (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
+        fun ask(url: String) = async { orNull { parsePlan(http.get(url, NAME), zone).trips } }
 
         val first = parsePlan(http.get(query(), NAME), zone)
         // One page more: trips that arrive a bit later, so ‹ › can show them. Not needed to make the list.
-        val later = first.next?.let { cursor -> async { orNull { parsePlan(http.get("${query()}&pageCursor=${enc(cursor)}", NAME), zone).trips } } }
+        val later = first.next?.let { cursor -> ask("${query()}&pageCursor=${enc(cursor)}") }
         // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
         // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with less of it (all at once).
         val best = Planner.bestTrip(first.trips, arriveBy)?.let(first.trips::get)
-        val closer = best?.let(::followUps).orEmpty().map { (pre, post) ->
-            async { orNull { parsePlan(http.get(query(pre ?: 1800, post), NAME), zone).trips } }
-        }
-        combine(first.trips + later?.await().orEmpty() + closer.flatMap { it.await().orEmpty() }, arriveBy)
+        val closer = best?.let(::followUps).orEmpty().map { (pre, post) -> ask(query(pre, post)) }
+        // The same for the other choices of ‹ ›, each up to its own arrival, so they don't cycle far either.
+        val found = first.trips + later?.await().orEmpty()
+        val others = otherFollowUps(found, best, arriveBy).map { (pre, post, until) -> ask(query(pre, post, until)) }
+        combine(found + (closer + others).flatMap { it.await().orEmpty() }, arriveBy)
     }
 
     /** Places (schools, shops), stops and addresses by name: OpenStreetMap data. */
@@ -82,6 +84,21 @@ internal fun limits(minutes: Int): List<Int> = when {
  */
 internal fun followUps(trip: Trip): List<Pair<Int?, Int?>> =
     limits(trip.access).map { it to null } + limits(trip.egress).map { null to it }
+
+/**
+ * Extra searches for the other ‹ › choices (not [best]): for each with 6+ min cycling or walking at one end,
+ * one search with at most half of it, up to its own arrival. In-time ones first, nearest [arriveBy]; at most [max].
+ */
+internal fun otherFollowUps(trips: List<Trip>, best: Trip?, arriveBy: LocalDateTime, max: Int = 3): List<Triple<Int?, Int?, LocalDateTime>> =
+    Planner.choices(trips, arriveBy).map(trips::get).filter { it != best }
+        .sortedWith(compareBy({ it.arrive.isAfter(arriveBy) }, { Duration.between(it.arrive, arriveBy).abs() }))
+        .flatMap { t ->
+            listOfNotNull(
+                limits(t.access).firstOrNull()?.let { Triple(it, null, t.arrive) },
+                limits(t.egress).firstOrNull()?.let { Triple(null, it, t.arrive) },
+            )
+        }
+        .distinct().take(max)
 
 // ---- Parsing: plain functions, tested against saved answers (TransitousTest). ----
 
@@ -133,11 +150,12 @@ private val ownWay = setOf("WALK", "BIKE", "CAR", "CAR_PARKING", "RENTAL", "FLEX
 /**
  * A plan response → trips in local time. Cancelled trips are dropped; cycling/walking before the first
  * vehicle is [Trip.access], after the last one [Trip.egress]. "direct" answers (only cycling/walking) have no rides.
- * Times are on the safe side: earliest departure, latest arrival of timetable/live.
+ * Times are on the safe side: earliest departure, latest arrival of timetable/live (in whole minutes).
  */
 internal fun parsePlan(body: String, zone: ZoneId): Page {
     val dto = json.decodeFromString<PlanDto>(body)
-    fun time(s: String): LocalDateTime = Instant.parse(s).atZone(zone).toLocalDateTime()
+    // Whole minutes, like the list shows them: live times can have seconds (a train 30 s late).
+    fun time(s: String): LocalDateTime = Instant.parse(s).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
     fun minutes(a: LocalDateTime, b: LocalDateTime) = Duration.between(a, b).toMinutes().toInt()
     fun LegDto.minutes() = minutes(time(startTime), time(endTime))
 

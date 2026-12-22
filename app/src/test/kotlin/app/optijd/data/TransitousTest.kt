@@ -8,6 +8,7 @@ import app.optijd.model.Kind
 import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
+import app.optijd.model.Ride
 import app.optijd.model.Spot
 import app.optijd.model.Step
 import app.optijd.model.Trip
@@ -160,10 +161,40 @@ class TransitousTest {
             }
         }
         val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), bike = true)
-        assertEquals(4, asked.size) // first answer, next page, at most 5 and at most 7 min cycling
+        // First answer, next page, at most 5 and 7 min cycling, and 3 more for the other choices of ‹ ›.
+        assertEquals(7, asked.size)
         assertTrue(asked.none { "maxPreTransitTime=1800" !in it && "maxPostTransitTime" in it })
+        val deadline = enc(at("07:00").atZone(zone).toOffsetDateTime().toString())
+        assertEquals(3, asked.count { "time=$deadline" !in it }) // each up to its own arrival
         val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Amsterdam"), at("07:00"), trips, extra = 3).compute()!!
         assertEquals("06:00 Fietsen naar Alkmaar Noord", plan.lines()[0])
+    }
+
+    @Test fun `extra zoekvragen voor de andere keuzes van de pijltjes`() {
+        fun trip(dep: String, end: String, access: Int, egress: Int, from: String) = Trip(
+            at(dep), at(end).plusMinutes(egress.toLong()), 1,
+            listOf(Ride("RAIL", "IC", from = from, to = "Amsterdam Centraal", depart = at(dep), arrive = at(end))), access, egress,
+        )
+        val ic27 = trip("07:27", "08:12", 12, 5, "Alkmaar") // aan 08:17, op tijd
+        val best = trip("07:37", "08:35", 2, 5, "Alkmaar Noord") // aan 08:40
+        val late = trip("08:27", "09:14", 11, 6, "Alkmaar") // aan 09:20
+        assertEquals(
+            listOf(Triple(360, null, at("08:17")), Triple(360, null, at("09:20")), Triple(null, 180, at("09:20"))),
+            otherFollowUps(listOf(late, best, ic27), best, at("09:00")),
+        )
+        assertEquals(1, otherFollowUps(listOf(late, best, ic27), best, at("09:00"), max = 1).size)
+    }
+
+    @Test fun `seconden in live-tijden - hele minuten, zoals het lijstje ze toont`() {
+        val body = """{"itineraries":[{"legs":[
+            {"mode":"BIKE","from":{"name":"Thuis"},"to":{"name":"Alkmaar Noord"},"startTime":"2026-12-22T07:00:20Z","endTime":"2026-12-22T07:02:40Z"},
+            {"mode":"RAIL","from":{"name":"Alkmaar Noord"},"to":{"name":"Amsterdam Centraal"},"startTime":"2026-12-22T07:07:00Z","endTime":"2026-12-22T07:53:30Z",
+             "scheduledStartTime":"2026-12-22T07:07:00Z","scheduledEndTime":"2026-12-22T07:53:00Z","realTime":true},
+            {"mode":"WALK","from":{"name":"Amsterdam Centraal"},"to":{"name":"UvA"},"startTime":"2026-12-22T07:53:30Z","endTime":"2026-12-22T08:00:30Z"}]}]}"""
+        val trip = parsePlan(body, ZoneId.of("UTC")).trips.single()
+        assertEquals(at("07:53"), trip.rideEnd)
+        assertEquals(at("08:00"), trip.arrive) // 08:00:30 zou "te laat" zijn voor 08:00
+        assertEquals(7, trip.egress)
     }
 
     @Test fun `plekken zoeken - soort en plaats, buitenland eruit`() {
