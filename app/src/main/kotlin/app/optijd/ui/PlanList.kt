@@ -50,7 +50,7 @@ internal val dayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM"
 /**
  * The computed list, paper style: start time · step · duration. The time at the destination is blue, yellow when
  * tight and red when late. Tap a step to change its minutes or skip it (this plan only); ‹ › picks an earlier or
- * later trip (greyed out at the end), ⌄ shows its rides.
+ * later trip (greyed out at the end), ⌄ shows its rides. A 🔔 = an alarm; extra ones are on a small line under their step.
  */
 @Composable
 fun PlanList(
@@ -104,9 +104,20 @@ fun PlanList(
                                 IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, "Latere reis") }
                             }
                         } else {
-                            Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Text(item.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
+                                if (item.bell) Icon(Ic.Bell, "Wekker", Modifier.padding(start = 6.dp).size(16.dp), tint = c.primary)
+                            }
                         }
                         item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
+                    }
+                    item.extra.distinct().sorted().filter { it > 0 }.forEach { m ->
+                        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RollText(
+                                item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(60.dp), style = MaterialTheme.typography.bodyMedium, color = c.primary,
+                            )
+                            Icon(Ic.Bell, "Extra wekker", Modifier.size(16.dp), tint = c.primary)
+                        }
                     }
                     item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
                     item.trip?.car?.let { CarLine(it, onMaps) }

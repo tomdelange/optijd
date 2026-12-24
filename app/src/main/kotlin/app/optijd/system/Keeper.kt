@@ -11,6 +11,8 @@ import app.optijd.data.Store
 import app.optijd.engine.Maker
 import app.optijd.engine.News
 import app.optijd.engine.TrainSource
+import app.optijd.engine.active
+import app.optijd.engine.belongsTo
 import app.optijd.engine.brokenNews
 import app.optijd.engine.compute
 import app.optijd.engine.delayNews
@@ -39,7 +41,7 @@ import java.time.ZoneId
  * Keeps the list right: gets the weekly list ready and follows your train. Every minute while optijd is on the screen,
  * and otherwise now and then (see [nextCheck]) with an alarm that does not wake a sleeping phone more than Android allows.
  */
-class Keeper(private val app: Application, private val store: Store, private val trains: TrainSource, private val maker: Maker) {
+class Keeper(private val app: Application, private val store: Store, private val trains: TrainSource, private val maker: Maker, private val ringer: Ringer) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val busy = Mutex()
     @Volatile private var visible = false
@@ -78,6 +80,7 @@ class Keeper(private val app: Application, private val store: Store, private val
         val list = maker.search(data.newList(from, dest, at, repeat.bike, repeat.templateId) ?: return, repeat.car)
         if (list.compute() == null) return
         store.update { if (it.last == data.last) it.copy(last = list, activeTemplate = list.templateId) else it } // not over a list you just made
+        ringer.trainChanged(store.data.value.last)
     }
 
     private suspend fun follow() {
@@ -91,7 +94,7 @@ class Keeper(private val app: Application, private val store: Store, private val
             done = d.last === list
             if (done) d.copy(last = list.withLive(old, new), told = news?.told ?: d.told?.takeIf { it.trip.isNotEmpty() }) else d
         }
-        if (done) tell(news)
+        if (done) tell(news, ringer.trainChanged(store.data.value.last))
     }
 
     /** Your train does not run, or you miss the change: another trip in the list. */
@@ -107,13 +110,13 @@ class Keeper(private val app: Application, private val store: Store, private val
             // No answer: the list stays as it was, so the next look tries again.
             if (done) d.copy(last = after ?: if (fresh == null) list else known, told = news.told) else d
         }
-        if (done) tell(news)
+        if (done) tell(news, ringer.trainChanged(store.data.value.last))
     }
 
-    /** A notification, but not when you are looking at the list yourself. */
-    private fun tell(news: News?) {
+    /** A notification, but not when you are looking at the list yourself. [alarm] = what that means for your alarm. */
+    private fun tell(news: News?, alarm: String) {
         val list = store.data.value.last ?: return
-        if (news != null && !visible && store.data.value.settings.notify) notify(app, "${list.dest.name} · ${list.arriveBy.toLocalTime()}", news.text)
+        if (news != null && !visible && store.data.value.settings.notify) notify(app, "${list.dest.name} · ${list.arriveBy.toLocalTime()}", news.text + alarm)
     }
 
     /** Sets the alarm for the next look with the app closed. */
@@ -121,7 +124,9 @@ class Keeper(private val app: Application, private val store: Store, private val
         val manager = app.getSystemService(AlarmManager::class.java) ?: return
         val intent = PendingIntent.getBroadcast(app, 0, Intent(app, CheckReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val data = store.data.value
-        val at = nextCheck(data.last, data.repeats, data.settings.notify && mayNotify(app), LocalDateTime.now()) ?: return manager.cancel(intent)
+        val alarmOn = ringer.alarms.value.any { a -> data.last?.let(a::belongsTo) == true && a.active(data.settings.chime.on) } // has to follow the train
+        val watch = alarmOn || data.settings.notify && mayNotify(app)
+        val at = nextCheck(data.last, data.repeats, watch, LocalDateTime.now()) ?: return manager.cancel(intent)
         manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), intent)
     }
 

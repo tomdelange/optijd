@@ -13,9 +13,12 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-/** One step of your routine; [minutes] = time until the next step starts. */
+/**
+ * One step of your routine; [minutes] = time until the next step starts. [bell]: an alarm when it starts;
+ * [extra]: more alarms, so many minutes after that. They don't take time themselves.
+ */
 @Serializable
-data class Step(val id: Long, val name: String, val minutes: Int)
+data class Step(val id: Long, val name: String, val minutes: Int, val bell: Boolean = false, val extra: List<Int> = emptyList())
 
 /** A routine, e.g. "Ochtend": only your own steps, no travel. */
 @Serializable
@@ -219,9 +222,23 @@ data class Repeat(
 @Serializable
 data class Told(val list: String, val trip: String, val delay: Int = 0, val late: Boolean = false, val text: String = "")
 
-/** The last alarm put in the clock app: rings [at], for being at [destId] by [arriveBy]. To warn when the list changes after that. */
+/** One alarm: rings [at], [after] minutes after the start of step [step] (0 = its 🔔, otherwise an extra one), called [label]. */
 @Serializable
-data class AlarmSet(val at: LocalDateTime, val destId: Long, val arriveBy: LocalDateTime)
+data class Ring(val at: LocalDateTime, val label: String, val step: Long, val after: Int = 0) {
+    /** The same alarm, also when its time changes. */
+    val id get() = "$step+$after"
+}
+
+/**
+ * The alarms you switched on for one list: being at [dest] by [arriveBy]. [rings] still have to go off; [done] = the ones
+ * that rang or that you don't need because you are awake, with the time they were meant for. [chimes]: a short signal when a
+ * next step starts; they rang or not in [done] too.
+ */
+@Serializable
+data class AlarmSet(
+    val destId: Long, val dest: String, val arriveBy: LocalDateTime, val rings: List<Ring>, val done: Map<String, LocalDateTime> = emptyMap(),
+    val chimes: List<Ring> = emptyList(),
+)
 
 /**
  * How to pick a trip. [preferDirect]: a trip without transfers wins if you leave for it at most N min earlier.
@@ -240,6 +257,8 @@ data class PlanItem(
     val until: LocalDateTime? = null,
     val stepId: Long? = null,
     val trip: Trip? = null,
+    val bell: Boolean = false,
+    val extra: List<Int> = emptyList(),
 )
 
 /** The computed list; [tripIndex] = chosen trip in the trip list. [expected] = when you will be there, if that is too late. */

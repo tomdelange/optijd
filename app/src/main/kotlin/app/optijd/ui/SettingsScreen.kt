@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,17 +51,23 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.optijd.data.AppData
+import app.optijd.data.Chime
 import app.optijd.data.Release
 import app.optijd.data.Settings
 import app.optijd.engine.Planner
 import app.optijd.model.Repeat
 import app.optijd.system.AGENDA_PERMISSION
 import app.optijd.system.UpdateState
+import app.optijd.system.ChimeService
+import app.optijd.system.Ringer
+import app.optijd.system.hasDutchVoice
+import app.optijd.system.installVoice
 import app.optijd.system.Updater
 import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openNotifySettings
+import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 private const val SOURCES = "https://transitous.org/sources/"
@@ -68,7 +75,7 @@ private const val OSM = "https://www.openstreetmap.org/copyright"
 
 /** Train preference, time on the station, updates, and where the travel info comes from. */
 @Composable
-fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Unit) = Screen("Instellingen", onBack) {
+fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, onBack: () -> Unit) = Screen("Instellingen", onBack) {
     val s = data.settings
     fun set(change: (Settings) -> Settings) = edit { it.withSettings(change(it.settings)) }
 
@@ -93,6 +100,38 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             "Transitous rekent fietsen of lopen precies tot de vertrektijd. Dit komt erbovenop: fiets stallen en naar het perron of de halte.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+    Section(title = "Wekker") {
+        Text(
+            "Met ✏ in je lijstje kies je bij welke stappen een wekker afgaat. Hij klinkt zoals de wekker van je telefoon, ook op Niet storen.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AlarmTest(ringer)
+    }
+    Section(title = "Seintjes") {
+        val chime = s.chime
+        val context = LocalContext.current
+        fun change(new: Chime) = set { it.copy(chime = new) }
+        SwitchRow("Seintje bij elke stap", "Als een stap begint of als je weg moet, zolang de wekkers van je lijstje aan staan.", chime.on) { change(chime.copy(on = it)) }
+        Unfold(chime.takeIf { it.on }) { c ->
+            Column {
+                SwitchRow("Geluidje", "Een kort belletje. Op stil hoor je niets.", c.sound) { change(c.copy(sound = it)) }
+                SwitchRow("Trilling", "Twee keer kort, ook op stil.", c.shake) { change(c.copy(shake = it)) }
+                SwitchRow("Scherm licht op", "Dan zie je op je vergrendelscherm welke stap het is.", c.light) { change(c.copy(light = it)) }
+                SwitchRow("Stem", "Leest de naam van de stap voor. Op stil hoor je niets.", c.voice) { change(c.copy(voice = it)) }
+                if (c.voice) VoiceHint()
+                val attempt = rememberAlarmSwitch(null)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (c.sound || c.shake || c.light || c.voice) "Zo klinkt het:" else "Alles staat uit: je krijgt alleen een melding.",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton({ attempt { ChimeService.start(context, LocalDateTime.now(), data.template?.steps?.getOrNull(1)?.name ?: "Aankleden", "Test", wait = c.light) } }) {
+                        Text(if (c.light) "Probeer over 5 sec" else "Probeer")
+                    }
+                }
+            }
+        }
     }
     Section(title = "Elke week") {
         if (data.repeats.isEmpty()) Text(
@@ -124,6 +163,37 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             "Versie ${updater.version} · kaartdata © OpenStreetMap-bijdragers",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** The phone has no Dutch voice yet: where to get it. */
+@Composable
+private fun VoiceHint() {
+    val context = LocalContext.current
+    var looks by remember { mutableIntStateOf(0) } // back from installing: look again
+    var missing by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        looks++
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(looks) { missing = !hasDutchVoice(context) }
+    Unfold(missing.takeIf { it }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Notice(Ic.Download, "Je telefoon heeft nog geen Nederlandse stem.") }
+            TextButton({ installVoice(context) }) { Text("Installeren") }
+        }
+    }
+}
+
+/** Hear and see it once before you trust it: gives you time to lock the phone. */
+@Composable
+private fun AlarmTest(ringer: Ringer) {
+    val alarms by ringer.alarms.collectAsState()
+    val wait = alarms.any { it.destId == Ringer.TEST && it.rings.isNotEmpty() }
+    val switchOn = rememberAlarmSwitch(null)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (wait) "Gaat zo af. Vergrendel je telefoon maar." else "Probeer hem uit", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        TextButton({ switchOn { ringer.test() } }, enabled = !wait) { Text("Test over 10 sec") }
     }
 }
 

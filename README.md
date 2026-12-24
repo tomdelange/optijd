@@ -2,7 +2,7 @@
 
 Android-app die je opsta-lijstje terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
 sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Heeft je trein
-vertraging, dan werkt het lijstje zichzelf bij en krijg je een melding. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
+vertraging, dan werkt het lijstje zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 ## Installeren op je telefoon
 
@@ -46,6 +46,8 @@ terwijl de app open is.
 Je agenda leest optijd alleen als je dat aanzet, en die blijft op je telefoon. Tik je een afspraak aan, dan
 gaat alleen het adres ervan als zoekvraag naar PDOK en Transitous. Vanaf 3 uur voor vertrek vraagt optijd ook op
 de achtergrond aan Transitous of je trein op tijd rijdt (uit te zetten in Instellingen).
+
+Laat je de stappen voorlezen, dan gebruikt optijd alleen een stem die op je telefoon zelf werkt, geen online stem.
 
 ## Licentie
 

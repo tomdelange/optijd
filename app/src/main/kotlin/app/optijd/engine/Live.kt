@@ -121,7 +121,7 @@ fun dueRepeat(repeats: List<Repeat>, last: PlanInput?, now: LocalDateTime): Pair
         ?.takeIf { !it.second.toLocalDate().isAfter(now.toLocalDate().plusDays(1)) }
 }
 
-/** When to look again in the background, or null when there is nothing to look for. [watch] = tell about delays. */
+/** When to look again in the background, or null when there is nothing to look for. [watch] = follow the train: to tell about delays or for the alarm. */
 fun nextCheck(last: PlanInput?, repeats: List<Repeat>, watch: Boolean, now: LocalDateTime): LocalDateTime? {
     val trip = last?.trip()?.takeIf { watch && !it.rides.none { r -> r.tripId.isNotEmpty() } && now.isBefore(it.rides.last().departLive) }
     val live = trip?.let { maxOf(Planner.leave(it, last.extra).minusHours(WATCH_HOURS), now.plusMinutes(EVERY)) }

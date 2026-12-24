@@ -33,6 +33,18 @@ class StoreTest {
         assertEquals(true, reloaded.settings.preferDirect)
     }
 
+    @Test fun `bestand van voor v0_10 - de eerste stap krijgt het belletje, een keer`() {
+        val file = tmp.root.resolve("optijd.json")
+        file.writeText("""{"templates":[{"id":1,"name":"Ochtend","steps":[{"id":1,"name":"Opstaan","minutes":20},{"id":2,"name":"Aankleden","minutes":25}]}],
+            "alarm":{"at":"2026-12-22T07:10","destId":1,"arriveBy":"2026-12-22T09:00"},
+            "last":{"templateId":1,"steps":[{"id":1,"name":"Opstaan","minutes":20}],"from":{"id":1,"name":"Thuis"},"dest":{"id":1,"name":"School","lat":52.1,"lon":5.1},"arriveBy":"2026-12-22T09:00"}}""")
+        val store = Store(file)
+        assertEquals(listOf(true, false), store.data.value.template!!.steps.map { it.bell })
+        assertTrue(store.data.value.last!!.steps[0].bell)
+        store.update { d -> d.editTemplate(1) { t -> t.copy(steps = t.steps.map { it.copy(bell = false) }) } }
+        assertFalse(Store(file).data.value.template!!.steps[0].bell) // zelf uitgezet blijft uit
+    }
+
     @Test fun `stations van v0_6 worden locaties`() {
         val data = load(
             """{"places":[{"id":1,"name":"Thuis","toStationMinutes":10,"travelLabel":"Fietsen",

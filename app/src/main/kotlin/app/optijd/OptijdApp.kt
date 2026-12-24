@@ -1,6 +1,8 @@
 package app.optijd
 
 import android.app.Application
+import android.os.UserManager
+import app.optijd.data.AlarmStore
 import app.optijd.data.Car
 import app.optijd.data.Http
 import app.optijd.data.Places
@@ -10,6 +12,7 @@ import app.optijd.data.Store
 import app.optijd.data.Transitous
 import app.optijd.engine.Maker
 import app.optijd.system.Keeper
+import app.optijd.system.Ringer
 import app.optijd.system.Updater
 import java.io.File
 
@@ -26,7 +29,15 @@ class OptijdApp : Application() {
         Car(http, works, { assets.open("jams.bin") })
     }
     val maker by lazy { Maker(transitous, car) }
-    val keeper by lazy { Keeper(this, store, transitous, maker) }
+
+    /** In the part of the storage that is open before you unlock the phone. */
+    val ringer by lazy {
+        Ringer(this, AlarmStore(File(createDeviceProtectedStorageContext().filesDir, "wekkers.json"))) {
+            // The settings can only be read once the phone is unlocked.
+            getSystemService(UserManager::class.java).isUserUnlocked && store.data.value.settings.chime.on
+        }
+    }
+    val keeper by lazy { Keeper(this, store, transitous, maker, ringer) }
     val places by lazy { Places(http, transitous) }
     val updater by lazy { Updater(this, Releases(http), version) }
 }

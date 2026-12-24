@@ -40,9 +40,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -79,20 +77,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.optijd.data.AppData
 import app.optijd.data.Store
-import app.optijd.engine.AlarmCheck
 import app.optijd.engine.Appointment
 import app.optijd.engine.CarSource
 import app.optijd.engine.Maker
 import app.optijd.engine.Planner
 import app.optijd.engine.TrainSource
-import app.optijd.engine.checkAlarm
 import app.optijd.engine.compute
 import app.optijd.engine.fits
 import app.optijd.engine.nearestPlace
-import app.optijd.engine.outdated
 import app.optijd.engine.query
 import app.optijd.engine.saved
-import app.optijd.model.AlarmSet
+import app.optijd.system.Ringer
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -109,8 +104,6 @@ import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openMaps
-import app.optijd.system.setAlarm
-import app.optijd.system.showAlarms
 import app.optijd.ui.theme.warning
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -127,7 +120,7 @@ import kotlinx.coroutines.withContext
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
 fun PlanScreen(
-    data: AppData, edit: Edit, maker: Maker, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState,
+    data: AppData, edit: Edit, ringer: Ringer, maker: Maker, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState,
     updateDot: Boolean, onSettings: () -> Unit,
 ) {
     val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
@@ -135,7 +128,7 @@ fun PlanScreen(
     Screen("optijd", scroll = scroll, actions = {
         IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
     }) {
-        ListBlock(data, edit, snack, searching.value)
+        ListBlock(data, edit, ringer, snack, searching.value)
         PlanForm(
             data, edit, maker, trains, car, planning, snack, onSearching = { searching.value = it },
             onList = { planning.launch { scroll.animateScrollTo(0, spring(Spring.DampingRatioNoBouncy, 200f)) } }, // up to the new list
@@ -151,7 +144,7 @@ private data class Shown(val editing: Boolean, val input: PlanInput?, val plan: 
 
 /** The list, or (after ✏) the routine editor in the same block. */
 @Composable
-private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState, searching: Boolean) = Section {
+private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: SnackbarHostState, searching: Boolean) = Section {
     val input = data.last
     val plan = remember(input) { input?.compute() }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -191,7 +184,7 @@ private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState, searc
                     "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak lijstje. Met ✏ pas je je sjabloon aan.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> LastPlan(now.input, now.plan, edit, snack, data)
+                else -> LastPlan(now.input, now.plan, edit, ringer, snack, data)
             }
         }
     }
@@ -199,7 +192,7 @@ private fun ListBlock(data: AppData, edit: Edit, snack: SnackbarHostState, searc
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, snack: SnackbarHostState, data: AppData) {
+private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, snack: SnackbarHostState, data: AppData) {
     val more = data.settings.moreChoices
     Unfold(data.told?.takeIf { it.list == input.key }?.text?.ifEmpty { null }) { Notice(Ic.Refresh, it) }
     val context = LocalContext.current
@@ -236,28 +229,16 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, snack: SnackbarH
         }
     }
 
-    val old = data.alarm?.takeIf { it.outdated(input, plan.wakeUp, LocalDateTime.now()) }
-    Unfold(old) { AlarmWarning(it.at, plan.wakeUp) }
-    Row(Modifier.fluid().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
-            TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text("Terug naar sjabloon") }
-        }
-        Spacer(Modifier.weight(1f))
-        AlarmButton(plan.wakeUp, "optijd: ${input.dest.name} ${input.arriveBy.format(hhmm)}", old?.at, snack) {
-            edit { it.copy(alarm = AlarmSet(plan.wakeUp, input.dest.id, input.arriveBy)) }
-        }
+    Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
+        TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text("Terug naar sjabloon") }
     }
+    AlarmBlock(input, plan, ringer, snack, data.settings.chime.on)
     Credits(Modifier.padding(top = 4.dp), input.car)
 }
 
-/** You changed the list after setting the alarm: the clock app still has the old time. */
-@Composable
-private fun AlarmWarning(old: LocalDateTime, new: LocalDateTime) =
-    Notice(Ic.Alarm, "Je wekker staat nog op ${old.format(hhmm)}, je lijstje begint nu om ${new.format(hhmm)}. Zet hem opnieuw.")
-
 /** Something you have to know about the list, in yellow. */
 @Composable
-private fun Notice(icon: ImageVector, text: String) = Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun Notice(icon: ImageVector, text: String) = Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     val c = MaterialTheme.colorScheme
     Icon(icon, null, Modifier.padding(end = 8.dp).size(18.dp), tint = c.warning)
     Text(text, style = MaterialTheme.typography.bodyMedium, color = c.warning)
@@ -291,31 +272,6 @@ private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit
             }
         },
     )
-}
-
-/** Sets the alarm in the clock app; [old] = the time of an earlier alarm for this trip, which you have to switch off yourself. */
-@Composable
-private fun AlarmButton(at: LocalDateTime, message: String, old: LocalDateTime?, snack: SnackbarHostState, onSet: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    fun say(text: String) = scope.launch { snack.showSnackbar(text) }
-    MainButton({
-        // Look at the time again: the screen can have been open since yesterday.
-        when (checkAlarm(at, LocalDateTime.now())) {
-            AlarmCheck.PAST -> say("${at.format(hhmm)} is al geweest")
-            AlarmCheck.TOO_EARLY -> say("Nog niet gezet: je klok-app kan maar 24 uur vooruit. Het kan vanaf ${at.minusDays(1).format(dayFmt)} ${at.format(hhmm)}.")
-            AlarmCheck.OK -> if (!setAlarm(context, at, message)) say("Geen klok-app gevonden") else {
-                onSet()
-                if (old == null) say("Wekker gezet op ${at.format(hhmm)}")
-                else scope.launch {
-                    val answer = snack.showSnackbar(
-                        "Wekker gezet op ${at.format(hhmm)}. Die van ${old.format(hhmm)} moet je zelf uitzetten.", "Open klok", duration = SnackbarDuration.Long,
-                    )
-                    if (answer == SnackbarResult.ActionPerformed && !showAlarms(context)) say("Geen klok-app gevonden")
-                }
-            }
-        }
-    }, Ic.Alarm, "Wekker ${at.format(hhmm)}", enabled = at.isAfter(LocalDateTime.now()))
 }
 
 @OptIn(ExperimentalLayoutApi::class)

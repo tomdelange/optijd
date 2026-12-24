@@ -27,9 +27,15 @@ object Planner {
     /** "Meer keuzes bij weinig treinen": fill ‹ › up to this many. */
     const val FEW_CHOICES = 4
 
-    /** This plan's steps: template minus skipped steps, with per-plan minute overrides. */
-    fun effectiveSteps(steps: List<Step>, skipped: Set<Long> = emptySet(), minutes: Map<Long, Int> = emptyMap()) =
-        steps.filter { it.id !in skipped }.map { s -> minutes[s.id]?.let { s.copy(minutes = it) } ?: s }
+    /**
+     * This plan's steps: template minus skipped steps, with per-plan minute overrides. Skip the step that wakes you, and the
+     * first one that is left wakes you: you never lose that alarm by accident.
+     */
+    fun effectiveSteps(steps: List<Step>, skipped: Set<Long> = emptySet(), minutes: Map<Long, Int> = emptyMap()): List<Step> {
+        val left = steps.filter { it.id !in skipped }.map { s -> minutes[s.id]?.let { s.copy(minutes = it) } ?: s }
+        val woke = steps.takeWhile { it.id in skipped }.any { it.bell }
+        return left.mapIndexed { i, s -> if (i == 0 && woke) s.copy(bell = true) else s }
+    }
 
     /** You must be at the door by this time: arriveBy − margin. */
     fun deadline(dest: Destination, arriveBy: LocalDateTime): LocalDateTime =
@@ -136,7 +142,7 @@ object Planner {
         var t = door
         val head = steps.asReversed().map { s ->
             t = t.minusMinutes(s.minutes.toLong())
-            PlanItem(t, s.name, s.minutes, Kind.STEP, stepId = s.id)
+            PlanItem(t, s.name, s.minutes, Kind.STEP, stepId = s.id, bell = s.bell, extra = s.extra)
         }.asReversed()
 
         // Late only after the time itself; inside the margin or with 5 min or less to spare it is tight.

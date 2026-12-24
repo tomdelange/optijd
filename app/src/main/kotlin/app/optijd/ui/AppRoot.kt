@@ -35,6 +35,7 @@ import app.optijd.engine.Maker
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
 import app.optijd.system.UpdateState
+import app.optijd.system.Ringer
 import app.optijd.system.Updater
 import java.time.LocalDate
 
@@ -45,7 +46,7 @@ private enum class Page { WELCOME, PLAN, SETTINGS }
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
-fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater) {
+fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater, ringer: Ringer) {
     val data by store.data.collectAsState()
     val update by updater.state.collectAsState()
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -56,6 +57,17 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
     val planning = rememberCoroutineScope() // here, so a search goes on while you look at the settings
     val screens = rememberSaveableStateHolder() // the plan form keeps its choices while you are in the settings
     val searcher = remember(search, data.recentHits) { Searcher(search, data.recentHits) { hit -> store.update { it.withRecent(hit) } } }
+
+    // Every change you make here can move your alarms.
+    val edit: Edit = remember(store, ringer) {
+        { change ->
+            val before = store.data.value
+            store.update(change)
+            val after = store.data.value
+            ringer.listChanged(before.last, after.last)
+            if (before.settings.chime != after.settings.chime) ringer.schedule()
+        }
+    }
 
     LaunchedEffect(Unit) {
         val today = LocalDate.now().toEpochDay()
@@ -97,9 +109,9 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
                 }) { p ->
                     screens.SaveableStateProvider(p.name) {
                         when (p) {
-                            Page.WELCOME -> WelcomeScreen(store::update) { later = true }
-                            Page.PLAN -> PlanScreen(data, store::update, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
-                            Page.SETTINGS -> SettingsScreen(data, store::update, updater) { settings = false }
+                            Page.WELCOME -> WelcomeScreen(edit) { later = true }
+                            Page.PLAN -> PlanScreen(data, edit, ringer, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
+                            Page.SETTINGS -> SettingsScreen(data, edit, updater, ringer) { settings = false }
                         }
                     }
                 }

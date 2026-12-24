@@ -1,5 +1,6 @@
 package app.optijd
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,7 +17,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as OptijdApp
-        setContent { OptijdTheme { AppRoot(app.store, app.maker, app.transitous, app.car, app.places, app.updater) } }
+        setContent { OptijdTheme { AppRoot(app.store, app.maker, app.transitous, app.car, app.places, app.updater, app.ringer) } }
+        app.ringer.schedule() // Android forgets alarms when you force optijd to stop
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { // the alarm rings: that screen first
+                app.ringer.ringing.collect { if (it != null) startActivity(Intent(this@MainActivity, RingActivity::class.java)) }
+            }
+        }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { app.keeper.watch() } }
     }
 }

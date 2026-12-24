@@ -43,6 +43,10 @@ fun notify(context: Context, title: String, text: String) {
     )
 }
 
+/** Android 14+: may the alarm fill the screen? On unless you or the maker of the phone switched it off. */
+fun mayFillScreen(context: Context) =
+    Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+
 /** Android's own screen for optijd's notifications: once refused, only you can switch them on there. */
 fun openNotifySettings(context: Context) = try {
     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))

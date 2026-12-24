@@ -38,7 +38,13 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Experimenteel (v0.8.2) | schakelaar **"Meer keuzes bij weinig treinen"** (standaard uit): minder dan 4 zinnige keuzes → de beste weggefilterde treinen (1 variant per trein) vullen aan tot 4 |
 | ‹ › (v0.8.1) | alleen **zinnige keuzes**: ‹ = eerder aan (en eerder op), › = langer slapen (en later aan). Per trein waar je instapt telt alleen de beste variant; een reis die later aankomt én slechter scoort valt weg (bv. 17 min naar Alkmaar als 2 min naar Alkmaar Noord eerder aankomt). Grijs aan het eind |
 | Per keer aanpassen | ja, los van het sjabloon |
-| Wekker | wekker zetten in de klok-app (één tik). Verandert je lijstje daarna (zelfde bestemming en dag), dan **waarschuwt** optijd in het geel: "Je wekker staat nog op 10:02…"; opnieuw zetten geeft een knop **Open klok** om de oude uit te zetten (dat kan een app niet zelf). Meer dan 24 uur vooruit wordt hij **niet gezet**: de klok-app kent geen datum en zou een dag te vroeg afgaan |
+| Wekker (v0.10) | **eigen wekker** in optijd. Android laat een app de wekkers van de klok-app niet bekijken of uitzetten, en daar kan geen datum bij; met een eigen wekker kan alles: aan/uit met één schakelaar, verder dan 24 uur vooruit, en meeschuiven. Klinkt met het wekkergeluid van de telefoon, ook op Niet storen; stopt vanzelf na 10 min. **Test over 10 sec** staat in Instellingen |
+| Belletjes (v0.10) | in ✏ heeft elke stap een 🔔: brandt hij (themakleur), dan gaat er een wekker af als die stap begint. **Wekker toevoegen** hangt een losse wekker onder een stap ("10 min na Opstaan"); die kost geen tijd in je lijstje. Sla je de stap over die je wakker maakt, dan maakt de eerstvolgende stap je wakker |
+| Wekker schuift mee (v0.10) | verander je zelf iets, dan gaan de wekkers mee, eerder én later. Verandert de trein vanzelf, dan **alleen eerder, nooit later**; had je al op moeten zijn, dan gaat hij binnen een minuut. Kan het later, dan staat er een regel met **Aanpassen** |
+| Wekkerscherm (v0.10) | **Stop** = alleen deze. **Ik ben wakker** = ook de losse wekkers van die stap gaan niet meer; belletjes van andere stappen wel |
+| Wekker zeker weten | Android kent alleen de eerstvolgende (`setAlarmClock`); de rest staat in `wekkers.json`, in opslag die ook vóór het ontgrendelen leesbaar is. Na een herstart, update of klokwijziging wordt hij opnieuw gezet; stond de telefoon uit, dan gaat hij tot 15 min later alsnog |
+| Seintjes (v0.10) | bij elke tussenstap en bij vertrekken een seintje; niet bij opstaan, aankomen, of waar al een wekker gaat. Alleen als de wekkers van dat lijstje aan staan. Standaard aan, met een belletje; onder de schakelaar los te kiezen: geluidje, trilling, scherm licht op, stem die de stap voorleest. Op stil of Niet storen geen geluid en stem, wel trilling en licht |
+| Seintje op tijd | een exacte tijd, maar geen `setAlarmClock`: anders toont het vergrendelscherm elke stap als wekker. Android 17 dempt achtergrondgeluid, behalve dat van een wekker; daarom klinkt het als wekker, teruggebracht tot het meldingsvolume. De stem is er een die op de telefoon zelf werkt; ontbreekt die, dan staat er **Installeren** |
 | Te laat (v0.8.3) | kies je met › een reis die te laat aankomt, dan staat bij de bestemming je tijd **doorgestreept** met daaronder de verwachte aankomst, allebei rood |
 | Auto (v0.8.3) | twee knoppen boven het maak-vak: **Trein** (al het OV, zoals het was) en **Auto** (de hele weg). Geen eigen kaart of navigatie: alleen de rijtijd en een knop **Google Maps** met de route ingevuld |
 | Rijtijd auto | rustige weg (Valhalla, OpenStreetMap) + **gewone files** op die weekdag en dat halfuur (een jaar filedata van Rijkswaterstaat, per 2 km snelweg de lengte die op 80% van de dagen genoeg was) + 5% spits op snelwegen + **werkzaamheden** (NDW, elke dag). De snelste van max. 3 routes wint; is er een weg dicht als je er rijdt, dan zoekt hij eromheen. Liever te vroeg dan te laat, maar **nooit een garantie**: ongelukken van vandaag kent hij niet |
@@ -48,7 +54,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Reservekopie | elke start met een goed bestand maakt `optijd.json.bak`. Is het bestand kapot, dan komt de kopie terug (met melding) en blijft het kapotte bewaard als `.kapot` |
 | Losse plek (v0.9) | bewaren hoeft niet: **Adres of plek zoeken…** in "Waar moet je zijn?" en "Vanaf" kiest een adres voor alleen deze keer; eronder staat **Bewaren**. Een naam is altijd optioneel (leeg = het adres). Recente adressen staan alleen in het zoekscherm |
 | Vertraging (v0.9) | het lijstje **blijft bij jouw trein** en werkt zichzelf bij: elke minuut als de app open is, en vanaf 3 uur voor vertrek ongeveer elk kwartier op de achtergrond (`AlarmManager`; Android mag dat iets uitstellen). Rijdt je trein niet of mis je een overstap, dan komt er een andere reis in: op tijd als dat nog kan, anders de eerste die er is. **Melding** alleen als het ertoe doet: 5 min of meer verschil, ineens te laat (of juist weer op tijd), of een andere reis. Eén vraag per rit (`/v6/trip`); geen antwoord = lijstje blijft staan en hij probeert het opnieuw |
-| Elke week (v0.9) | **↻** in het lijstje: kies de dagen. Vanaf 18:00 de avond ervoor (of als je optijd opent) staat het lijstje klaar, **zonder melding**; de wekker zet je zelf. Een lijstje dat je zelf maakte en nog moet komen wordt nooit vervangen. Weghalen: Instellingen → Elke week |
+| Elke week (v0.9) | **↻** in het lijstje: kies de dagen. Vanaf 18:00 de avond ervoor (of als je optijd opent) staat het lijstje klaar, **zonder melding**; de wekker zet je zelf aan. Een lijstje dat je zelf maakte en nog moet komen wordt nooit vervangen. Weghalen: Instellingen → Elke week |
 | Agenda (v0.9) | de eerstvolgende afspraken staan als knopjes in het maak-vak; één tik vult plek, tijd en dag in. Uit tot je het aanzet. Herkent een bewaarde plek in de titel; "Lokaal 3.12" of een Teams-link is geen adres → dan opent het zoekscherm |
 | Tijd naar Transitous | altijd op hele seconden: met cijfers achter de komma zoekt de server stilletjes dagen terug |
 | Reistijden | **geen** vaste reistijden meer: plek en bestemming hebben alleen een **locatie**; Transitous rekent fietsen/lopen + OV van deur tot deur (v0.7) |
@@ -81,10 +87,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 ```
 app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
- ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda
+ ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda · Alarms: welke wekker en welk seintje wanneer
  │                                             — puur Kotlin, getest met de 3 papieren lijstjes
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
- ├─ system/   wekker, GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
+ ├─ system/   Ringer + RingService (wekker) + ChimeService + Voice (seintjes), GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
  └─ ui/       schermen + thema
 ```
 
@@ -103,9 +109,10 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4e. Auto** (v0.8.3) — knoppen Trein/Auto, rijtijd met gewone files en werkzaamheden, knop naar Google Maps
 - [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak lijstje" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
 - [x] **5. Extra's** (v0.9) — live vertraging met melding, elke week klaarzetten, afspraken uit de agenda, losse plekken zonder bewaren
+- [x] **6. Eigen wekker** (v0.10) — belletjes per stap, losse wekkers, wekkerscherm, meeschuiven als je trein verandert, seintje bij elke stap
 
 ## Release maken
 
 ```sh
-git tag v0.9.0 && git push origin v0.9.0   # GitHub bouwt en zet optijd-v0.9.0.apk bij Releases
+git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet optijd-v0.10.0.apk bij Releases
 ```

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,14 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.optijd.data.Store
 import app.optijd.model.Destination
 import app.optijd.model.Place
 
 @Composable
-fun AddButton(label: String, onClick: () -> Unit) = TextButton(onClick) {
-    Icon(Ic.Add, null)
+fun AddButton(label: String, icon: ImageVector = Ic.Add, onClick: () -> Unit) = TextButton(onClick) {
+    Icon(icon, null, Modifier.size(20.dp))
     Spacer(Modifier.width(8.dp))
     Text(label)
 }

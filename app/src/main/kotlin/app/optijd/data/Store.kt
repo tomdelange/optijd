@@ -22,6 +22,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** A short signal when a next step starts: [on], and how. */
+@Serializable
+data class Chime(val on: Boolean = true, val sound: Boolean = true, val shake: Boolean = false, val light: Boolean = false, val voice: Boolean = false)
+
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
@@ -42,6 +46,7 @@ data class Settings(
     val notify: Boolean = true,
     val askedNotify: Boolean = false,
     val agenda: Boolean? = null,
+    val chime: Chime = Chime(),
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
@@ -52,7 +57,8 @@ data class Settings(
 
 /**
  * Everything the user saves. New fields need a default so older files keep loading. [loose] and [looseFrom]: the last address
- * you chose without saving it. [repeats]: lists that come back every week. [told]: the last news about a delay.
+ * you chose without saving it. [repeats]: lists that come back every week. [told]: the last news about a delay. [bells]: the
+ * steps have 🔔 (since v0.10). The alarms themselves are in [AlarmStore].
  */
 @Serializable
 data class AppData(
@@ -64,11 +70,11 @@ data class AppData(
     val settings: Settings = Settings(),
     val recentHits: List<Hit> = emptyList(),
     val activeTemplate: Long? = null,
-    val alarm: AlarmSet? = null,
     val loose: Destination? = null,
     val looseFrom: Place? = null,
     val repeats: List<Repeat> = emptyList(),
     val told: Told? = null,
+    val bells: Boolean = false,
 ) {
     /** The routine for new lists (switched with the chips in the ✏ editor). */
     val template get() = templates.find { it.id == (activeTemplate ?: last?.templateId) } ?: templates.firstOrNull()
@@ -134,7 +140,7 @@ data class AppData(
     }
     /** "+ Nieuw": a copy of the routine in use (or a one-step start), named [name], and switch to it. */
     fun copyTemplate(name: String): AppData {
-        val steps = template?.steps ?: listOf(Step(0, "Opstaan", 20))
+        val steps = template?.steps ?: listOf(Step(0, "Opstaan", 20, bell = true))
         val t = Template(Store.newId(), name, steps.map { it.copy(id = Store.newId()) })
         return withTemplate(t).useTemplate(t.id)
     }
@@ -184,11 +190,21 @@ data class AppData(
     /** Remember a search pick, newest first, so the next search shows it straight away. */
     fun withRecent(hit: Hit) = copy(recentHits = (listOf(hit) + recentHits.filterNot { it.label == hit.label }).take(8))
 
+    /** Older files, step by step. */
+    fun migrated() = withLocations().withBells()
+
+    /** Before v0.10 there was one alarm, for the first step: that one gets the 🔔. */
+    private fun withBells(): AppData {
+        if (bells) return this
+        fun List<Step>.first() = mapIndexed { i, s -> if (i == 0) s.copy(bell = true) else s }
+        return copy(bells = true, templates = templates.map { it.copy(steps = it.steps.first()) }, last = last?.let { it.copy(steps = it.steps.first()) })
+    }
+
     /**
      * Files from v0.5–0.6: a place or destination had a station instead of a location. The station becomes
      * the location, so nothing is lost. A saved plan without a destination location can't be redone: dropped.
      */
-    fun migrated(): AppData {
+    private fun withLocations(): AppData {
         val old = places.any { it.station != null } || destinations.any { it.station != null } || (last != null && last.dest.spot == null)
         if (!old) return this
         return copy(
@@ -214,11 +230,12 @@ data class AppData(
             templates = listOf(
                 Template(
                     1, "Ochtend",
-                    listOf(Step(1, "Opstaan", 20), Step(2, "Aankleden", 25), Step(3, "Tanden / WC", 10), Step(4, "Naar beneden", 5)),
+                    listOf(Step(1, "Opstaan", 20, bell = true), Step(2, "Aankleden", 25), Step(3, "Tanden / WC", 10), Step(4, "Naar beneden", 5)),
                 ),
             ),
             places = listOf(Place(1, "Thuis")),
             destinations = listOf(Destination(1, "School")),
+            bells = true,
         )
     }
 }
@@ -229,6 +246,29 @@ fun <T> List<T>.upsert(item: T, id: (T) -> Long): List<T> =
 
 /** Move one element, e.g. when dragging a step. */
 fun <T> List<T>.moved(from: Int, to: Int): List<T> = toMutableList().apply { add(to, removeAt(from)) }
+
+/** First a temporary file, then swap: a crash halfway never leaves half a file. */
+private fun write(to: File, text: String) {
+    val tmp = File(to.path + ".tmp")
+    tmp.writeText(text)
+    tmp.renameTo(to)
+}
+
+/**
+ * The alarms that are on. Apart from the rest, so [file] can be where Android can read it before you unlock the phone: when
+ * the phone restarts at night, the alarm still rings.
+ */
+class AlarmStore(private val file: File) {
+    private val state = MutableStateFlow(runCatching { json.decodeFromString<List<AlarmSet>>(file.readText()) }.getOrDefault(emptyList()))
+    val data: StateFlow<List<AlarmSet>> = state.asStateFlow()
+
+    @Synchronized
+    fun update(change: (List<AlarmSet>) -> List<AlarmSet>) {
+        val next = change(state.value).takeIf { it != state.value } ?: return
+        state.value = next
+        write(file, json.encodeToString(next))
+    }
+}
 
 /** What happened when the saved file could not be read: the backup was used, or there was none and you start again. */
 enum class LoadProblem { RESTORED, LOST }
@@ -271,13 +311,6 @@ class Store(private val file: File) {
     }
 
     private fun read(f: File): AppData? = runCatching { json.decodeFromString<AppData>(f.readText()).migrated() }.getOrNull()
-
-    /** First a temporary file, then swap: a crash halfway never leaves half a file. */
-    private fun write(to: File, text: String) {
-        val tmp = File(to.path + ".tmp")
-        tmp.writeText(text)
-        tmp.renameTo(to)
-    }
 
     companion object {
         fun newId() = UUID.randomUUID().mostSignificantBits
