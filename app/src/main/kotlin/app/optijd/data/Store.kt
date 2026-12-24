@@ -22,15 +22,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A short signal when a next step starts: [on], and how. */
+/** A sound of the phone. */
 @Serializable
-data class Chime(val on: Boolean = true, val sound: Boolean = true, val shake: Boolean = false, val light: Boolean = false, val voice: Boolean = false)
+data class Tone(val uri: String, val name: String)
+
+/** A short signal when a next step starts: [on], and how. [tone]: null = optijd's own. */
+@Serializable
+data class Chime(
+    val on: Boolean = true, val sound: Boolean = true, val shake: Boolean = false, val light: Boolean = false, val voice: Boolean = false,
+    val tone: Tone? = null,
+)
 
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
  * [car]: the last choice between public transport and driving. [notify]: tell about delays, also when the app is closed
- * ([askedNotify]: Android's question was shown). [agenda]: show appointments, null = not asked yet. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
+ * ([askedNotify]: Android's question was shown). [agenda]: show appointments, null = not asked yet. [alarmTone]: null = the alarm sound of the phone. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
 @Serializable
 data class Settings(
@@ -47,6 +54,7 @@ data class Settings(
     val askedNotify: Boolean = false,
     val agenda: Boolean? = null,
     val chime: Chime = Chime(),
+    val alarmTone: Tone? = null,
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }

@@ -89,8 +89,9 @@ class RingService : Service() {
         shake()
     }
 
-    /** The alarm sound you chose in Android, or another one when that can't be read (say a file on a locked phone). */
+    /** The sound you chose, else the alarm sound of Android, or another one when that can't be read (say a file on a locked phone). */
     private fun sounds() = listOfNotNull(
+        Sounding.ALARM.chosen(this)?.let(Uri::fromFile),
         RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM), Settings.System.DEFAULT_ALARM_ALERT_URI, Settings.System.DEFAULT_RINGTONE_URI,
     )
 

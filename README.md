@@ -1,8 +1,8 @@
 # optijd
 
-Android-app die je opsta-lijstje terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
+Android-app die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
 sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Heeft je trein
-vertraging, dan werkt het lijstje zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
+vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 ## Installeren op je telefoon
 

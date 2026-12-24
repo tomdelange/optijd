@@ -150,7 +150,7 @@ private fun AlarmDialog(steps: List<Step>, onDismiss: () -> Unit, onAdd: (step: 
                 }
                 StepperRow("Na het begin", after) { after = it }
                 Text(
-                    "Gaat af $after min nadat ${step?.name ?: "de stap"} begint. Je lijstje wordt er niet langer van.",
+                    "Gaat af $after min nadat ${step?.name ?: "de stap"} begint. Dit maakt je planning niet langer.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

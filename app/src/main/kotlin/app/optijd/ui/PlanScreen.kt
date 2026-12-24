@@ -85,6 +85,7 @@ import app.optijd.engine.TrainSource
 import app.optijd.engine.compute
 import app.optijd.engine.fits
 import app.optijd.engine.nearestPlace
+import app.optijd.engine.youAreAt
 import app.optijd.engine.query
 import app.optijd.engine.saved
 import app.optijd.system.Ringer
@@ -133,6 +134,7 @@ fun PlanScreen(
             data, edit, maker, trains, car, planning, snack, onSearching = { searching.value = it },
             onList = { planning.launch { scroll.animateScrollTo(0, spring(Spring.DampingRatioNoBouncy, 200f)) } }, // up to the new list
         )
+        Credits(Modifier.fluidBlock().fillMaxWidth(), data.last?.car ?: data.settings.car)
     }
 }
 
@@ -153,7 +155,7 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
     if (repeating && input != null) RepeatDialog(input, data.repeatOf(input)?.days, { repeating = false }) { days -> edit { it.withRepeat(input, days) } }
     Row(Modifier.fluid().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         RollText(
-            input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) "Sjabloon" else "Nog geen lijstje",
+            input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) "Sjabloon" else "Nog geen planning",
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
         )
         Fade(input != null && !editing) {
@@ -181,7 +183,7 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
             when {
                 now.editing -> TemplateEditor(data, edit)
                 now.input == null -> Text(
-                    "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak lijstje. Met ✏ pas je je sjabloon aan.",
+                    "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak planning. Met ✏ pas je je sjabloon aan.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> LastPlan(now.input, now.plan, edit, ringer, snack, data)
@@ -233,7 +235,6 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
         TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text("Terug naar sjabloon") }
     }
     AlarmBlock(input, plan, ringer, snack, data.settings.chime.on)
-    Credits(Modifier.padding(top = 4.dp), input.car)
 }
 
 /** Something you have to know about the list, in yellow. */
@@ -259,7 +260,7 @@ private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit
                     WEEK.forEachIndexed { i, day -> PickChip(i + 1 in days, { days = if (i + 1 in days) days - (i + 1) else days + (i + 1) }, day) }
                 }
                 Text(
-                    "Vanaf de avond ervoor staat het lijstje klaar als je optijd opent. De wekker zet je zelf.",
+                    "Vanaf de avond ervoor staat de planning klaar als je optijd opent. De wekker zet je zelf.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -313,7 +314,7 @@ private fun PlanForm(
             } else {
                 val at = nearestPlace(data.places, loc.latitude, loc.longitude)
                 placeId = at?.id ?: Place.HERE
-                note = at?.let { "Je bent bij ${it.name}" } ?: "Je bent niet bij een opgeslagen plek"
+                note = at?.let { youAreAt(it.name) } ?: "Je bent niet bij een opgeslagen plek"
             }
         }
     }
@@ -505,7 +506,7 @@ private fun PlanForm(
                 }
             }
         }
-        MainButton(::make, Ic.Refresh, if (busy) "Zoeken…" else "Maak lijstje", Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
+        MainButton(::make, Ic.Refresh, if (busy) "Zoeken…" else "Maak planning", Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
     }
 
     val close = { dialog = null }

@@ -73,7 +73,7 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
         val better = mine?.follow(plan, now)?.takeIf { it.rings.map(Ring::at) != mine.rings.map(Ring::at) && it.rings.isNotEmpty() }
         Unfold(better) { b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Notice(Ic.Bell, "Je lijstje is veranderd: de eerste wekker kan om ${b.rings.first().at.format(hhmm)}.") }
+                Column(Modifier.weight(1f)) { Notice(Ic.Bell, "Je planning is veranderd: de eerste wekker kan om ${b.rings.first().at.format(hhmm)}.") }
                 TextButton({ ringer.follow(input) }) { Text("Aanpassen") }
             }
         }
@@ -82,7 +82,7 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
 
         val shown = mine ?: remember(possible, now.minute) { alarmsFor(input, plan, now) } ?: possible
         AlarmRow(
-            shown.title(chimes), shown.about(chimes) ?: "Tik op ✏ en zet een belletje aan bij een stap",
+            shown.title(chimes), shown.about(chimes) ?: "Tik op ✏ en zet bij een stap de wekker aan",
             on = mine != null, enabled = mine != null || alarmsFor(input, plan, now)?.active(chimes) == true,
         ) { on ->
             if (!on) mine?.let(ringer::switchOff)
@@ -97,20 +97,20 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
     }
 }
 
-/** "3 wekkers", or "4 seintjes" when the alarms are over (or there are none). */
+/** "3 wekkers", or "4 herinneringen" when the alarms are over (or there are none). */
 private fun AlarmSet.title(chimes: Boolean): String {
     val n = rings.distinctBy { it.at }.size
-    return if (n > 0) count(n, "wekker") else if (chimes && this.chimes.isNotEmpty()) count(this.chimes.size, "seintje") else "Geen wekkers"
+    return if (n > 0) count(n, "wekker") else if (chimes && this.chimes.isNotEmpty()) count(this.chimes.size, "herinnering") else "Geen wekkers"
 }
 
-/** "07:10, 07:20 en 07:30 · 2 seintjes" */
+/** "07:10, 07:20 en 07:30 · 2 herinneringen" */
 private fun AlarmSet.about(chimes: Boolean): String? {
     val own = if (chimes) ownChimes() else emptyList()
     if (rings.isEmpty()) return own.map(Ring::at).clocks().ifEmpty { null }
-    return rings.map(Ring::at).clocks() + if (own.isEmpty()) "" else " · ${count(own.size, "seintje")}"
+    return rings.map(Ring::at).clocks() + if (own.isEmpty()) "" else " · ${count(own.size, "herinnering")}"
 }
 
-private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n $what${if (what.endsWith("ing")) "en" else "s"}"
 
 @Composable
 private fun AlarmRow(title: String, text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(

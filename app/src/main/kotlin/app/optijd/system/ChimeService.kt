@@ -83,7 +83,10 @@ class ChimeService : Service() {
         val voice = if (how.voice) async { withTimeoutOrNull(10.seconds) { say(this@ChimeService, step) } } else null // gets ready during the sound
         audio.requestAudioFocus(focus)
         try {
-            if (how.sound) play(volume) { setDataSource(this@ChimeService, Uri.parse("android.resource://$packageName/${R.raw.seintje}")) }
+            if (how.sound) withTimeoutOrNull(8.seconds) { // some sounds go on and on
+                val own = Uri.parse("android.resource://$packageName/${R.raw.seintje}")
+                play(volume) { setDataSource(this@ChimeService, Sounding.REMINDER.chosen(this@ChimeService)?.let(Uri::fromFile) ?: own) }
+            }
             voice?.await()?.let { file -> play(volume) { setDataSource(file.path) } }
         } finally {
             audio.abandonAudioFocusRequest(focus)
@@ -146,8 +149,8 @@ class ChimeService : Service() {
 
     private fun notification(title: String, text: String): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Seintjes", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Als een stap van je lijstje begint. Geluid en trilling kies je in optijd zelf."
+            NotificationChannel(CHANNEL, "Herinneringen", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Als een stap van je planning begint. Geluid en trillen stel je in optijd in."
                 setSound(null, null)
                 enableVibration(false)
             },

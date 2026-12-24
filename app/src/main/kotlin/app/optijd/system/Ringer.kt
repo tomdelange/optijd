@@ -131,7 +131,7 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
     /** Try it: rings in 10 seconds, with one extra alarm a minute later. */
     fun test() {
         val at = LocalDateTime.now().plusSeconds(10)
-        switchOn(AlarmSet(TEST, "Zo klinkt je wekker", at.plusMinutes(2), listOf(Ring(at, "Test", 0), Ring(at.plusMinutes(1), "Test", 0, 1))))
+        switchOn(AlarmSet(TEST, "Voorbeeld van je wekker", at.plusMinutes(2), listOf(Ring(at, "Test", 0), Ring(at.plusMinutes(1), "Test", 0, 1))))
     }
 
     companion object {

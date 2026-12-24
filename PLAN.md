@@ -43,8 +43,12 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Wekker schuift mee (v0.10) | verander je zelf iets, dan gaan de wekkers mee, eerder én later. Verandert de trein vanzelf, dan **alleen eerder, nooit later**; had je al op moeten zijn, dan gaat hij binnen een minuut. Kan het later, dan staat er een regel met **Aanpassen** |
 | Wekkerscherm (v0.10) | **Stop** = alleen deze. **Ik ben wakker** = ook de losse wekkers van die stap gaan niet meer; belletjes van andere stappen wel |
 | Wekker zeker weten | Android kent alleen de eerstvolgende (`setAlarmClock`); de rest staat in `wekkers.json`, in opslag die ook vóór het ontgrendelen leesbaar is. Na een herstart, update of klokwijziging wordt hij opnieuw gezet; stond de telefoon uit, dan gaat hij tot 15 min later alsnog |
-| Seintjes (v0.10) | bij elke tussenstap en bij vertrekken een seintje; niet bij opstaan, aankomen, of waar al een wekker gaat. Alleen als de wekkers van dat lijstje aan staan. Standaard aan, met een belletje; onder de schakelaar los te kiezen: geluidje, trilling, scherm licht op, stem die de stap voorleest. Op stil of Niet storen geen geluid en stem, wel trilling en licht |
-| Seintje op tijd | een exacte tijd, maar geen `setAlarmClock`: anders toont het vergrendelscherm elke stap als wekker. Android 17 dempt achtergrondgeluid, behalve dat van een wekker; daarom klinkt het als wekker, teruggebracht tot het meldingsvolume. De stem is er een die op de telefoon zelf werkt; ontbreekt die, dan staat er **Installeren** |
+| Herinneringen (v0.10) | bij elke tussenstap en bij vertrekken een herinnering; niet bij opstaan, aankomen, of waar al een wekker gaat. Alleen als de wekkers van dat lijstje aan staan. Standaard aan, met een korte toon; onder de schakelaar los te kiezen: geluid, trillen, scherm inschakelen, stap voorlezen. Op stil of Niet storen geen geluid en stem, wel trilling en licht |
+| Herinnering op tijd | een exacte tijd, maar geen `setAlarmClock`: anders toont het vergrendelscherm elke stap als wekker. Android 17 dempt achtergrondgeluid, behalve dat van een wekker; daarom klinkt het als wekker, teruggebracht tot het meldingsvolume. De stem is er een die op de telefoon zelf werkt; ontbreekt die, dan staat er **Installeren** |
+| Geluid kiezen (v0.10.1) | wekker en herinnering hebben elk een keuzelijst met de geluiden van de telefoon (wekkergeluiden, meldingstonen); bij de herinnering een kleine, direct onder **Geluid**. Aantikken = meteen horen, de lijst blijft open om te vergelijken. optijd bewaart een kopie in de opslag die ook vóór het ontgrendelen leesbaar is, zodat de wekker na een herstart goed klinkt. Een herinnering speelt hooguit 8 s |
+| Bronvermelding (v0.10.1) | één klein regeltje onderaan het hoofdscherm, niet meer in de planning. Helemaal weg kan niet: Transitous vraagt een link "in a visible place" en OpenStreetMap een vermelding zonder dat je ervoor moet tikken. De rest staat in **Over optijd**, ingeklapt |
+| Waar je bent (v0.10.1) | `engine/Words.kt`: "Je bent thuis", "op school", "bij oma Riet". Onbekende naam: **"Huidige plek: Sanne"**, dat klopt altijd. Bestemming Thuis: "Lopen naar **huis**" |
+| Woorden (v0.10.1) | in de app staat **planning** (niet lijstje) en **herinnering** (niet seintje of melding). Kort en zakelijk, zonder verkleinwoorden; wel "je" |
 | Te laat (v0.8.3) | kies je met › een reis die te laat aankomt, dan staat bij de bestemming je tijd **doorgestreept** met daaronder de verwachte aankomst, allebei rood |
 | Auto (v0.8.3) | twee knoppen boven het maak-vak: **Trein** (al het OV, zoals het was) en **Auto** (de hele weg). Geen eigen kaart of navigatie: alleen de rijtijd en een knop **Google Maps** met de route ingevuld |
 | Rijtijd auto | rustige weg (Valhalla, OpenStreetMap) + **gewone files** op die weekdag en dat halfuur (een jaar filedata van Rijkswaterstaat, per 2 km snelweg de lengte die op 80% van de dagen genoeg was) + 5% spits op snelwegen + **werkzaamheden** (NDW, elke dag). De snelste van max. 3 routes wint; is er een weg dicht als je er rijdt, dan zoekt hij eromheen. Liever te vroeg dan te laat, maar **nooit een garantie**: ongelukken van vandaag kent hij niet |
@@ -87,10 +91,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 ```
 app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
- ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda · Alarms: welke wekker en welk seintje wanneer
+ ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda · Alarms: welke wekker en welke herinnering wanneer
  │                                             — puur Kotlin, getest met de 3 papieren lijstjes
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
- ├─ system/   Ringer + RingService (wekker) + ChimeService + Voice (seintjes), GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
+ ├─ system/   Ringer + RingService (wekker) + ChimeService + Voice (herinneringen), Sounds (geluid kiezen), GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
  └─ ui/       schermen + thema
 ```
 
@@ -107,9 +111,9 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4c. Eén scherm** (v0.8) — sjabloon-editor in het lijstje-vak (✏), meerdere sjablonen met chips, plekken via ✏ in de keuzelijsten, welkomscherm, ⚙ rechtsboven, geen tabbalk
 - [x] **4d. Fixes** — wekker-waarschuwing, geen wekker op de verkeerde dag, reservekopie
 - [x] **4e. Auto** (v0.8.3) — knoppen Trein/Auto, rijtijd met gewone files en werkzaamheden, knop naar Google Maps
-- [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak lijstje" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
+- [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak planning" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
 - [x] **5. Extra's** (v0.9) — live vertraging met melding, elke week klaarzetten, afspraken uit de agenda, losse plekken zonder bewaren
-- [x] **6. Eigen wekker** (v0.10) — belletjes per stap, losse wekkers, wekkerscherm, meeschuiven als je trein verandert, seintje bij elke stap
+- [x] **6. Eigen wekker** (v0.10) — belletjes per stap, losse wekkers, wekkerscherm, meeschuiven als je trein verandert, herinnering per stap
 
 ## Release maken
 
