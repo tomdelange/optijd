@@ -8,9 +8,16 @@ import app.optijd.engine.Work
 import app.optijd.engine.WorkIndex
 import app.optijd.engine.drive
 import app.optijd.engine.worksOn
+import app.optijd.lang.tr
 import app.optijd.model.CarInfo
 import app.optijd.model.Spot
 import app.optijd.model.Trip
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -25,12 +32,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.zip.GZIPInputStream
 
 /**
  * Driving all the way. Routes come from Valhalla (FOSSGIS server, OpenStreetMap roads); the usual jams are in the app
@@ -81,8 +82,8 @@ class Car(
         val works = loading.await()
         best?.let {
             val note = when {
-                it.closed.isNotEmpty() -> "Let op: er is een weg dicht op deze route"
-                works == null -> "Zonder werkzaamheden: die lijst laden lukte niet"
+                it.closed.isNotEmpty() -> tr.roadClosed
+                works == null -> tr.noWorks
                 else -> null
             }
             Trip(
@@ -106,7 +107,7 @@ class Car(
     }
 
     private companion object {
-        const val NAME = "De routeplanner"
+        val NAME get() = tr.routePlanner
         const val MAX_SHUT = 50 // the server's limit
     }
 }

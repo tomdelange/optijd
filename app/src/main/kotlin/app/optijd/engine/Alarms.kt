@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
 import app.optijd.model.Kind
 import app.optijd.model.Plan
@@ -84,8 +85,8 @@ fun alarmNews(old: AlarmSet, new: AlarmSet, plan: Plan, now: LocalDateTime): Str
     val first = new.rings.firstOrNull() ?: return ""
     fun LocalDateTime.clock() = format(DateTimeFormatter.ofPattern("HH:mm"))
     return when {
-        new.rings != old.rings -> " Je wekker gaat nu om ${first.at.clock()}."
-        new.follow(plan, now).rings.firstOrNull()?.at?.isAfter(first.at) == true -> " Je wekker blijft op ${first.at.clock()}."
+        new.rings != old.rings -> " " + tr.alarmNow(first.at.clock())
+        new.follow(plan, now).rings.firstOrNull()?.at?.isAfter(first.at) == true -> " " + tr.alarmStays(first.at.clock())
         else -> ""
     }
 }

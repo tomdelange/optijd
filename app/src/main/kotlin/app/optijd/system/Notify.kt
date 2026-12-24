@@ -13,6 +13,7 @@ import android.os.Build
 import android.provider.Settings
 import app.optijd.MainActivity
 import app.optijd.R
+import app.optijd.lang.tr
 
 private const val CHANNEL = "vertraging"
 
@@ -28,7 +29,7 @@ fun notify(context: Context, title: String, text: String) {
     if (!mayNotify(context)) return
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(
-        NotificationChannel(CHANNEL, "Vertraging en uitval", NotificationManager.IMPORTANCE_HIGH).apply { description = "Als je trein te laat is of niet rijdt" },
+        NotificationChannel(CHANNEL, tr.channelDelay, NotificationManager.IMPORTANCE_HIGH).apply { description = tr.channelDelayInfo },
     )
     val open = PendingIntent.getActivity(
         context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),

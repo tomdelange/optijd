@@ -1,6 +1,7 @@
 package app.optijd
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.UserManager
 import app.optijd.data.AlarmStore
 import app.optijd.data.Car
@@ -12,6 +13,7 @@ import app.optijd.data.Store
 import app.optijd.data.Transitous
 import app.optijd.engine.Maker
 import app.optijd.system.Keeper
+import app.optijd.system.Languages
 import app.optijd.system.Ringer
 import app.optijd.system.Updater
 import java.io.File
@@ -40,4 +42,15 @@ class OptijdApp : Application() {
     val keeper by lazy { Keeper(this, store, transitous, maker, ringer) }
     val places by lazy { Places(http, transitous) }
     val updater by lazy { Updater(this, Releases(http), version) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Languages.refresh(this)
+    }
+
+    /** The phone got another language: Android makes the screens again by itself. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Languages.refresh(this)
+    }
 }

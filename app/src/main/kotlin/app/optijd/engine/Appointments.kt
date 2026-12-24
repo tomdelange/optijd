@@ -10,7 +10,10 @@ data class Appointment(val title: String, val at: LocalDateTime, val place: Stri
 private val junk = Regex("https?://\\S+|\\b(microsoft )?teams\\b.*|\\bzoom\\b.*|\\bonline\\b.*", RegexOption.IGNORE_CASE)
 
 /** Words for a room, not a place: "Lokaal 3.12" is not the street Lokaal in Tilburg. */
-private val rooms = setOf("lokaal", "zaal", "kamer", "ruimte", "room", "gebouw", "verdieping", "etage", "collegezaal", "vergaderzaal", "vergaderruimte", "vergaderkamer")
+private val rooms = setOf(
+    "lokaal", "zaal", "kamer", "ruimte", "room", "gebouw", "verdieping", "etage", "collegezaal", "vergaderzaal", "vergaderruimte", "vergaderkamer",
+    "classroom", "building", "floor", "raum", "hörsaal", "gebäude", "stock", "salle", "bâtiment", "étage", "sala", "aula", "edificio", "planta", "pokój", "budynek", "piętro",
+)
 
 private val longWord = Regex("\\p{L}{4,}")
 

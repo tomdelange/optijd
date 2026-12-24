@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.optijd.data.Tone
+import app.optijd.lang.tr
 import app.optijd.system.Listen
 import app.optijd.system.Sounding
 
@@ -48,7 +49,7 @@ fun SoundPicker(what: Sounding, chosen: Tone?, standard: String, modifier: Modif
     val tones by produceState(emptyList<Tone>()) { value = what.tones(context) }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { listen.stop() } }
     Box(modifier) {
-        OutlinedCard({ open = true }, if (small) Modifier.semantics { contentDescription = "Geluid: ${chosen?.name ?: standard}" } else Modifier.fillMaxWidth()) {
+        OutlinedCard({ open = true }, if (small) Modifier.semantics { contentDescription = "${tr.sound}: ${chosen?.name ?: standard}" } else Modifier.fillMaxWidth()) {
             if (small) {
                 Row(Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(chosen?.name ?: standard, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -56,7 +57,7 @@ fun SoundPicker(what: Sounding, chosen: Tone?, standard: String, modifier: Modif
                 }
             } else {
                 Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
-                    Text("Geluid", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr.sound, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(chosen?.name ?: standard, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Icon(Ic.DropDown, null)
@@ -81,7 +82,7 @@ fun SoundPicker(what: Sounding, chosen: Tone?, standard: String, modifier: Modif
                             }
                         },
                         modifier = Modifier.semantics { selected = on },
-                        trailingIcon = if (on) { { Icon(Ic.Check, "Gekozen", tint = MaterialTheme.colorScheme.primary) } } else null,
+                        trailingIcon = if (on) { { Icon(Ic.Check, tr.chosen, tint = MaterialTheme.colorScheme.primary) } } else null,
                     )
                 }
             }

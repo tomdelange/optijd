@@ -2,6 +2,7 @@ package app.optijd.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -55,7 +56,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -68,6 +71,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -75,9 +82,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.optijd.data.AppData
+import app.optijd.lang.tr
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Change the saved data: pass a function from old to new (always applied to the latest state). */
 typealias Edit = ((AppData) -> AppData) -> Unit
@@ -99,7 +109,7 @@ fun Screen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fluidBlock(), verticalAlignment = Alignment.CenterVertically) {
-                onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, "Terug") } }
+                onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, tr.back) } }
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                 actions()
             }
@@ -127,6 +137,46 @@ fun Section(
     val m = Modifier.fluidBlock(area).then(modifier).fillMaxWidth()
     if (onClick != null) Card(onClick, m, colors = colors, content = body)
     else Card(m, colors = colors, content = body)
+}
+
+/**
+ * A [Section] of which you only see the title, until you tap it: the arrow turns down and [content] unfolds. The bar has no
+ * ripple. What unfolds below the edge of the screen comes into view, as far as the title can stay in sight.
+ */
+@Composable
+fun FoldSection(title: String, scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 90f else 0f, spring(Spring.DampingRatioNoBouncy, 700f), label = "pijl")
+    val scope = rememberCoroutineScope()
+    val area = remember { Area() }
+    var bottom by remember { mutableFloatStateOf(0f) }
+    val edge = with(LocalDensity.current) { 12.dp.toPx() }
+    fun tap() {
+        open = !open
+        if (open) scope.launch {
+            withTimeoutOrNull(700) {
+                snapshotFlow { bottom }.collect { scroll.scrollTo(minOf(it + edge - scroll.viewportSize, area.top - edge).roundToInt().coerceAtLeast(scroll.value)) }
+            }
+        }
+    }
+    Card(
+        Modifier.fluidBlock(area).onPlaced { bottom = area.top + it.size.height }.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable(null, indication = null, role = Role.Button, onClick = ::tap)
+                .semantics { stateDescription = if (open) tr.expanded else tr.collapsed }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(Ic.Right, null, Modifier.graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Unfold(Unit.takeIf { open }) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                CompositionLocalProvider(LocalArea provides area) { content() }
+            }
+        }
+    }
 }
 
 /** The button for the main thing to do: a pill that gets squarer while you press it; a spinner when [busy]. */
@@ -170,18 +220,17 @@ fun StepperRow(label: String, value: Int, step: Int = 5, onChange: (Int) -> Unit
 
 /** − 25 min +  : each tap 5 min; tap the number to type it. */
 @Composable
-fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = "Minuten", step: Int = 5) {
+fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = tr.minutes, step: Int = 5) {
     var typing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val unit = if (step == 1) "minuut" else "minuten"
-        IconButton({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, "$step $unit minder") }
+        IconButton({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, tr.less(step)) }
         Text(
             "$value min",
             Modifier.clickable { typing = true }.widthIn(min = 56.dp).padding(vertical = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        IconButton({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, "$step $unit meer") }
+        IconButton({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, tr.more(step)) }
     }
     if (typing) NumberDialog(title, value, { typing = false }) { onChange(it); typing = false }
 }
@@ -212,7 +261,7 @@ private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, n
             )
         },
         confirmButton = { TextButton({ onDone(text) }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
@@ -221,8 +270,8 @@ private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, n
 fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     text = { Text(text) },
-    confirmButton = { TextButton({ onConfirm(); onDismiss() }) { Text("Verwijderen") } },
-    dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
+    confirmButton = { TextButton({ onConfirm(); onDismiss() }) { Text(tr.delete) } },
+    dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
 )
 
 /** Fold-out choice field; optional search entry ([onSearch]) and "+ new" entry, and per entry ✏ (edit) and a delete button (with confirmation). */
@@ -251,7 +300,7 @@ fun <T> Picker(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     selected?.let(icon)?.let { Icon(it, null, Modifier.padding(end = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary) }
                     Text(
-                        selected?.let(name) ?: "Kies…", Modifier.weight(1f),
+                        selected?.let(name) ?: tr.choose, Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Icon(Ic.DropDown, null)
@@ -267,21 +316,21 @@ fun <T> Picker(
                     trailingIcon = if (canDelete(item) && (onEdit != null || onDelete != null)) {
                         {
                             Row {
-                                onEdit?.let { IconButton({ open = false; it(item) }) { Icon(Ic.Edit, "Aanpassen") } }
-                                onDelete?.let { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, "Verwijderen") } }
+                                onEdit?.let { IconButton({ open = false; it(item) }) { Icon(Ic.Edit, tr.adjust) } }
+                                onDelete?.let { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, tr.delete) } }
                             }
                         }
                     } else null,
                 )
             }
             if ((addLabel != null || onSearch != null) && items.isNotEmpty()) HorizontalDivider()
-            onSearch?.let { DropdownMenuItem(text = { Text("Adres of plek zoeken…") }, leadingIcon = { Icon(Ic.Search, null) }, onClick = { open = false; it() }) }
+            onSearch?.let { DropdownMenuItem(text = { Text(tr.searchAddress) }, leadingIcon = { Icon(Ic.Search, null) }, onClick = { open = false; it() }) }
             if (addLabel != null) {
                 DropdownMenuItem(text = { Text(addLabel) }, leadingIcon = { Icon(Ic.Add, null) }, onClick = { open = false; onAdd() })
             }
         }
     }
-    deleting?.let { item -> ConfirmDialog("${name(item)} verwijderen?", { deleting = null }) { onDelete?.invoke(item) } }
+    deleting?.let { item -> ConfirmDialog(tr.deleteAsk(name(item)), { deleting = null }) { onDelete?.invoke(item) } }
 }
 
 /**

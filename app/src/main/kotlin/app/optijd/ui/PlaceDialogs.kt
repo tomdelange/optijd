@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.optijd.data.Store
+import app.optijd.lang.tr
 import app.optijd.model.Destination
 import app.optijd.model.Place
 
@@ -47,11 +48,11 @@ private fun EditDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } },
-    confirmButton = { TextButton({ onSave(); onDismiss() }, enabled = canSave) { Text("Opslaan") } },
+    confirmButton = { TextButton({ onSave(); onDismiss() }, enabled = canSave) { Text(tr.save) } },
     dismissButton = {
         Row {
-            onDelete?.let { TextButton({ it(); onDismiss() }) { Text("Verwijderen", color = MaterialTheme.colorScheme.error) } }
-            TextButton(onDismiss) { Text("Annuleren") }
+            onDelete?.let { TextButton({ it(); onDismiss() }) { Text(tr.delete, color = MaterialTheme.colorScheme.error) } }
+            TextButton(onDismiss) { Text(tr.cancel) }
         }
     },
 )
@@ -70,10 +71,10 @@ private fun NameField(name: String, label: String, address: String, onChange: (S
 fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Place) -> Unit) {
     var p by remember { mutableStateOf(initial ?: Place(Store.newId(), "")) }
     val name = p.name.trim().ifEmpty { shortName(p.locationLabel) }
-    EditDialog(if (initial == null) "Nieuwe vertrekplek" else "Vertrekplek", name.isNotEmpty(), onDismiss, { onSave(p.copy(name = name)) }, onDelete) {
-        NameField(p.name, "Naam, bijv. Thuis (mag leeg)", p.locationLabel) { p = p.copy(name = it) }
+    EditDialog(if (initial == null) tr.newFrom else tr.fromPlace, name.isNotEmpty(), onDismiss, { onSave(p.copy(name = name)) }, onDelete) {
+        NameField(p.name, tr.nameOfPlace, p.locationLabel) { p = p.copy(name = it) }
         LocationRow(p.spot != null, p.locationLabel) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
-        Text("Naar de eerste halte of het station", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+        Text(tr.toFirstStop, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
         WayChips(p.bike) { p = p.copy(bike = it) }
     }
 }
@@ -82,14 +83,14 @@ fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? 
 fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Destination) -> Unit) {
     var d by remember { mutableStateOf(initial ?: Destination(Store.newId(), "")) }
     val name = d.name.trim().ifEmpty { shortName(d.locationLabel) }
-    EditDialog(if (initial == null) "Nieuwe bestemming" else "Bestemming", name.isNotEmpty(), onDismiss, { onSave(d.copy(name = name)) }, onDelete) {
-        NameField(d.name, "Naam, bijv. School (mag leeg)", d.locationLabel) { d = d.copy(name = it) }
+    EditDialog(if (initial == null) tr.newDestination else tr.destination, name.isNotEmpty(), onDismiss, { onSave(d.copy(name = name)) }, onDelete) {
+        NameField(d.name, tr.nameOfDestination, d.locationLabel) { d = d.copy(name = it) }
         LocationRow(d.spot != null, d.locationLabel) { lat, lon, label -> d = d.copy(lat = lat, lon = lon, locationLabel = label) }
-        StepperRow("Marge (eerder zijn)", d.marginMinutes) { d = d.copy(marginMinutes = it) }
+        StepperRow(tr.margin, d.marginMinutes) { d = d.copy(marginMinutes = it) }
     }
 }
 
 /** Fiets or Lopen: how you get to the first stop or station (or all the way, when that is quicker). */
 @Composable
 fun WayChips(bike: Boolean, onChange: (Boolean) -> Unit) =
-    SlideSwitch(listOf(true, false), bike, onChange, { if (it) "Fiets" else "Lopen" }, { if (it) Ic.Bike else Ic.Walk })
+    SlideSwitch(listOf(true, false), bike, onChange, { if (it) tr.bike else tr.walk }, { if (it) Ic.Bike else Ic.Walk })

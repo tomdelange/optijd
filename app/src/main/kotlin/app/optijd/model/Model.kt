@@ -2,6 +2,8 @@
 
 package app.optijd.model
 
+import app.optijd.lang.Vehicle
+import app.optijd.lang.tr
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -103,15 +105,17 @@ data class Ride(
     val departLive: LocalDateTime get() = depart.plusMinutes(delay.toLong())
     val arriveLive: LocalDateTime get() = arrive.plusMinutes(arriveDelay.toLong())
 
-    /** "Trein", "Bus", ... for the list. */
-    val kind
+    val vehicle
         get() = when (mode) {
-            "BUS", "COACH" -> "Bus"
-            "TRAM" -> "Tram"
-            "SUBWAY", "METRO" -> "Metro"
-            "FERRY" -> "Pont"
-            else -> "Trein"
+            "BUS", "COACH" -> Vehicle.BUS
+            "TRAM" -> Vehicle.TRAM
+            "SUBWAY", "METRO" -> Vehicle.METRO
+            "FERRY" -> Vehicle.FERRY
+            else -> Vehicle.TRAIN
         }
+
+    /** "Trein", "Bus", ... for the list. */
+    val kind get() = tr.vehicle(vehicle)
 }
 
 /**
@@ -148,7 +152,7 @@ data class Trip(
 
     /** Minutes you cycle or walk yourself: to the first stop and from the last, or the whole way. */
     val ownMinutes get() = if (rides.isEmpty()) doorMinutes else access + egress
-    val label get() = rides.firstOrNull()?.kind ?: "Trein"
+    val label get() = rides.firstOrNull()?.kind ?: tr.train
     val live get() = rides.any { it.live }
 
     /** Largest live delay of any ride, in minutes. */

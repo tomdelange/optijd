@@ -2,23 +2,24 @@ package app.optijd.data
 
 import app.optijd.engine.Planner
 import app.optijd.engine.TrainSource
+import app.optijd.lang.tr
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.Ride
 import app.optijd.model.Rules
 import app.optijd.model.Spot
 import app.optijd.model.Trip
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
-import java.time.ZoneId
 
 /**
  * Door-to-door trips from Transitous (https://transitous.org): free, open, all Dutch public transport with live
@@ -76,7 +77,7 @@ class Transitous(
 
     /** Places (schools, shops), stops and addresses by name: OpenStreetMap data. */
     suspend fun geocode(query: String): List<Hit> =
-        parseHits(get("$base/v1/geocode?text=${enc(query)}&language=nl&numResults=10"))
+        parseHits(get("$base/v1/geocode?text=${enc(query)}&language=${tr.locale.language}&numResults=10"))
 
     private companion object {
         const val NAME = "Transitous"

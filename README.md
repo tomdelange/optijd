@@ -4,6 +4,9 @@ Android-app die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn
 sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Heeft je trein
 vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
+In het Nederlands, Engels, Duits, Frans, Spaans en Pools: optijd volgt de taal van je telefoon, of je kiest zelf
+een taal in Instellingen. Verbetering van een vertaling? De teksten staan in `app/src/main/kotlin/app/optijd/lang/`.
+
 ## Installeren op je telefoon
 
 1. Open op je telefoon de [nieuwste release](https://github.com/tomdelange/optijd/releases/latest).

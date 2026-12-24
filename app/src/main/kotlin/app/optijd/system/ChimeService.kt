@@ -22,6 +22,7 @@ import android.os.Vibrator
 import app.optijd.MainActivity
 import app.optijd.OptijdApp
 import app.optijd.R
+import app.optijd.lang.tr
 import java.time.LocalDateTime
 import kotlin.coroutines.resume
 import kotlin.math.pow
@@ -149,8 +150,8 @@ class ChimeService : Service() {
 
     private fun notification(title: String, text: String): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Herinneringen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Als een stap van je planning begint. Geluid en trillen stel je in optijd in."
+            NotificationChannel(CHANNEL, tr.reminders, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr.channelReminderInfo
                 setSound(null, null)
                 enableVibration(false)
             },

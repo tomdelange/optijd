@@ -2,6 +2,7 @@ package app.optijd.system
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -43,7 +44,7 @@ enum class Sounding(val type: Int, val usage: Int, private val file: String) {
         }
     }
 
-    /** The sounds of the phone, by name. */
+    /** The sounds of the phone, by name. For a reminder only the short ones: that list also has whole tunes. */
     suspend fun tones(context: Context): List<Tone> = withContext(Dispatchers.IO) {
         try {
             val manager = RingtoneManager(context.applicationContext).also { it.setType(type) }
@@ -54,15 +55,34 @@ enum class Sounding(val type: Int, val usage: Int, private val file: String) {
                         add(Tone(manager.getRingtoneUri(c.position).toString(), name))
                     }
                 }
-            }.distinctBy { it.name }.sortedBy { it.name.lowercase() }
+            }.distinctBy { it.name }.let { all -> if (this@Sounding == REMINDER) short(all.map { it to length(context, it) }) else all }.sortedBy { it.name.lowercase() }
         } catch (_: Exception) { // some phones have their own way of keeping sounds
             emptyList()
+        }
+    }
+
+    /** In milliseconds; what can't be measured counts as long. */
+    private fun length(context: Context, tone: Tone): Long {
+        val meta = MediaMetadataRetriever()
+        return try {
+            meta.setDataSource(context, Uri.parse(tone.uri))
+            meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: Long.MAX_VALUE
+        } catch (_: Exception) {
+            Long.MAX_VALUE
+        } finally {
+            meta.release()
         }
     }
 
     private companion object {
         val line = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     }
+}
+
+/** The sounds of at most 1.5 s. A phone with hardly any of those: its shortest ones. */
+internal fun short(all: List<Pair<Tone, Long>>): List<Tone> {
+    val byLength = all.sortedBy { it.second }
+    return byLength.take(maxOf(8, byLength.count { it.second <= 1500 })).map { it.first }
 }
 
 /** Lets you hear a sound once while you choose. */

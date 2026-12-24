@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.optijd.lang.tr
 import app.optijd.system.Ringer
 import app.optijd.system.about
 import app.optijd.system.clocks
@@ -60,13 +61,13 @@ fun RingScreen(ringer: Ringer) {
             Text(r.about(), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.weight(1f))
             val wide = Modifier.widthIn(max = 420.dp).fillMaxWidth()
-            Button({ ringer.stop() }, wide.height(80.dp)) { Text("Stop", style = MaterialTheme.typography.headlineSmall) }
+            Button({ ringer.stop() }, wide.height(80.dp)) { Text(tr.stop, style = MaterialTheme.typography.headlineSmall) }
             if (r.more.isNotEmpty()) {
                 FilledTonalButton({ ringer.stop(awake = true) }, wide.padding(top = 12.dp).height(64.dp)) {
-                    Text("Ik ben wakker", style = MaterialTheme.typography.titleMedium)
+                    Text(tr.awake, style = MaterialTheme.typography.titleMedium)
                 }
                 Text(
-                    "Stop: de volgende gaat om ${r.more.take(1).clocks()}. Ik ben wakker: ${r.more.clocks()} ${if (r.more.size > 1) "gaan" else "gaat"} niet meer af.",
+                    tr.ringInfo(r.more.take(1).clocks(), r.more.clocks(), many = r.more.size > 1),
                     Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
                 )
             }

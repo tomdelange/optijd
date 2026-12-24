@@ -7,11 +7,12 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import app.optijd.engine.Appointment
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.optijd.lang.tr
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 const val AGENDA_PERMISSION = Manifest.permission.READ_CALENDAR
 
@@ -33,7 +34,7 @@ suspend fun appointments(context: Context, max: Int = 6): List<Appointment> = wi
         )?.use { c ->
             while (c.moveToNext() && list.size < max) {
                 val at = Instant.ofEpochMilli(c.getLong(1)).atZone(ZoneId.systemDefault()).toLocalDateTime()
-                list += Appointment(c.getString(0)?.trim().orEmpty().ifEmpty { "Afspraak" }, at, c.getString(2).orEmpty())
+                list += Appointment(c.getString(0)?.trim().orEmpty().ifEmpty { tr.appointment }, at, c.getString(2).orEmpty())
             }
         }
     } catch (_: RuntimeException) {

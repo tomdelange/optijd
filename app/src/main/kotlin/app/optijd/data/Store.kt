@@ -1,5 +1,7 @@
 package app.optijd.data
 
+import app.optijd.lang.isHome
+import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
 import app.optijd.model.Destination
 import app.optijd.model.Hit
@@ -148,7 +150,7 @@ data class AppData(
     }
     /** "+ Nieuw": a copy of the routine in use (or a one-step start), named [name], and switch to it. */
     fun copyTemplate(name: String): AppData {
-        val steps = template?.steps ?: listOf(Step(0, "Opstaan", 20, bell = true))
+        val steps = template?.steps ?: listOf(Step(0, tr.getUp, 20, bell = true))
         val t = Template(Store.newId(), name, steps.map { it.copy(id = Store.newId()) })
         return withTemplate(t).useTemplate(t.id)
     }
@@ -164,7 +166,7 @@ data class AppData(
 
     /** Welcome screen: home goes in "Thuis" (or the first place without a location, or a new one). */
     fun withHome(lat: Double, lon: Double, label: String, bike: Boolean): AppData {
-        val home = places.find { it.name.equals("Thuis", ignoreCase = true) } ?: places.find { it.spot == null } ?: Place(Store.newId(), "Thuis")
+        val home = places.find { isHome(it.name) } ?: places.find { it.spot == null } ?: Place(Store.newId(), tr.home)
         return withPlace(home.copy(lat = lat, lon = lon, locationLabel = label, bike = bike))
     }
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
@@ -234,15 +236,15 @@ data class AppData(
 
     companion object {
         /** First launch: the handwritten 09:00 list as a starting point. */
-        val seed = AppData(
+        val seed get() = AppData(
             templates = listOf(
                 Template(
-                    1, "Ochtend",
-                    listOf(Step(1, "Opstaan", 20, bell = true), Step(2, "Aankleden", 25), Step(3, "Tanden / WC", 10), Step(4, "Naar beneden", 5)),
+                    1, tr.morning,
+                    listOf(Step(1, tr.getUp, 20, bell = true), Step(2, tr.getDressed, 25), Step(3, tr.brushTeeth, 10), Step(4, tr.goDown, 5)),
                 ),
             ),
-            places = listOf(Place(1, "Thuis")),
-            destinations = listOf(Destination(1, "School")),
+            places = listOf(Place(1, tr.home)),
+            destinations = listOf(Destination(1, tr.school)),
             bells = true,
         )
     }

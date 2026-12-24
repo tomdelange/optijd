@@ -2,12 +2,10 @@ package app.optijd.ui
 
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -39,21 +37,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -69,14 +59,17 @@ import app.optijd.data.Chime
 import app.optijd.data.Release
 import app.optijd.data.Settings
 import app.optijd.engine.Planner
+import app.optijd.lang.Language
+import app.optijd.lang.tr
 import app.optijd.model.Repeat
 import app.optijd.system.AGENDA_PERMISSION
 import app.optijd.system.ChimeService
+import app.optijd.system.Languages
 import app.optijd.system.Ringer
 import app.optijd.system.Sounding
 import app.optijd.system.UpdateState
 import app.optijd.system.Updater
-import app.optijd.system.hasDutchVoice
+import app.optijd.system.hasVoice
 import app.optijd.system.installVoice
 import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
@@ -85,134 +78,120 @@ import app.optijd.system.openNotifySettings
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SOURCES = "https://transitous.org/sources/"
 private const val OSM = "https://www.openstreetmap.org/copyright"
 
 /** Train preference, time on the station, updates, and where the travel info comes from. */
 @Composable
-fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, scroll: ScrollState = rememberScrollState(), onBack: () -> Unit) = Screen("Instellingen", onBack, scroll) {
+fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, scroll: ScrollState = rememberScrollState(), onBack: () -> Unit) = Screen(tr.settings, onBack, scroll) {
     val s = data.settings
     fun set(change: (Settings) -> Settings) = edit { it.withSettings(change(it.settings)) }
 
-    Section(title = "Welke reis?") {
+    Section(Modifier.animateContentSize(), title = tr.updates) { UpdatePanel(updater) }
+    Section(title = tr.whichTrip) {
         WeightSlider(s.ownWeight) { w -> set { it.copy(ownWeight = w) } }
-        Choice("Zo lang mogelijk slapen", "De reis waarmee je het langst kunt slapen, met fietsen en lopen zoals hierboven", !s.preferDirect) {
+        Choice(tr.sleepLongest, tr.sleepLongestInfo, !s.preferDirect) {
             set { it.copy(preferDirect = false) }
         }
         Choice(
-            "Liever direct", "Een reis zonder overstap, als die hooguit ${s.preferDirectMinutes} min eerder gaat",
+            tr.direct, tr.directInfo(s.preferDirectMinutes),
             s.preferDirect,
         ) { set { it.copy(preferDirect = true) } }
-        Unfold(s.preferDirectMinutes.takeIf { s.preferDirect }) { StepperRow("Hooguit eerder", it) { m -> set { it.copy(preferDirectMinutes = m) } } }
+        Unfold(s.preferDirectMinutes.takeIf { s.preferDirect }) { StepperRow(tr.atMostEarlier, it) { m -> set { it.copy(preferDirectMinutes = m) } } }
         Text(
-            "Geldt meteen, ook voor je huidige planning. Met ‹ › kies je altijd zelf een andere reis.",
+            tr.appliesNow,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Section(title = "Op het station") {
-        StepperRow("Extra tijd", s.extraMinutes, step = 1) { m -> set { it.copy(extraMinutes = m) } }
+    Section(title = tr.atStation) {
+        StepperRow(tr.extraTime, s.extraMinutes, step = 1) { m -> set { it.copy(extraMinutes = m) } }
         Text(
-            "Transitous rekent fietsen of lopen precies tot de vertrektijd. Dit komt erbovenop: fiets stallen en naar het perron of de halte.",
+            tr.extraTimeInfo,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Section(title = "Wekker") {
+    Section(title = tr.alarm) {
         Text(
-            "Met ✏ in je planning kies je bij welke stappen een wekker afgaat. De wekker klinkt ook als Niet storen aan staat.",
+            tr.alarmInfo,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SoundPicker(Sounding.ALARM, s.alarmTone, "Standaard van je telefoon", Modifier.padding(top = 10.dp, bottom = 4.dp)) { t -> set { it.copy(alarmTone = t) } }
+        SoundPicker(Sounding.ALARM, s.alarmTone, tr.phoneSound, Modifier.padding(top = 10.dp, bottom = 4.dp)) { t -> set { it.copy(alarmTone = t) } }
         AlarmTest(ringer)
     }
-    Section(title = "Herinneringen") {
+    FoldSection(tr.reminders, scroll) {
         val chime = s.chime
         val context = LocalContext.current
         fun change(new: Chime) = set { it.copy(chime = new) }
-        SwitchRow("Herinnering per stap", "Als een stap begint of als je moet vertrekken. Alleen als de wekkers van je planning aan staan.", chime.on) { change(chime.copy(on = it)) }
+        SwitchRow(tr.reminderPerStep, tr.reminderPerStepInfo, chime.on) { change(chime.copy(on = it)) }
         Unfold(chime.takeIf { it.on }) { c ->
             Column {
-                SwitchRow("Geluid", "Een korte toon. Niet als je telefoon op stil staat.", c.sound) { change(c.copy(sound = it)) }
+                SwitchRow(tr.sound, tr.soundInfo, c.sound) { change(c.copy(sound = it)) }
                 Unfold(c.takeIf { it.sound }) { v ->
-                    SoundPicker(Sounding.REMINDER, v.tone, "Standaard", Modifier.padding(bottom = 8.dp), small = true) { change(v.copy(tone = it)) }
+                    SoundPicker(Sounding.REMINDER, v.tone, tr.standard, Modifier.padding(bottom = 8.dp), small = true) { change(v.copy(tone = it)) }
                 }
-                SwitchRow("Trillen", "Twee keer kort, ook als je telefoon op stil staat.", c.shake) { change(c.copy(shake = it)) }
-                SwitchRow("Scherm inschakelen", "Toont de stap op je vergrendelscherm.", c.light) { change(c.copy(light = it)) }
-                SwitchRow("Stap voorlezen", "Een stem leest de naam van de stap voor. Niet als je telefoon op stil staat.", c.voice) { change(c.copy(voice = it)) }
+                SwitchRow(tr.vibrate, tr.vibrateInfo, c.shake) { change(c.copy(shake = it)) }
+                SwitchRow(tr.screenOn, tr.screenOnInfo, c.light) { change(c.copy(light = it)) }
+                SwitchRow(tr.readAloud, tr.readAloudInfo, c.voice) { change(c.copy(voice = it)) }
                 if (c.voice) VoiceHint()
                 val attempt = rememberAlarmSwitch(null)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (c.sound || c.shake || c.light || c.voice) "Herinnering testen" else "Alles staat uit: je krijgt alleen een melding.",
+                        if (c.sound || c.shake || c.light || c.voice) tr.testReminder else tr.allOff,
                         Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton({ attempt { ChimeService.start(context, LocalDateTime.now(), data.template?.steps?.getOrNull(1)?.name ?: "Aankleden", "Test", wait = c.light) } }) {
-                        Text(if (c.light) "Test over 5 sec" else "Testen")
+                    TextButton({ attempt { ChimeService.start(context, LocalDateTime.now(), data.template?.steps?.getOrNull(1)?.name ?: tr.getDressed, tr.test, wait = c.light) } }) {
+                        Text(if (c.light) tr.testIn(5) else tr.testNow)
                     }
                 }
             }
         }
     }
-    Section(title = "Elke week") {
+    Section(title = tr.everyWeek) {
         if (data.repeats.isEmpty()) Text(
-            "Nog geen wekelijkse planningen. Tik op ↻ rechtsboven in je planning om die elke week te laten terugkomen.",
+            tr.noWeekly,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         data.repeats.forEach { r -> RepeatRow(r) { edit { it.withoutRepeat(r.id) } } }
     }
-    Section(title = "Meldingen en agenda") {
+    Section(title = tr.notifyAndAgenda) {
         NotifyRow(s.notify) { on -> set { it.copy(notify = on, askedNotify = true) } }
         AgendaSwitch(s.agenda == true) { on -> set { it.copy(agenda = on) } }
     }
-    Section(title = "Experimenteel") {
+    Section(title = if (tr.language == "Language") tr.language else "${tr.language} · Language") { LanguagePicker() }
+    Section(title = tr.experimental) {
         SwitchRow(
-            "Meer keuzes bij weinig treinen",
-            "Zijn er minder dan ${Planner.FEW_CHOICES} zinnige keuzes voor ‹ ›, dan komen de beste andere treinen erbij — ook als je daarvoor eerder op moet én later aankomt.",
+            tr.moreChoices,
+            tr.moreChoicesInfo(Planner.FEW_CHOICES),
             s.moreChoices,
         ) { on -> set { it.copy(moreChoices = on) } }
     }
-    Section(Modifier.animateContentSize(), title = "Updates") { UpdatePanel(updater) }
-    About(updater.version, scroll)
-}
-
-/** Folded in, because you seldom need it: only the title, and an arrow that turns down when it opens. */
-@Composable
-private fun About(version: String, scroll: ScrollState) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 90f else 0f, spring(Spring.DampingRatioNoBouncy, 700f), label = "pijl")
-    val scope = rememberCoroutineScope()
-    val top = remember { floatArrayOf(0f) }
-    Section(
-        Modifier.onPlaced { top[0] = it.positionInParent().y }.semantics { stateDescription = if (open) "Uitgeklapt" else "Ingeklapt" },
-        onClick = {
-            open = !open
-            // It is the last block, so it unfolds below the edge: scroll along, but keep the title on the screen.
-            if (open) scope.launch { withTimeoutOrNull(700) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(minOf(it, top[0].roundToInt()).coerceAtLeast(scroll.value)) } } }
-        },
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Over optijd", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Icon(Ic.Right, null, Modifier.graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Unfold(Unit.takeIf { open }) {
-            Column(Modifier.padding(top = 8.dp)) {
-                Link("Reisinfo: Transitous", "Gratis en open reisinformatie — bekijk de bronnen", SOURCES)
-                Link("Transitous steunen", "Doneer aan het project dat de reisinfo levert", "https://transitous.org/donate/")
-                Link("Autoroutes: Valhalla", "Open routeplanner op de server van FOSSGIS", "https://github.com/valhalla/valhalla")
-                Link("Files en werkzaamheden", "Open data van Rijkswaterstaat en NDW", "https://opendata.ndw.nu/")
-                Link("Adressen: PDOK", "Locatieserver van de Nederlandse overheid (Kadaster)", "https://www.pdok.nl/")
-                Link("Broncode", "Open source onder GPL-3.0", "https://github.com/tomdelange/optijd")
-                Text(
-                    "Versie $version · kaartdata © OpenStreetMap-bijdragers",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    FoldSection(tr.about, scroll) {
+        Link(tr.aboutTrips, tr.aboutTripsInfo, SOURCES)
+        Link(tr.donate, tr.donateInfo, "https://transitous.org/donate/")
+        Link(tr.aboutCar, tr.aboutCarInfo, "https://github.com/valhalla/valhalla")
+        Link(tr.aboutJams, tr.aboutJamsInfo, "https://opendata.ndw.nu/")
+        Link(tr.aboutAddresses, tr.aboutAddressesInfo, "https://www.pdok.nl/")
+        Link(tr.sourceCode, tr.sourceCodeInfo, "https://github.com/tomdelange/optijd")
+        Text(
+            tr.credits(updater.version),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
-/** The phone has no Dutch voice yet: where to get it. */
+/** The language of the phone, or one you choose; each by its own name, so you can always find yours back. */
+@Composable
+private fun LanguagePicker() {
+    val activity = LocalActivity.current ?: return
+    val choices = listOf(null) + Language.entries
+    Picker(tr.language, choices.map { it?.label ?: tr.phoneLanguage }, Languages.chosen(activity)?.label ?: tr.phoneLanguage, { it }, { label ->
+        Languages.choose(activity, Language.entries.find { it.label == label })
+        activity.recreate()
+    })
+}
+
+/** The phone has no voice in this language yet: where to get it. */
 @Composable
 private fun VoiceHint() {
     val context = LocalContext.current
@@ -222,11 +201,11 @@ private fun VoiceHint() {
         looks++
         onPauseOrDispose {}
     }
-    LaunchedEffect(looks) { missing = !hasDutchVoice(context) }
+    LaunchedEffect(looks) { missing = !hasVoice(context) }
     Unfold(missing.takeIf { it }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Notice(Ic.Download, "Je telefoon heeft nog geen Nederlandse stem.") }
-            TextButton({ installVoice(context) }) { Text("Installeren") }
+            Column(Modifier.weight(1f)) { Notice(Ic.Download, tr.noVoice) }
+            TextButton({ installVoice(context) }) { Text(tr.install) }
         }
     }
 }
@@ -238,8 +217,8 @@ private fun AlarmTest(ringer: Ringer) {
     val wait = alarms.any { it.destId == Ringer.TEST && it.rings.isNotEmpty() }
     val switchOn = rememberAlarmSwitch(null)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (wait) "De wekker gaat zo af. Je kunt je telefoon nu vergrendelen." else "Wekker testen", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        TextButton({ switchOn { ringer.test() } }, enabled = !wait) { Text("Test over 10 sec") }
+        Text(if (wait) tr.ringsSoon else tr.testAlarm, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        TextButton({ switchOn { ringer.test() } }, enabled = !wait) { Text(tr.testIn(10)) }
     }
 }
 
@@ -250,12 +229,12 @@ private fun RepeatRow(r: Repeat, onDelete: () -> Unit) = Row(Modifier.fillMaxWid
     Column(Modifier.weight(1f)) {
         Text("${r.dest.name} ${r.time}", style = MaterialTheme.typography.bodyLarge)
         Text(
-            "${r.days.sorted().joinToString(", ") { WEEK[it - 1] }} · vanaf ${r.from.name} · ${if (r.car) "auto" else "trein"}",
+            tr.weeklyRow(r.days.sorted().joinToString(", ") { WEEK[it - 1] }, if (r.from.here) tr.here else r.from.name, r.car),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    IconButton({ sure = true }) { Icon(Ic.Delete, "Niet meer elke week", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-    if (sure) ConfirmDialog("${r.dest.name} ${r.time} niet meer elke week klaarzetten?", { sure = false }, onDelete)
+    IconButton({ sure = true }) { Icon(Ic.Delete, tr.dropWeekly, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (sure) ConfirmDialog(tr.dropWeeklyAsk("${r.dest.name} ${r.time}"), { sure = false }, onDelete)
 }
 
 /** Messages about delays. When Android does not allow them, the switch is off and turning it on asks (or opens Android's screen). */
@@ -269,7 +248,7 @@ private fun NotifyRow(on: Boolean, onChange: (Boolean) -> Unit) {
     }
     val may = remember(looks) { mayNotify(context) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) looks++ else openNotifySettings(context) }
-    SwitchRow("Melding bij vertraging", "Vanaf 3 uur voor vertrek kijkt optijd ongeveer elk kwartier of je trein op tijd rijdt, ook als de app dicht is.", on && may) { want ->
+    SwitchRow(tr.delayNotice, tr.delayNoticeInfo, on && may) { want ->
         onChange(want)
         if (want && !may) notifyPermission?.let(ask::launch) ?: openNotifySettings(context)
     }
@@ -280,7 +259,7 @@ private fun AgendaSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChange(it) }
     SwitchRow(
-        "Afspraken uit je agenda", "Je afspraken blijven op je telefoon. Tik je er een aan, dan zoekt optijd alleen het adres op.", on && mayReadAgenda(context),
+        tr.agenda, tr.agendaInfo, on && mayReadAgenda(context),
     ) { want -> if (want && !mayReadAgenda(context)) ask.launch(AGENDA_PERMISSION) else onChange(want) }
 }
 
@@ -310,34 +289,34 @@ private fun UpdatePanel(updater: Updater) {
         }
 
     when (val s = state) {
-        UpdateState.Idle -> Line("Versie ${updater.version}", action = "Zoek naar update") { updater.check() }
+        UpdateState.Idle -> Line(tr.version(updater.version), action = tr.checkUpdate) { updater.check() }
         UpdateState.Checking -> {
-            Line("Zoeken naar een update…")
+            Line(tr.checkingUpdate)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        UpdateState.UpToDate -> Line("Je hebt de nieuwste versie (${updater.version})", action = "Opnieuw") { updater.check() }
+        UpdateState.UpToDate -> Line(tr.upToDate(updater.version), action = tr.again) { updater.check() }
         is UpdateState.Available -> {
-            Line("Versie ${s.release.version} is uit", c.primary)
-            Text("Je hebt nu ${updater.version}. Na het bijwerken sluit optijd even; open hem daarna weer.", style = small, color = c.onSurfaceVariant)
+            Line(tr.versionOut(s.release.version), c.primary)
+            Text(tr.afterUpdate(updater.version), style = small, color = c.onSurfaceVariant)
             Button({ start(s.release) }, Modifier.padding(top = 8.dp)) {
                 Icon(Ic.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Bijwerken naar ${s.release.version}")
+                Text(tr.updateTo(s.release.version))
             }
             if (waiting != null) Text(
-                "Zet \"Toestaan van deze bron\" aan en ga terug: dan gaat het bijwerken verder.",
+                tr.allowInstall,
                 Modifier.padding(top = 4.dp), style = small, color = c.onSurfaceVariant,
             )
         }
         is UpdateState.Downloading -> {
-            Line("Downloaden… ${(s.progress * 100).roundToInt()}%")
+            Line(tr.downloading((s.progress * 100).roundToInt()))
             LinearProgressIndicator({ s.progress }, Modifier.fillMaxWidth())
         }
         is UpdateState.Installing -> {
-            Line("Installeren…")
+            Line(tr.installing)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        is UpdateState.Failed -> Line(s.message, c.error, "Opnieuw") { s.release?.let(::start) ?: updater.check() }
+        is UpdateState.Failed -> Line(s.message, c.error, tr.again) { s.release?.let(::start) ?: updater.check() }
     }
 }
 
@@ -350,7 +329,7 @@ private fun UpdatePanel(updater: Updater) {
 private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
     val small = MaterialTheme.typography.bodySmall
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Fietsen en lopen weegt mee", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(tr.weight, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text("${halves(percent / 50)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     }
     val state = rememberSliderState(percent / 100f, 5, 0f..3f) // 0× … 3×, 5 stops in between
@@ -359,9 +338,8 @@ private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
         (v * 2).roundToInt().times(50).takeIf { it != percent }?.let(onChange)
     })
     Text(
-        if (percent == 0) "Fietsen en lopen tellen niet: de reis waarmee je het laatst weg kunt, hoe ver je ook fietst."
-        else "1 min fietsen of lopen telt als ${halves(percent / 50)} min eerder weg. Voorbeeld: 2 min fietsen naar het station " +
-            "wint van 17 min als je er hooguit ${halves(15 * percent / 50)} min eerder voor weg moet.",
+        if (percent == 0) tr.weightZero
+        else tr.weightInfo(halves(percent / 50), halves(15 * percent / 50)),
         Modifier.padding(bottom = 8.dp), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -423,7 +401,7 @@ fun Credits(modifier: Modifier = Modifier, car: Boolean = false) {
             withLink(LinkAnnotation.Url(OSM, link)) { append("OpenStreetMap") }
             if (car) {
                 append(" · ")
-                withLink(LinkAnnotation.Url("https://www.openstreetmap.org/fixthemap", link)) { append("kaart verbeteren") }
+                withLink(LinkAnnotation.Url("https://www.openstreetmap.org/fixthemap", link)) { append(tr.improveMap) }
             }
         },
         modifier, textAlign = TextAlign.Center,

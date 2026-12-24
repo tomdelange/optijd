@@ -34,8 +34,9 @@ import app.optijd.engine.CarSource
 import app.optijd.engine.Maker
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
-import app.optijd.system.UpdateState
+import app.optijd.lang.tr
 import app.optijd.system.Ringer
+import app.optijd.system.UpdateState
 import app.optijd.system.Updater
 import java.time.LocalDate
 
@@ -50,7 +51,7 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
     val data by store.data.collectAsState()
     val update by updater.state.collectAsState()
     var settings by rememberSaveable { mutableStateOf(false) }
-    var later by rememberSaveable { mutableStateOf(false) } // "Later" on the welcome screen: until the app opens again
+    var later by rememberSaveable { mutableStateOf(false) } // tr.later on the welcome screen: until the app opens again
     var told by rememberSaveable { mutableStateOf(false) }
     var toldProblem by rememberSaveable { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
@@ -82,8 +83,8 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
         toldProblem = true
         snack.showSnackbar(
             when (problem) {
-                LoadProblem.RESTORED -> "Je gegevens waren beschadigd. De reservekopie is teruggezet; kijk of alles klopt."
-                LoadProblem.LOST -> "Je gegevens waren beschadigd en er was geen reservekopie. Je begint opnieuw."
+                LoadProblem.RESTORED -> tr.dataRestored
+                LoadProblem.LOST -> tr.dataLost
             },
             withDismissAction = true, duration = SnackbarDuration.Indefinite,
         )
@@ -92,7 +93,7 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
         val u = update as? UpdateState.Available ?: return@LaunchedEffect
         if (told || settings) return@LaunchedEffect
         told = true
-        val answer = snack.showSnackbar("Versie ${u.release.version} is uit", "Bekijk", duration = SnackbarDuration.Long)
+        val answer = snack.showSnackbar(tr.versionOut(u.release.version), tr.show, duration = SnackbarDuration.Long)
         if (answer == SnackbarResult.ActionPerformed) settings = true
     }
 

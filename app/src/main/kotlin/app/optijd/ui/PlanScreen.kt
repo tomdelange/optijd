@@ -85,10 +85,9 @@ import app.optijd.engine.TrainSource
 import app.optijd.engine.compute
 import app.optijd.engine.fits
 import app.optijd.engine.nearestPlace
-import app.optijd.engine.youAreAt
 import app.optijd.engine.query
 import app.optijd.engine.saved
-import app.optijd.system.Ringer
+import app.optijd.lang.tr
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -97,6 +96,7 @@ import app.optijd.model.PlanInput
 import app.optijd.model.Spot
 import app.optijd.model.Template
 import app.optijd.system.AGENDA_PERMISSION
+import app.optijd.system.Ringer
 import app.optijd.system.ageMinutes
 import app.optijd.system.appointments
 import app.optijd.system.currentLocation
@@ -106,17 +106,19 @@ import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openMaps
 import app.optijd.ui.theme.warning
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
@@ -127,7 +129,7 @@ fun PlanScreen(
     val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
     val scroll = rememberScrollState()
     Screen("optijd", scroll = scroll, actions = {
-        IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, "Instellingen") } }
+        IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, tr.settings) } }
     }) {
         ListBlock(data, edit, ringer, snack, searching.value)
         PlanForm(
@@ -155,27 +157,27 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
     if (repeating && input != null) RepeatDialog(input, data.repeatOf(input)?.days, { repeating = false }) { days -> edit { it.withRepeat(input, days) } }
     Row(Modifier.fluid().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         RollText(
-            input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) "Sjabloon" else "Nog geen planning",
+            input?.let { "${it.dest.name} · ${it.arriveBy.format(dayFmt)} · ${it.arriveBy.format(hhmm)}" } ?: if (editing) tr.routine else tr.noPlan,
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
         )
         Fade(input != null && !editing) {
             IconButton({ repeating = true }) {
                 val on = input != null && data.repeatOf(input) != null
-                Icon(Ic.Repeat, if (on) "Komt elke week terug" else "Elke week laten terugkomen", tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                Icon(Ic.Repeat, if (on) tr.comesBack else tr.letComeBack, tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
             }
         }
         AnimatedContent(editing, transitionSpec = { swap() }, contentAlignment = Alignment.CenterEnd, label = "potlood") { on ->
             if (on) FilledTonalButton({ editing = false }, ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 14.dp)) {
                 Icon(Ic.Check, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Klaar")
-            } else IconButton({ editing = true }) { Icon(Ic.Edit, "Sjabloon aanpassen") }
+                Text(tr.done)
+            } else IconButton({ editing = true }) { Icon(Ic.Edit, tr.editRoutine) }
         }
     }
     // Always takes its 2 dp, so the list does not jump when it comes and goes.
     Box(Modifier.fillMaxWidth().height(2.dp)) {
         Fade(searching) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = "Meer reizen zoeken" })
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = tr.searchingMore })
         }
     }
     AnimatedContent(Shown(editing, input, plan), transitionSpec = { swap() }, contentKey = { it.look }, label = "lijstje") { now ->
@@ -183,7 +185,7 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
             when {
                 now.editing -> TemplateEditor(data, edit)
                 now.input == null -> Text(
-                    "Kies hieronder waar en hoe laat je er moet zijn, en tik op Maak planning. Met ✏ pas je je sjabloon aan.",
+                    tr.startHint,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 else -> LastPlan(now.input, now.plan, edit, ringer, snack, data)
@@ -201,7 +203,7 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
     val scope = rememberCoroutineScope()
     fun tweak(change: (PlanInput) -> PlanInput) = edit { it.editLast(change) }
     if (plan == null) {
-        Text("Geen reis gevonden waarmee je op tijd bent.", color = MaterialTheme.colorScheme.error)
+        Text(tr.noTripInTime, color = MaterialTheme.colorScheme.error)
         return
     }
     // ‹ › step through the sensible choices only (see Planner.choices); null = nothing further that way.
@@ -219,20 +221,20 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
         onMaps = {
             val drive = input.trips.firstNotNullOfOrNull { it.car }
             val to = input.dest.spot
-            if (drive != null && to != null && !openMaps(context, Spot(drive.lat, drive.lon), to)) scope.launch { snack.showSnackbar("Google Maps openen lukt niet") }
+            if (drive != null && to != null && !openMaps(context, Spot(drive.lat, drive.lon), to)) scope.launch { snack.showSnackbar(tr.mapsFailed) }
         },
     )
 
     val skipped = input.steps.filter { it.id in input.skipped }
     if (skipped.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Overgeslagen:", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
+        Text(tr.skipped, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
         skipped.forEach { s ->
-            AssistChip({ tweak { it.copy(skipped = it.skipped - s.id) } }, { Text(s.name) }, leadingIcon = { Icon(Ic.Add, "Terugzetten", Modifier.size(18.dp)) })
+            AssistChip({ tweak { it.copy(skipped = it.skipped - s.id) } }, { Text(s.name) }, leadingIcon = { Icon(Ic.Add, tr.putBack, Modifier.size(18.dp)) })
         }
     }
 
     Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
-        TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text("Terug naar sjabloon") }
+        TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text(tr.backToRoutine) }
     }
     AlarmBlock(input, plan, ringer, snack, data.settings.chime.on)
 }
@@ -252,24 +254,24 @@ private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit
     var days by remember { mutableStateOf(old ?: setOf(input.arriveBy.dayOfWeek.value)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Elke week") },
+        title = { Text(tr.everyWeek) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${input.dest.name} om ${input.arriveBy.format(hhmm)}, vanaf ${input.from.name}")
+                Text(tr.weekly(input.dest.name, input.arriveBy.format(hhmm), input.from.name))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     WEEK.forEachIndexed { i, day -> PickChip(i + 1 in days, { days = if (i + 1 in days) days - (i + 1) else days + (i + 1) }, day) }
                 }
                 Text(
-                    "Vanaf de avond ervoor staat de planning klaar als je optijd opent. De wekker zet je zelf.",
+                    tr.weeklyInfo,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton({ onSave(days); onDismiss() }, enabled = days.isNotEmpty()) { Text("Opslaan") } },
+        confirmButton = { TextButton({ onSave(days); onDismiss() }, enabled = days.isNotEmpty()) { Text(tr.save) } },
         dismissButton = {
             Row {
-                if (old != null) TextButton({ onSave(emptySet()); onDismiss() }) { Text("Stoppen", color = MaterialTheme.colorScheme.error) }
-                TextButton(onDismiss) { Text("Annuleren") }
+                if (old != null) TextButton({ onSave(emptySet()); onDismiss() }) { Text(tr.stopWeekly, color = MaterialTheme.colorScheme.error) }
+                TextButton(onDismiss) { Text(tr.cancel) }
             }
         },
     )
@@ -290,14 +292,14 @@ private fun PlanForm(
     var editDest by remember { mutableStateOf<Destination?>(null) }
     var editPlace by remember { mutableStateOf<Place?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var auto by rememberSaveable { mutableStateOf(true) } // GPS suggests "Vanaf" until you choose yourself
+    var auto by rememberSaveable { mutableStateOf(true) } // GPS suggests tr.from until you choose yourself
     var note by remember { mutableStateOf<String?>(null) }
     var here by remember { mutableStateOf<Location?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val context = LocalContext.current
     val settings = data.settings
 
-    val herePlace = Place(Place.HERE, "Hier", bike = settings.hereBike)
+    val herePlace = Place(Place.HERE, tr.here, bike = settings.hereBike)
     val fromChoices = listOf(herePlace) + data.places
     val dest = data.destination(destId) ?: data.destinations.firstOrNull() ?: data.loose
     val template = data.template
@@ -310,11 +312,11 @@ private fun PlanForm(
         if (loc != null) here = loc
         if (auto && loc != null) {
             if (loc.accuracy > 500) {
-                note = "Locatie te onnauwkeurig — kies zelf"
+                note = tr.inaccurate
             } else {
                 val at = nearestPlace(data.places, loc.latitude, loc.longitude)
                 placeId = at?.id ?: Place.HERE
-                note = at?.let { youAreAt(it.name) } ?: "Je bent niet bij een opgeslagen plek"
+                note = at?.let { tr.youAreAt(it.name) } ?: tr.notAtPlace
             }
         }
     }
@@ -370,19 +372,19 @@ private fun PlanForm(
      * is there as soon as the best trip is known ([busy] ends); more choices for ‹ › follow.
      */
     suspend fun plan(dest: Destination, template: Template, arriveBy: LocalDateTime): String? {
-        val to = dest.spot ?: return "Kies eerst waar ${dest.name} is"
+        val to = dest.spot ?: return tr.chooseWhere(dest.name)
         var from = place
         if (place.here) {
             val loc = here?.takeIf { it.ageMinutes < 5 } ?: currentLocation(context)
             if (loc == null) {
-                if (hasLocation(context)) return "Je locatie is niet gevonden — staat locatie aan?"
+                if (hasLocation(context)) return tr.noLocation
                 locate.start()
-                return "Sta locatie toe om vanaf Hier te plannen"
+                return tr.allowLocation
             }
             here = loc
             from = place.copy(lat = loc.latitude, lon = loc.longitude)
         }
-        val start = from.spot ?: return "Kies eerst waar ${place.name} is"
+        val start = from.spot ?: return tr.chooseWhere(place.name)
         val blank = data.newList(from, dest, arriveBy, bike, template.id) ?: return null
         fun save(input: PlanInput) {
             edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
@@ -402,15 +404,15 @@ private fun PlanForm(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return if (shown != null) null else e.message ?: "Reizen ophalen lukt nu niet"
+            return if (shown != null) null else e.message ?: tr.tripsFailed
         }
         shown?.let { input ->
             edit { it.withMoreTrips(input, list.trips) }
             return null
         }
         return when {
-            list.trips.isEmpty() -> "Geen reis gevonden naar ${dest.name}"
-            list.compute() == null -> "Geen reis gevonden waarmee je op tijd bent"
+            list.trips.isEmpty() -> tr.noTripTo(dest.name)
+            list.compute() == null -> tr.noTripInTime.removeSuffix(".")
             else -> {
                 save(list)
                 null
@@ -455,40 +457,40 @@ private fun PlanForm(
     Section {
         SlideSwitch(
             listOf(false, true), settings.car, { on -> edit { it.copy(settings = it.settings.copy(car = on)) } },
-            { if (it) "Auto" else "Trein" }, { if (it) Ic.Car else Ic.Train }, Modifier.fluid(),
+            { if (it) tr.car else tr.train }, { if (it) Ic.Car else Ic.Train }, Modifier.fluid(),
         )
         AgendaRow(settings.agenda, { on -> edit { it.copy(settings = it.settings.copy(agenda = on)) } }, ::take)
         Column(Modifier.padding(top = GAP).fluid()) {
             Picker(
-                "Waar moet je zijn?", data.destinations, dest, { looseLabel(data.destinations.any { d -> d.id == it.id }, it.name, it.locationLabel) }, { destId = it.id },
-                addLabel = "Nieuwe bestemming…", onAdd = { dialog = "dest" },
+                tr.whereTo, data.destinations, dest, { looseLabel(data.destinations.any { d -> d.id == it.id }, it.name, it.locationLabel) }, { destId = it.id },
+                addLabel = tr.newDestinationMenu, onAdd = { dialog = "dest" },
                 onDelete = { d -> edit { it.withoutDestination(d.id) } }, onEdit = { editDest = it }, onSearch = { dialog = "find" },
             )
             Unfold(dest?.takeIf { d -> data.destinations.none { it.id == d.id } }) { d -> SaveRow { editDest = d } }
         }
         Column(Modifier.padding(top = GAP).fluid()) {
-            Text("Hoe laat moet je er zijn?", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr.whenThere, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Chips are 32 dp high; 40 to tap (not 48) keeps the time and the day together.
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
                 TimeRow((data.recentTimes.map(LocalTime::parse) + time).distinct().sorted(), time, { time = it }) { dialog = "time" }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PickChip(date == today, { date = today }, "Vandaag")
-                    PickChip(date == today.plusDays(1), { date = today.plusDays(1) }, "Morgen")
+                    PickChip(date == today, { date = today }, tr.today)
+                    PickChip(date == today.plusDays(1), { date = today.plusDays(1) }, tr.tomorrow)
                     val other = date != today && date != today.plusDays(1)
-                    PickChip(other, { dialog = "date" }, if (other) date.format(dayFmt) else "Datum", icon = Ic.Calendar)
+                    PickChip(other, { dialog = "date" }, if (other) date.format(dayFmt) else tr.date, icon = Ic.Calendar)
                 }
             }
         }
         Column(Modifier.padding(top = GAP).fluid()) {
             Picker(
-                "Vanaf", fromChoices, place, { looseLabel(it.here || data.places.any { p -> p.id == it.id }, it.name, it.locationLabel) }, { placeId = it.id; auto = false },
-                addLabel = "Nieuwe plek…", onAdd = { dialog = "place" },
+                tr.from, fromChoices, place, { looseLabel(it.here || data.places.any { p -> p.id == it.id }, it.name, it.locationLabel) }, { placeId = it.id; auto = false },
+                addLabel = tr.newPlaceMenu, onAdd = { dialog = "place" },
                 onDelete = { p -> edit { it.withoutPlace(p.id) } }, canDelete = { !it.here },
                 icon = { if (it.here) Ic.MyLocation else Ic.Place }, onEdit = { editPlace = it },
                 onSearch = { dialog = "findFrom" },
             )
             Unfold(place.takeIf { p -> !p.here && data.places.none { it.id == p.id } }) { p -> SaveRow { editPlace = p } }
-            FromNote(if (!auto) null else if (locate.busy) "Locatie zoeken…" else note) {
+            FromNote(if (!auto) null else if (locate.busy) tr.locating else note) {
                 auto = true
                 note = null
                 locate.start()
@@ -497,7 +499,7 @@ private fun PlanForm(
             AnimatedContent(settings.car, Modifier.padding(top = 6.dp), transitionSpec = { swap() }, label = "hoe") { car ->
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (car) Text(
-                        "Files en werkzaamheden zijn meegerekend.",
+                        tr.jamsIncluded,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) else WayChips(bike) { on ->
                         bike = on
@@ -506,14 +508,14 @@ private fun PlanForm(
                 }
             }
         }
-        MainButton(::make, Ic.Refresh, if (busy) "Zoeken…" else "Maak planning", Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
+        MainButton(::make, Ic.Refresh, if (busy) tr.searching else tr.makePlan, Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
     }
 
     val close = { dialog = null }
-    asking?.let { a -> SearchDialog("Waar is ${a.title}?", { asking = null }, a.query()) { goLoose(it, a.title) } }
+    asking?.let { a -> SearchDialog(tr.whereIs(a.title), { asking = null }, a.query()) { goLoose(it, a.title) } }
     when (dialog) {
-        "find" -> SearchDialog("Adres, postcode of plek", close) { goLoose(it) }
-        "findFrom" -> SearchDialog("Adres, postcode of plek", close) { hit ->
+        "find" -> SearchDialog(tr.addressOrPlace, close) { goLoose(it) }
+        "findFrom" -> SearchDialog(tr.addressOrPlace, close) { hit ->
             val p = Place(Store.looseId(hit.lat, hit.lon), shortName(hit.label), hit.lat, hit.lon, hit.label, bike)
             edit { it.copy(looseFrom = p) }
             placeId = p.id
@@ -538,7 +540,8 @@ private fun PlanForm(
     }
 }
 
-internal val WEEK = listOf("ma", "di", "wo", "do", "vr", "za", "zo")
+/** "ma", "di", ... */
+internal val WEEK get() = DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT, tr.locale) }
 
 /** Space between the questions of the form. */
 private val GAP = 24.dp
@@ -574,7 +577,7 @@ private fun TimeRow(times: List<LocalTime>, chosen: LocalTime, onChoose: (LocalT
             }
         }
     }
-    AssistChip(onOther, { Text("Anders") }, leadingIcon = { Icon(Ic.Clock, null, Modifier.size(18.dp)) })
+    AssistChip(onOther, { Text(tr.other) }, leadingIcon = { Icon(Ic.Clock, null, Modifier.size(18.dp)) })
 }
 
 /** How a place shows in its field: an address you did not save in full, with what it is for if that is known. */
@@ -584,8 +587,8 @@ private fun looseLabel(saved: Boolean, name: String, address: String) =
 /** Under an address you did not save: you can go there just like that, or keep it. */
 @Composable
 private fun SaveRow(onSave: () -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text("Alleen voor deze keer", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    TextButton(onSave) { Text("Bewaren") }
+    Text(tr.onlyOnce, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(onSave) { Text(tr.keep) }
 }
 
 /**
@@ -605,14 +608,14 @@ private fun AgendaRow(on: Boolean?, onChoice: (Boolean) -> Unit, onTake: (Appoin
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChoice(it) }
     Unfold(Unit.takeIf { on == null }) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AssistChip({ if (mayReadAgenda(context)) onChoice(true) else ask.launch(AGENDA_PERMISSION) }, { Text("Afspraken uit je agenda tonen") }, leadingIcon = { Icon(Ic.Calendar, null, Modifier.size(18.dp)) })
+            AssistChip({ if (mayReadAgenda(context)) onChoice(true) else ask.launch(AGENDA_PERMISSION) }, { Text(tr.showAgenda) }, leadingIcon = { Icon(Ic.Calendar, null, Modifier.size(18.dp)) })
             Spacer(Modifier.weight(1f))
-            IconButton({ onChoice(false) }) { Icon(Ic.Close, "Niet gebruiken", Modifier.size(18.dp)) }
+            IconButton({ onChoice(false) }) { Icon(Ic.Close, tr.dontUse, Modifier.size(18.dp)) }
         }
     }
     Unfold(list.ifEmpty { null }) { items ->
         Column(Modifier.padding(top = GAP)) {
-            Text("Uit je agenda", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr.fromAgenda, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 items.forEach { a ->
                     OutlinedCard({ onTake(a) }) {
@@ -636,7 +639,7 @@ private fun FromNote(text: String?, onAuto: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Ic.MyLocation, null, Modifier.padding(end = 6.dp).size(16.dp), tint = c.primary)
-        Text(text ?: "Automatisch kiezen", style = MaterialTheme.typography.bodySmall, color = if (text == null) c.primary else c.onSurfaceVariant)
+        Text(text ?: tr.autoChoose, style = MaterialTheme.typography.bodySmall, color = if (text == null) c.primary else c.onSurfaceVariant)
     }
 }
 
@@ -650,10 +653,10 @@ private fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onDone: (Local
     val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hoe laat moet je er zijn?") },
+        title = { Text(tr.whenThere) },
         text = { TimePicker(state) },
         confirmButton = { TextButton({ onDone(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
     )
 }
 
@@ -665,6 +668,6 @@ private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onDone: (Local
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton({ state.selectedDateMillis?.let { onDone(LocalDate.ofEpochDay(it / day)) } }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
     ) { DatePicker(state) }
 }

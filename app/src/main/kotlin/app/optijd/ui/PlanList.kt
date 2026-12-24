@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.optijd.lang.tr
 import app.optijd.model.Arrival
 import app.optijd.model.CarInfo
 import app.optijd.model.Kind
@@ -42,10 +43,9 @@ import app.optijd.ui.theme.warning
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 internal val hhmm: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-internal val dayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("nl"))
+internal val dayFmt: DateTimeFormatter get() = DateTimeFormatter.ofPattern(tr.dayPattern, tr.locale)
 
 /**
  * The computed list, paper style: start time · step · duration. The time at the destination is blue, yellow when
@@ -78,9 +78,9 @@ fun PlanList(
                     ) {
                         val (target, state) = when {
                             item.kind != Kind.ARRIVE -> (if (accent) c.primary else c.onSurface) to null
-                            plan.arrival == Arrival.LATE -> c.error to "te laat"
-                            plan.arrival == Arrival.TIGHT -> c.warning to "krap"
-                            else -> c.primary to "op tijd"
+                            plan.arrival == Arrival.LATE -> c.error to tr.tooLate
+                            plan.arrival == Arrival.TIGHT -> c.warning to tr.tight
+                            else -> c.primary to tr.inTime
                         }
                         val color by animateColorAsState(target, label = "aankomst")
                         // Too late: the time you wanted struck through, with the time you will really be there under it.
@@ -100,13 +100,13 @@ fun PlanList(
                             RollText(item.until!!.format(hhmm), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.weight(1f))
                             if (arrows) {
-                                IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, "Eerdere reis") }
-                                IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, "Latere reis") }
+                                IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, tr.earlierTrip) }
+                                IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, tr.laterTrip) }
                             }
                         } else {
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 Text(item.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
-                                if (item.bell) Icon(Ic.Bell, "Wekker", Modifier.padding(start = 6.dp).size(16.dp), tint = c.primary)
+                                if (item.bell) Icon(Ic.Bell, tr.alarm, Modifier.padding(start = 6.dp).size(16.dp), tint = c.primary)
                             }
                         }
                         item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
@@ -116,7 +116,7 @@ fun PlanList(
                             RollText(
                                 item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(60.dp), style = MaterialTheme.typography.bodyMedium, color = c.primary,
                             )
-                            Icon(Ic.Bell, "Extra wekker", Modifier.size(16.dp), tint = c.primary)
+                            Icon(Ic.Bell, tr.extraAlarm, Modifier.size(16.dp), tint = c.primary)
                         }
                     }
                     item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
@@ -125,7 +125,7 @@ fun PlanList(
                         Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                             MinuteStepper(item.minutes ?: 0, { m -> onMinutes(it, m) }, title = item.label)
                             Spacer(Modifier.weight(1f))
-                            TextButton({ onSkip(it); open = null }) { Text("Overslaan") }
+                            TextButton({ onSkip(it); open = null }) { Text(tr.skip) }
                         }
                     }
                 }
@@ -147,15 +147,15 @@ private fun TripInfo(trip: Trip) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val small = MaterialTheme.typography.bodyMedium
-        Text(transfers(trip.transfers) + " · ", style = small, color = c.onSurfaceVariant)
+        Text(tr.transfers(trip.transfers) + " · ", style = small, color = c.onSurfaceVariant)
         when {
-            trip.broken -> Text("rijdt niet", style = small, color = c.error, fontWeight = FontWeight.Bold)
+            trip.broken -> Text(tr.doesNotRun, style = small, color = c.error, fontWeight = FontWeight.Bold)
             trip.delay > 0 -> Text("+${trip.delay} min", style = small, color = c.error, fontWeight = FontWeight.Bold)
-            trip.live -> Text("rijdt op tijd", style = small, color = c.primary)
-            else -> Text("nog geen live-info", style = small, color = c.onSurfaceVariant)
+            trip.live -> Text(tr.runsOnTime, style = small, color = c.primary)
+            else -> Text(tr.noLive, style = small, color = c.onSurfaceVariant)
         }
         Icon(
-            Ic.ExpandMore, if (open) "Minder info" else "Meer info",
+            Ic.ExpandMore, if (open) tr.lessInfo else tr.moreInfo,
             Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, tint = c.onSurfaceVariant,
         )
     }
@@ -171,23 +171,22 @@ private fun RideList(trip: Trip) {
             if (i > 0) {
                 val prev = trip.rides[i - 1]
                 Text(
-                    "Overstappen in ${prev.to} · ${Duration.between(prev.arrive, r.depart).toMinutes()} min",
+                    tr.change(prev.to, Duration.between(prev.arrive, r.depart).toMinutes()),
                     Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = c.tertiary,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(modeIcon(r.mode), null, Modifier.padding(end = 6.dp).size(16.dp), tint = c.primary)
                 Text(
-                    r.name.ifEmpty { r.kind } + if (r.cancelled) " rijdt niet" else "",
+                    r.name.ifEmpty { r.kind } + if (r.cancelled) " " + tr.doesNotRun else "",
                     style = MaterialTheme.typography.titleSmall, color = if (r.cancelled) c.error else c.onSurface,
                 )
                 if (r.headsign.isNotEmpty()) {
-                    Text(" richting ${r.headsign}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(" " + tr.toward(r.headsign), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
             }
-            val track = if (r.kind == "Trein") "spoor" else "perron"
-            Stop(r.depart, r.delay, r.from, r.track?.let { "$track $it" })
-            Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { "$track $it" })
+            Stop(r.depart, r.delay, r.from, r.track?.let { tr.track(r.vehicle, it) })
+            Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { tr.track(r.vehicle, it) })
         }
     }
 }
@@ -198,9 +197,9 @@ private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(
     val c = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.bodyMedium
     val parts = listOfNotNull(
-        "${car.road} min rijden",
-        if (car.jam > 0) "+${car.jam} file" + (car.jamRoad?.let { " ($it)" } ?: "") else "geen file",
-        if (car.works > 0) "+${car.works} werkzaamheden" else null,
+        tr.driving(car.road),
+        if (car.jam > 0) tr.jam(car.jam, car.jamRoad) else tr.noJam,
+        if (car.works > 0) tr.works(car.works) else null,
     )
     Text(parts.joinToString(" · "), style = small, color = c.onSurfaceVariant)
     car.note?.let { Text(it, style = small, color = c.warning) }
@@ -218,8 +217,3 @@ private fun Stop(time: LocalDateTime, delay: Int, name: String, track: String?) 
     track?.let { Text(it, Modifier.padding(start = 8.dp), style = style, color = c.onSurfaceVariant) }
 }
 
-private fun transfers(n: Int) = when (n) {
-    0 -> "direct"
-    1 -> "1 overstap"
-    else -> "$n overstappen"
-}

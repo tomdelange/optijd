@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.lang.tr
 import app.optijd.model.PlanInput
 import app.optijd.model.Repeat
 import app.optijd.model.Ride
@@ -71,7 +72,7 @@ fun PlanInput.rescued(broken: Trip, now: LocalDateTime): PlanInput? {
 }
 
 /** "Trein van 08:13" */
-private fun Ride.called() = "$kind van ${depart.clock()}"
+private fun Ride.called() = tr.ride(vehicle, depart.clock())
 
 /** Something to tell, and what to remember about it. */
 data class News(val told: Told, val text: String)
@@ -86,9 +87,9 @@ fun PlanInput.delayNews(told: Told?, old: Trip, new: Trip): News? {
     if (kotlin.math.abs(new.delay - before.delay) < WORTH && late(new) == before.late) return null
     val worst = new.rides.maxBy { maxOf(it.delay, it.arriveDelay) }
     val text = when {
-        late(new) -> "${worst.called()} rijdt +${new.delay} min. Je bent er om ${new.due.clock()}, te laat."
-        new.delay > 0 -> "${worst.called()} rijdt +${new.delay} min. Je bent nog op tijd."
-        else -> "${new.rides.first().called()} rijdt weer op tijd."
+        late(new) -> tr.delayedLate(worst.called(), new.delay, new.due.clock())
+        new.delay > 0 -> tr.delayedInTime(worst.called(), new.delay)
+        else -> tr.onTimeAgain(new.rides.first().called())
     }
     return News(Told(key, new.id, new.delay, late(new), before.text), text)
 }
@@ -98,15 +99,14 @@ fun PlanInput.delayNews(told: Told?, old: Trip, new: Trip): News? {
  * because the search got no answer ([searched] = false).
  */
 fun PlanInput.brokenNews(broken: Trip, after: PlanInput?, now: LocalDateTime, searched: Boolean = true): News {
-    val why = broken.rides.firstOrNull { it.cancelled }?.let { "${it.called()} rijdt niet." }
-        ?: broken.missed?.let { "Je haalt de overstap in ${it.from} niet." } ?: "Je reis kan niet meer."
+    val why = broken.rides.firstOrNull { it.cancelled }?.let { tr.cancelled(it.called()) }
+        ?: broken.missed?.let { tr.missedChange(it.from) } ?: tr.tripGone
     val plan = after?.compute()
     val trip = after?.trip()
-    val text = if (plan == null || trip == null) "$why ${if (searched) "Geen andere reis gevonden." else "Zoeken naar een andere reis lukt nu niet, optijd probeert het zo weer."}" else {
-        val first = trip.rides.firstOrNull()
-        val how = if (first != null) "Nieuwe reis: ${first.called().replaceFirstChar(Char::lowercase)}" else "Nieuwe reis: vertrek om ${trip.start.clock()}"
-        val wake = if (plan.wakeUp.isAfter(now)) " ${plan.items.first().label} om ${plan.wakeUp.clock()}." else ""
-        "$why $how, je bent er om ${trip.due.clock()}${if (plan.late) " (te laat)" else ""}.$wake"
+    val text = if (plan == null || trip == null) "$why ${if (searched) tr.noOtherTrip else tr.searchLater}" else {
+        val how = tr.newTrip(trip.rides.firstOrNull()?.called(), trip.start.clock(), trip.due.clock(), plan.late)
+        val wake = if (plan.wakeUp.isAfter(now)) " " + tr.stepAt(plan.items.first().label, plan.wakeUp.clock()) else ""
+        "$why $how$wake"
     }
     return News(Told(key, trip?.id.orEmpty(), trip?.delay ?: 0, plan?.late == true, text), text)
 }

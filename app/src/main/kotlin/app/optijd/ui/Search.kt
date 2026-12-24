@@ -52,15 +52,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.distanceMeters
+import app.optijd.lang.tr
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.system.currentLocation
 import app.optijd.system.hasLocation
 import app.optijd.system.locationPermissions
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** Search for the dialogs: the source (PDOK + Transitous), your recent picks, and how to remember a pick. AppRoot provides it. */
 class Searcher(val source: PlaceSearch, val recent: List<Hit> = emptyList(), val remember: (Hit) -> Unit = {})
@@ -109,13 +110,13 @@ fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick
             busy = true
             try {
                 hits = search.source.places(q)
-                if (hits.isEmpty()) problem = "Niets gevonden voor \"$q\""
+                if (hits.isEmpty()) problem = tr.nothingFound(q)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 hits = emptyList()
                 failed = true
-                problem = e.message ?: "Zoeken lukt nu niet"
+                problem = e.message ?: tr.searchFailed
             } finally {
                 busy = false
             }
@@ -124,12 +125,12 @@ fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onDismiss) { Icon(Ic.Back, "Terug") }
+                    IconButton(onDismiss) { Icon(Ic.Back, tr.back) }
                     OutlinedTextField(
                         query, { query = it }, Modifier.weight(1f).focusRequester(focus),
                         placeholder = { Text(hint) },
                         leadingIcon = { Icon(Ic.Search, null) },
-                        trailingIcon = if (query.isNotEmpty()) { { IconButton({ query = "" }) { Icon(Ic.Close, "Wissen") } } } else null,
+                        trailingIcon = if (query.isNotEmpty()) { { IconButton({ query = "" }) { Icon(Ic.Close, tr.clear) } } } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { shown.firstOrNull()?.let(::pick) }),
@@ -139,7 +140,7 @@ fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick
                 problem?.takeIf { failed || shown.isEmpty() }?.let {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, Modifier.weight(1f), color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (failed) TextButton({ retry++ }) { Text("Opnieuw") }
+                        if (failed) TextButton({ retry++ }) { Text(tr.again) }
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -193,13 +194,13 @@ fun PickRow(label: String, value: String?, empty: String, required: Boolean, onC
  * The route planner then finds the best way there by itself.
  */
 @Composable
-fun LocationRow(set: Boolean, label: String, here: String = "Ik ben nu hier", onChange: (lat: Double, lon: Double, label: String) -> Unit) {
+fun LocationRow(set: Boolean, label: String, here: String = tr.iAmHere, onChange: (lat: Double, lon: Double, label: String) -> Unit) {
     val search = LocalSearch.current
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val locate = rememberLocation { loc ->
-        problem = if (loc == null) "Locatie niet gevonden — staat locatie aan en mag optijd erbij?" else null
+        problem = if (loc == null) tr.locationNotFound else null
         if (loc != null) scope.launch {
             val address = try {
                 // PDOK always answers with the nearest Dutch address, however far away: only use one close by.
@@ -210,11 +211,11 @@ fun LocationRow(set: Boolean, label: String, here: String = "Ik ben nu hier", on
             } catch (e: Exception) {
                 null
             }
-            onChange(loc.latitude, loc.longitude, address ?: "Mijn locatie (±${loc.accuracy.roundToInt()} m)")
+            onChange(loc.latitude, loc.longitude, address ?: tr.myLocation(loc.accuracy.roundToInt()))
         }
     }
-    val value = label.ifEmpty { if (set) "Ingesteld" else "" }.ifEmpty { null }
-    PickRow("Locatie", value, "Tik om te zoeken", required = true) { open = true }
+    val value = label.ifEmpty { if (set) tr.isSet else "" }.ifEmpty { null }
+    PickRow(tr.location, value, tr.tapToSearch, required = true) { open = true }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val tight = PaddingValues(horizontal = 12.dp)
         OutlinedButton(locate.start, enabled = !locate.busy, contentPadding = tight) {
@@ -225,11 +226,11 @@ fun LocationRow(set: Boolean, label: String, here: String = "Ik ben nu hier", on
         OutlinedButton({ open = true }, contentPadding = tight) {
             Icon(Ic.Search, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Zoeken", maxLines = 1)
+            Text(tr.search, maxLines = 1)
         }
     }
     problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-    if (open) SearchDialog("Adres, postcode of plek", { open = false }) { onChange(it.lat, it.lon, it.label) }
+    if (open) SearchDialog(tr.addressOrPlace, { open = false }) { onChange(it.lat, it.lon, it.label) }
 }
 
 /** [start] asks for permission when needed and then gets one fix; [busy] while looking. */

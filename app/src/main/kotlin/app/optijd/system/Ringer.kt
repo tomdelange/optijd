@@ -12,9 +12,9 @@ import app.optijd.OptijdApp
 import app.optijd.data.AlarmStore
 import app.optijd.engine.alarmNews
 import app.optijd.engine.awake
+import app.optijd.engine.belongsTo
 import app.optijd.engine.chimed
 import app.optijd.engine.chimes
-import app.optijd.engine.belongsTo
 import app.optijd.engine.clean
 import app.optijd.engine.compute
 import app.optijd.engine.due
@@ -26,6 +26,7 @@ import app.optijd.engine.nextChime
 import app.optijd.engine.rang
 import app.optijd.engine.rings
 import app.optijd.engine.with
+import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
 import app.optijd.model.PlanInput
 import app.optijd.model.Ring
@@ -131,7 +132,7 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
     /** Try it: rings in 10 seconds, with one extra alarm a minute later. */
     fun test() {
         val at = LocalDateTime.now().plusSeconds(10)
-        switchOn(AlarmSet(TEST, "Voorbeeld van je wekker", at.plusMinutes(2), listOf(Ring(at, "Test", 0), Ring(at.plusMinutes(1), "Test", 0, 1))))
+        switchOn(AlarmSet(TEST, tr.exampleAlarm, at.plusMinutes(2), listOf(Ring(at, tr.test, 0), Ring(at.plusMinutes(1), tr.test, 0, 1))))
     }
 
     companion object {

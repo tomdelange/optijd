@@ -43,6 +43,7 @@ import app.optijd.engine.follow
 import app.optijd.engine.ownChimes
 import app.optijd.engine.replacedBy
 import app.optijd.engine.rings
+import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
@@ -73,22 +74,22 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
         val better = mine?.follow(plan, now)?.takeIf { it.rings.map(Ring::at) != mine.rings.map(Ring::at) && it.rings.isNotEmpty() }
         Unfold(better) { b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Notice(Ic.Bell, "Je planning is veranderd: de eerste wekker kan om ${b.rings.first().at.format(hhmm)}.") }
-                TextButton({ ringer.follow(input) }) { Text("Aanpassen") }
+                Column(Modifier.weight(1f)) { Notice(Ic.Bell, tr.planChanged(b.rings.first().at.format(hhmm))) }
+                TextButton({ ringer.follow(input) }) { Text(tr.adjust) }
             }
         }
         val old = others.find { mine == null && it.replacedBy(input) }
-        Unfold(old) { o -> Notice(Ic.Bell, "Je wekkers staan nog voor ${o.arriveBy.format(hhmm)}. Zet deze aan, dan gaan die uit.") }
+        Unfold(old) { o -> Notice(Ic.Bell, tr.alarmsForOther(o.arriveBy.format(hhmm))) }
 
         val shown = mine ?: remember(possible, now.minute) { alarmsFor(input, plan, now) } ?: possible
         AlarmRow(
-            shown.title(chimes), shown.about(chimes) ?: "Tik op ✏ en zet bij een stap de wekker aan",
+            shown.title(chimes), shown.about(chimes) ?: tr.noAlarmsHint,
             on = mine != null, enabled = mine != null || alarmsFor(input, plan, now)?.active(chimes) == true,
         ) { on ->
             if (!on) mine?.let(ringer::switchOff)
             else switchOn {
                 val set = alarmsFor(input, plan, LocalDateTime.now())
-                if (set == null) scope.launch { snack.showSnackbar("Deze wekkers zijn al geweest") } else ringer.switchOn(set)
+                if (set == null) scope.launch { snack.showSnackbar(tr.alarmsPast) } else ringer.switchOn(set)
             }
         }
         others.forEach { o ->
@@ -100,17 +101,15 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
 /** "3 wekkers", or "4 herinneringen" when the alarms are over (or there are none). */
 private fun AlarmSet.title(chimes: Boolean): String {
     val n = rings.distinctBy { it.at }.size
-    return if (n > 0) count(n, "wekker") else if (chimes && this.chimes.isNotEmpty()) count(this.chimes.size, "herinnering") else "Geen wekkers"
+    return if (n > 0) tr.alarms(n) else if (chimes && this.chimes.isNotEmpty()) tr.reminders(this.chimes.size) else tr.noAlarms
 }
 
 /** "07:10, 07:20 en 07:30 · 2 herinneringen" */
 private fun AlarmSet.about(chimes: Boolean): String? {
     val own = if (chimes) ownChimes() else emptyList()
     if (rings.isEmpty()) return own.map(Ring::at).clocks().ifEmpty { null }
-    return rings.map(Ring::at).clocks() + if (own.isEmpty()) "" else " · ${count(own.size, "herinnering")}"
+    return rings.map(Ring::at).clocks() + if (own.isEmpty()) "" else " · ${tr.reminders(own.size)}"
 }
-
-private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n $what${if (what.endsWith("ing")) "en" else "s"}"
 
 @Composable
 private fun AlarmRow(title: String, text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
@@ -140,14 +139,14 @@ fun rememberAlarmSwitch(snack: SnackbarHostState?): (action: () -> Unit) -> Unit
     fun go(action: () -> Unit) {
         action()
         when {
-            !mayRing(context) -> warn("Zet \"Wekkers en herinneringen\" aan voor optijd, anders kan hij te laat afgaan.", "Openen") {
+            !mayRing(context) -> warn(tr.allowExact, tr.open) {
                 if (Build.VERSION.SDK_INT >= 31) context.open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             }
-            !mayFillScreen(context) -> warn("Je hoort de wekker, maar het wekkerscherm staat uit voor optijd.", "Openen") {
+            !mayFillScreen(context) -> warn(tr.allowScreen, tr.open) {
                 if (Build.VERSION.SDK_INT >= 34) context.open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
             }
             context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) == 0 ->
-                warn("Let op: het wekkervolume van je telefoon staat op 0.")
+                warn(tr.volumeZero)
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->

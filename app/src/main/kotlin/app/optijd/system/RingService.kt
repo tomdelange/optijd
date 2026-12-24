@@ -25,6 +25,7 @@ import android.provider.Settings
 import app.optijd.OptijdApp
 import app.optijd.R
 import app.optijd.RingActivity
+import app.optijd.lang.tr
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.time.Duration.Companion.minutes
@@ -43,9 +44,7 @@ private val MAX = 10.minutes
 internal val clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /** "07:20 en 07:30" */
-fun List<LocalDateTime>.clocks() = map { it.format(clock) }.distinct().let { t ->
-    if (t.size < 2) t.joinToString() else t.dropLast(1).joinToString() + " en " + t.last()
-}
+fun List<LocalDateTime>.clocks() = tr.and(map { it.format(clock) }.distinct())
 
 /** Makes the sound, shakes and shows the alarm screen, until [Ringer.ringing] is null. A service, so Android lets it go on. */
 class RingService : Service() {
@@ -121,8 +120,8 @@ class RingService : Service() {
 
     private fun notification(r: Ringing?): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Wekker", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Je wekkers uit optijd"
+            NotificationChannel(CHANNEL, tr.alarm, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr.channelAlarmInfo
                 setSound(null, null) // the service makes the sound, louder and longer
                 setBypassDnd(true)
             },
@@ -136,8 +135,8 @@ class RingService : Service() {
         b.setContentTitle("${r.ring.at.format(clock)} · ${r.ring.label}").setContentText(r.about())
             .setContentIntent(screen).setFullScreenIntent(screen, true)
             .setDeleteIntent(action(SHOW)) // swiped away by accident: it still rings, so it comes back
-            .addAction(button("Stop", STOP))
-        if (r.more.isNotEmpty()) b.addAction(button("Ik ben wakker", AWAKE))
+            .addAction(button(tr.stop, STOP))
+        if (r.more.isNotEmpty()) b.addAction(button(tr.awake, AWAKE))
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()
     }

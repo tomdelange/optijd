@@ -12,6 +12,8 @@ import app.optijd.OptijdApp
 import app.optijd.data.Release
 import app.optijd.data.Releases
 import app.optijd.data.isNewer
+import app.optijd.lang.tr
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** What the Updates part of Instellingen shows. */
 sealed interface UpdateState {
@@ -67,7 +68,7 @@ class Updater(private val app: Application, private val releases: Releases, val 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (quiet) before else UpdateState.Failed(e.message ?: "Zoeken naar een update lukt niet", null)
+                if (quiet) before else UpdateState.Failed(e.message ?: tr.checkFailed, null)
             }
         }
     }
@@ -86,7 +87,7 @@ class Updater(private val app: Application, private val releases: Releases, val 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutable.value = UpdateState.Failed(e.message ?: "Bijwerken lukt niet", release)
+                mutable.value = UpdateState.Failed(e.message ?: tr.updateFailed, release)
             }
         }
     }
@@ -126,8 +127,8 @@ class InstallReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // Android restarts optijd's process with the new version
-            PackageInstaller.STATUS_FAILURE_ABORTED -> updater.failed("Bijwerken geannuleerd")
-            else -> updater.failed("Installeren mislukt: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "onbekende fout"))
+            PackageInstaller.STATUS_FAILURE_ABORTED -> updater.failed(tr.updateCancelled)
+            else -> updater.failed(tr.installFailed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
         }
     }
 }

@@ -1,8 +1,6 @@
 package app.optijd.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
+import app.optijd.lang.tr
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -10,6 +8,9 @@ import java.net.URI
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 internal val json = Json { ignoreUnknownKeys = true }
 
@@ -40,12 +41,12 @@ class Http(private val userAgent: String) : Fetch {
             val code = c.responseCode
             code to ((if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
         } catch (e: IOException) {
-            throw IOException("Geen verbinding met $service — staat je internet aan?", e)
+            throw IOException(tr.noConnection(service), e)
         }
         when (code) {
             in 200..299 -> body
-            429 -> throw IOException("$service is even druk — probeer het zo opnieuw")
-            else -> throw HttpError(code, "$service gaf een fout (code $code)")
+            429 -> throw IOException(tr.busy(service))
+            else -> throw HttpError(code, tr.serviceError(service, code))
         }
     }
 
@@ -64,9 +65,9 @@ class Http(private val userAgent: String) : Fetch {
         val c = try {
             connect(url, 60_000).also { it.responseCode }
         } catch (e: IOException) {
-            throw IOException("Downloaden lukt niet — staat je internet aan?", e)
+            throw IOException(tr.downloadFailed, e)
         }
-        if (c.responseCode != 200) throw IOException("Downloaden lukt niet (code ${c.responseCode})")
+        if (c.responseCode != 200) throw IOException(tr.downloadCode(c.responseCode))
         val total = c.contentLengthLong
         try {
             c.inputStream.use { input ->
@@ -83,7 +84,7 @@ class Http(private val userAgent: String) : Fetch {
                 }
             }
         } catch (e: IOException) {
-            throw IOException("Downloaden onderbroken — probeer het opnieuw", e)
+            throw IOException(tr.downloadBroken, e)
         }
     }
 

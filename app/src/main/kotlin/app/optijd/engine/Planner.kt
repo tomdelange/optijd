@@ -1,5 +1,7 @@
 package app.optijd.engine
 
+import app.optijd.lang.Way
+import app.optijd.lang.tr
 import app.optijd.model.Arrival
 import app.optijd.model.Destination
 import app.optijd.model.Kind
@@ -123,19 +125,19 @@ object Planner {
         val extra = rules.extra
         val index = pick?.takeIf { it in trips.indices && !trips[it].broken } ?: bestTrip(trips, deadline, rules) ?: return null
         val trip = trips[index]
-        val way = if (trip.car != null) "Rijden" else if (bike) "Fietsen" else "Lopen"
+        val way = if (trip.car != null) Way.DRIVE else if (bike) Way.CYCLE else Way.WALK
         val tail = mutableListOf<PlanItem>()
         val door: LocalDateTime
 
         if (trip.rides.isEmpty()) { // just cycling/walking there
             door = leave(trip)
-            tail += PlanItem(door, "$way naar ${homeward(dest.name)}", trip.minutes, Kind.LEAVE, trip = trip.takeIf { it.car != null })
+            tail += PlanItem(door, tr.go(way, dest.name), trip.minutes, Kind.LEAVE, trip = trip.takeIf { it.car != null })
         } else {
             val toFirst = trip.access + extra
             door = leave(trip, extra)
-            tail += PlanItem(door, "$way naar ${trip.rides[0].from}", toFirst, Kind.LEAVE)
+            tail += PlanItem(door, tr.go(way, trip.rides[0].from), toFirst, Kind.LEAVE)
             tail += PlanItem(trip.depart, trip.label, trip.minutes, Kind.TRAIN, until = trip.rideEnd, trip = trip)
-            if (trip.egress > 0) tail += PlanItem(trip.rideEnd, "Lopen naar ${homeward(dest.name)}", trip.egress, Kind.LEG)
+            if (trip.egress > 0) tail += PlanItem(trip.rideEnd, tr.go(Way.WALK, dest.name), trip.egress, Kind.LEG)
         }
         tail += PlanItem(arriveBy, dest.name, null, Kind.ARRIVE)
 
