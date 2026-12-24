@@ -54,11 +54,22 @@ private fun EditDialog(
     },
 )
 
+/** "Kalverstraat 1, 1012NX Amsterdam" → "Kalverstraat 1": the name of a place you did not name. */
+fun shortName(label: String) = label.substringBefore(',').trim()
+
+/** A name is optional: without one the address is the name, shown in grey. */
+@Composable
+private fun NameField(name: String, label: String, address: String, onChange: (String) -> Unit) = OutlinedTextField(
+    name, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+    placeholder = shortName(address).ifEmpty { null }?.let { { Text(it) } },
+)
+
 @Composable
 fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Place) -> Unit) {
     var p by remember { mutableStateOf(initial ?: Place(Store.newId(), "")) }
-    EditDialog(if (initial == null) "Nieuwe vertrekplek" else "Vertrekplek", p.name.isNotBlank(), onDismiss, { onSave(p.copy(name = p.name.trim())) }, onDelete) {
-        OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Naam, bijv. Thuis") }, singleLine = true)
+    val name = p.name.trim().ifEmpty { shortName(p.locationLabel) }
+    EditDialog(if (initial == null) "Nieuwe vertrekplek" else "Vertrekplek", name.isNotEmpty(), onDismiss, { onSave(p.copy(name = name)) }, onDelete) {
+        NameField(p.name, "Naam, bijv. Thuis (mag leeg)", p.locationLabel) { p = p.copy(name = it) }
         LocationRow(p.spot != null, p.locationLabel) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
         Text("Naar de eerste halte of het station", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
         WayChips(p.bike) { p = p.copy(bike = it) }
@@ -68,8 +79,9 @@ fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? 
 @Composable
 fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: (() -> Unit)? = null, onSave: (Destination) -> Unit) {
     var d by remember { mutableStateOf(initial ?: Destination(Store.newId(), "")) }
-    EditDialog(if (initial == null) "Nieuwe bestemming" else "Bestemming", d.name.isNotBlank(), onDismiss, { onSave(d.copy(name = d.name.trim())) }, onDelete) {
-        OutlinedTextField(d.name, { d = d.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Naam, bijv. School") }, singleLine = true)
+    val name = d.name.trim().ifEmpty { shortName(d.locationLabel) }
+    EditDialog(if (initial == null) "Nieuwe bestemming" else "Bestemming", name.isNotEmpty(), onDismiss, { onSave(d.copy(name = name)) }, onDelete) {
+        NameField(d.name, "Naam, bijv. School (mag leeg)", d.locationLabel) { d = d.copy(name = it) }
         LocationRow(d.spot != null, d.locationLabel) { lat, lon, label -> d = d.copy(lat = lat, lon = lon, locationLabel = label) }
         StepperRow("Marge (eerder zijn)", d.marginMinutes) { d = d.copy(marginMinutes = it) }
     }

@@ -75,13 +75,13 @@ private object NoSearch : PlaceSearch {
 /**
  * Full-screen search: the field on top and the results right under it, so the keyboard never covers them.
  * Recent picks show straight away (filtered as you type); the rest comes from the internet.
- * Tap a result, or the keyboard's search key for the first one.
+ * Tap a result, or the keyboard's search key for the first one. [start] = already typed in for you.
  */
 @Composable
-fun SearchDialog(hint: String, onDismiss: () -> Unit, onPick: (Hit) -> Unit) =
+fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick: (Hit) -> Unit) =
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         val search = LocalSearch.current
-        var query by remember { mutableStateOf("") }
+        var query by remember { mutableStateOf(start) }
         var hits by remember { mutableStateOf(emptyList<Hit>()) }
         var busy by remember { mutableStateOf(false) }
         var problem by remember { mutableStateOf<String?>(null) }

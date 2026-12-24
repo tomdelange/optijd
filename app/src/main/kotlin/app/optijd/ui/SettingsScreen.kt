@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -29,6 +30,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,12 +48,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.optijd.data.AppData
 import app.optijd.data.Release
 import app.optijd.data.Settings
 import app.optijd.engine.Planner
+import app.optijd.model.Repeat
+import app.optijd.system.AGENDA_PERMISSION
 import app.optijd.system.UpdateState
 import app.optijd.system.Updater
+import app.optijd.system.mayNotify
+import app.optijd.system.mayReadAgenda
+import app.optijd.system.notifyPermission
+import app.optijd.system.openNotifySettings
 import kotlin.math.roundToInt
 
 private const val SOURCES = "https://transitous.org/sources/"
@@ -85,6 +94,17 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    Section(title = "Elke week") {
+        if (data.repeats.isEmpty()) Text(
+            "Nog niets. Tik op ↻ rechtsboven in je lijstje om het elke week te laten terugkomen.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        data.repeats.forEach { r -> RepeatRow(r) { edit { it.withoutRepeat(r.id) } } }
+    }
+    Section(title = "Meldingen en agenda") {
+        NotifyRow(s.notify) { on -> set { it.copy(notify = on, askedNotify = true) } }
+        AgendaSwitch(s.agenda == true) { on -> set { it.copy(agenda = on) } }
+    }
     Section(title = "Experimenteel") {
         SwitchRow(
             "Meer keuzes bij weinig treinen",
@@ -105,6 +125,47 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, onBack: () -> Un
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** A weekly list: "School 09:00 · ma, wo · vanaf Thuis", and a button to stop it. */
+@Composable
+private fun RepeatRow(r: Repeat, onDelete: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    var sure by remember { mutableStateOf(false) }
+    Column(Modifier.weight(1f)) {
+        Text("${r.dest.name} ${r.time}", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "${r.days.sorted().joinToString(", ") { WEEK[it - 1] }} · vanaf ${r.from.name} · ${if (r.car) "auto" else "trein"}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    IconButton({ sure = true }) { Icon(Ic.Delete, "Niet meer elke week", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (sure) ConfirmDialog("${r.dest.name} ${r.time} niet meer elke week klaarzetten?", { sure = false }, onDelete)
+}
+
+/** Messages about delays. When Android does not allow them, the switch is off and turning it on asks (or opens Android's screen). */
+@Composable
+private fun NotifyRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var looks by remember { mutableIntStateOf(0) } // back from Android's screen: look again
+    LifecycleResumeEffect(Unit) {
+        looks++
+        onPauseOrDispose {}
+    }
+    val may = remember(looks) { mayNotify(context) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) looks++ else openNotifySettings(context) }
+    SwitchRow("Melding bij vertraging", "Vanaf 3 uur voor vertrek kijkt optijd ongeveer elk kwartier of je trein op tijd rijdt, ook als de app dicht is.", on && may) { want ->
+        onChange(want)
+        if (want && !may) notifyPermission?.let(ask::launch) ?: openNotifySettings(context)
+    }
+}
+
+@Composable
+private fun AgendaSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChange(it) }
+    SwitchRow(
+        "Afspraken uit je agenda", "Je afspraken blijven op je telefoon. Tik je er een aan, dan zoekt optijd alleen het adres op.", on && mayReadAgenda(context),
+    ) { want -> if (want && !mayReadAgenda(context)) ask.launch(AGENDA_PERMISSION) else onChange(want) }
 }
 
 /** Look for a new version and install it: Bijwerken → download → Android installs it (and closes optijd). */

@@ -138,6 +138,7 @@ private fun TripInfo(trip: Trip) {
         val small = MaterialTheme.typography.bodyMedium
         Text(transfers(trip.transfers) + " · ", style = small, color = c.onSurfaceVariant)
         when {
+            trip.broken -> Text("rijdt niet", style = small, color = c.error, fontWeight = FontWeight.Bold)
             trip.delay > 0 -> Text("+${trip.delay} min", style = small, color = c.error, fontWeight = FontWeight.Bold)
             trip.live -> Text("rijdt op tijd", style = small, color = c.primary)
             else -> Text("nog geen live-info", style = small, color = c.onSurfaceVariant)
@@ -165,7 +166,10 @@ private fun RideList(trip: Trip) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(modeIcon(r.mode), null, Modifier.padding(end = 6.dp).size(16.dp), tint = c.primary)
-                Text(r.name.ifEmpty { r.kind }, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    r.name.ifEmpty { r.kind } + if (r.cancelled) " rijdt niet" else "",
+                    style = MaterialTheme.typography.titleSmall, color = if (r.cancelled) c.error else c.onSurface,
+                )
                 if (r.headsign.isNotEmpty()) {
                     Text(" richting ${r.headsign}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }

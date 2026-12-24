@@ -5,21 +5,28 @@ import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
 import app.optijd.model.PlanInput
+import app.optijd.model.Repeat
 import app.optijd.model.Rules
 import app.optijd.model.Step
 import app.optijd.model.Template
+import app.optijd.model.Told
 import app.optijd.model.Trip
+import java.io.File
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
- * [car]: the last choice between public transport and driving. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
+ * [car]: the last choice between public transport and driving. [notify]: tell about delays, also when the app is closed
+ * ([askedNotify]: Android's question was shown). [agenda]: show appointments, null = not asked yet. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
 @Serializable
 data class Settings(
@@ -32,6 +39,9 @@ data class Settings(
     val ownWeight: Int = 100,
     val moreChoices: Boolean = false,
     val car: Boolean = false,
+    val notify: Boolean = true,
+    val askedNotify: Boolean = false,
+    val agenda: Boolean? = null,
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
@@ -40,7 +50,10 @@ data class Settings(
     val rules get() = Rules(directWithin, extraMinutes, ownWeight / 100.0)
 }
 
-/** Everything the user saves. New fields need a default so older files keep loading. */
+/**
+ * Everything the user saves. New fields need a default so older files keep loading. [loose] and [looseFrom]: the last address
+ * you chose without saving it. [repeats]: lists that come back every week. [told]: the last news about a delay.
+ */
 @Serializable
 data class AppData(
     val templates: List<Template> = emptyList(),
@@ -52,6 +65,10 @@ data class AppData(
     val recentHits: List<Hit> = emptyList(),
     val activeTemplate: Long? = null,
     val alarm: AlarmSet? = null,
+    val loose: Destination? = null,
+    val looseFrom: Place? = null,
+    val repeats: List<Repeat> = emptyList(),
+    val told: Told? = null,
 ) {
     /** The routine for new lists (switched with the chips in the ✏ editor). */
     val template get() = templates.find { it.id == (activeTemplate ?: last?.templateId) } ?: templates.firstOrNull()
@@ -59,6 +76,36 @@ data class AppData(
     fun withTemplate(t: Template) = copy(templates = templates.upsert(t, Template::id))
     fun withPlace(p: Place) = copy(places = places.upsert(p, Place::id))
     fun withDestination(d: Destination) = copy(destinations = destinations.upsert(d, Destination::id))
+
+    /** A saved destination or the loose one. */
+    fun destination(id: Long?) = destinations.find { it.id == id } ?: loose?.takeIf { it.id == id }
+
+    /** The same for where you leave from. */
+    fun place(id: Long?) = places.find { it.id == id } ?: looseFrom?.takeIf { it.id == id }
+
+    /** A new list without trips yet, with the current settings. Null without a routine. */
+    fun newList(from: Place, dest: Destination, arriveBy: LocalDateTime, bike: Boolean, templateId: Long? = null): PlanInput? {
+        val t = templates.find { it.id == templateId } ?: template ?: return null
+        return PlanInput(
+            t.id, t.steps, from.copy(bike = bike), dest, arriveBy,
+            preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes, weight = settings.ownWeight,
+        )
+    }
+
+    /** The weekly list that [list] belongs to: same destination and time. */
+    fun repeatOf(list: PlanInput) = repeats.find { it.dest.id == list.dest.id && LocalTime.parse(it.time) == list.arriveBy.toLocalTime() }
+
+    /** Make [list] come back on [days]; no days = not any more. */
+    fun withRepeat(list: PlanInput, days: Set<Int>): AppData {
+        val old = repeatOf(list)
+        val rest = repeats.filterNot { it.id == old?.id }
+        if (days.isEmpty()) return copy(repeats = rest)
+        // "Hier" stays "Hier": the GPS says where that is each time.
+        val from = if (list.from.here) Place(Place.HERE, list.from.name) else list.from
+        val new = Repeat(old?.id ?: Store.newId(), list.dest, from, list.arriveBy.toLocalTime().toString(), days, list.templateId, list.bike, list.car)
+        return copy(repeats = (rest + new).sortedBy { it.time })
+    }
+    fun withoutRepeat(id: Long) = copy(repeats = repeats.filterNot { it.id == id })
     /** Remove a routine; when it was the one in use, the next one takes over (also in the current list). */
     fun withoutTemplate(id: Long): AppData {
         val rest = copy(templates = templates.filterNot { it.id == id })
@@ -117,8 +164,9 @@ data class AppData(
     fun withMoreTrips(list: PlanInput, trips: List<Trip>): AppData {
         val now = last?.takeIf { it.trips == list.trips && it.arriveBy == list.arriveBy && it.dest.id == list.dest.id } ?: return this
         val picked = now.pick?.let(now.trips::getOrNull)
-        val all = if (picked == null || picked in trips) trips else trips + picked
-        return copy(last = now.copy(trips = all, pick = picked?.let(all::indexOf)))
+        val kept = now.kept?.let(now.trips::getOrNull)
+        val all = (trips + listOfNotNull(picked, kept)).distinct()
+        return copy(last = now.copy(trips = all, pick = picked?.let(all::indexOf), kept = kept?.let(all::indexOf)))
     }
 
     /**
@@ -128,7 +176,7 @@ data class AppData(
     fun withSettings(s: Settings): AppData {
         val list = last?.let { p ->
             val new = p.copy(preferDirect = s.directWithin, extra = s.extraMinutes, weight = s.ownWeight)
-            if (new == p) p else new.copy(pick = null)
+            if (new == p) p else new.copy(pick = null, kept = null)
         }
         return copy(settings = s, last = list)
     }
@@ -199,6 +247,7 @@ class Store(private val file: File) {
     private val state = MutableStateFlow(load())
     val data: StateFlow<AppData> = state.asStateFlow()
 
+    @Synchronized // the background check writes too
     fun update(change: (AppData) -> AppData) {
         val next = change(state.value).takeIf { it != state.value } ?: return
         state.value = next
@@ -231,6 +280,9 @@ class Store(private val file: File) {
     }
 
     companion object {
-        fun newId() = java.util.UUID.randomUUID().mostSignificantBits
+        fun newId() = UUID.randomUUID().mostSignificantBits
+
+        /** The id of an address you did not save: follows from where it is, so the same address is the same place. */
+        fun looseId(lat: Double, lon: Double) = "%.5f,%.5f".format(Locale.ROOT, lat, lon).let { UUID.nameUUIDFromBytes(it.toByteArray()).mostSignificantBits }
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import app.optijd.data.LoadProblem
 import app.optijd.data.Store
 import app.optijd.engine.CarSource
+import app.optijd.engine.Maker
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
 import app.optijd.system.UpdateState
@@ -44,7 +45,7 @@ private enum class Page { WELCOME, PLAN, SETTINGS }
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
-fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater) {
+fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater) {
     val data by store.data.collectAsState()
     val update by updater.state.collectAsState()
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +98,7 @@ fun AppRoot(store: Store, trains: TrainSource, car: CarSource, search: PlaceSear
                     screens.SaveableStateProvider(p.name) {
                         when (p) {
                             Page.WELCOME -> WelcomeScreen(store::update) { later = true }
-                            Page.PLAN -> PlanScreen(data, store::update, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
+                            Page.PLAN -> PlanScreen(data, store::update, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
                             Page.SETTINGS -> SettingsScreen(data, store::update, updater) { settings = false }
                         }
                     }

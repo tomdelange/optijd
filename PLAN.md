@@ -46,7 +46,11 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Files bijwerken | 1× per jaar `python3 tools/jams.py <map met 12 maanden>`. Werkzaamheden gaan vanzelf: `.github/workflows/roads.yml` → branch `data` |
 | Snelheid (v0.8.4) | Transitous staat ± **11 vragen** ineens toe, daarna 3 s wachten per vraag (gemeten); één lijstje kost er tot 9. Daarom: lijstje tonen zodra de beste reis bekend is, extra keuzes voor ‹ › daarna (dun streepje boven het lijstje) en alleen als er genoeg "budget" over is; antwoorden 2 min onthouden. Auto: route 1 uur onthouden (andere tijd = geen nieuwe vraag), files en werkzaamheden laden zodra je Auto kiest, werkzaamheden per vak van 10 km. Verbinding gaat open bij het starten; een hangende verbinding krijgt na 3 s een tweede poging |
 | Reservekopie | elke start met een goed bestand maakt `optijd.json.bak`. Is het bestand kapot, dan komt de kopie terug (met melding) en blijft het kapotte bewaard als `.kapot` |
-| Later (fase 5) | live vertraging, terugkerende plannen, tijden uit agenda |
+| Losse plek (v0.9) | bewaren hoeft niet: **Adres of plek zoeken…** in "Waar moet je zijn?" en "Vanaf" kiest een adres voor alleen deze keer; eronder staat **Bewaren**. Een naam is altijd optioneel (leeg = het adres). Recente adressen staan alleen in het zoekscherm |
+| Vertraging (v0.9) | het lijstje **blijft bij jouw trein** en werkt zichzelf bij: elke minuut als de app open is, en vanaf 3 uur voor vertrek ongeveer elk kwartier op de achtergrond (`AlarmManager`; Android mag dat iets uitstellen). Rijdt je trein niet of mis je een overstap, dan komt er een andere reis in: op tijd als dat nog kan, anders de eerste die er is. **Melding** alleen als het ertoe doet: 5 min of meer verschil, ineens te laat (of juist weer op tijd), of een andere reis. Eén vraag per rit (`/v6/trip`); geen antwoord = lijstje blijft staan en hij probeert het opnieuw |
+| Elke week (v0.9) | **↻** in het lijstje: kies de dagen. Vanaf 18:00 de avond ervoor (of als je optijd opent) staat het lijstje klaar, **zonder melding**; de wekker zet je zelf. Een lijstje dat je zelf maakte en nog moet komen wordt nooit vervangen. Weghalen: Instellingen → Elke week |
+| Agenda (v0.9) | de eerstvolgende afspraken staan als knopjes in het maak-vak; één tik vult plek, tijd en dag in. Uit tot je het aanzet. Herkent een bewaarde plek in de titel; "Lokaal 3.12" of een Teams-link is geen adres → dan opent het zoekscherm |
+| Tijd naar Transitous | altijd op hele seconden: met cijfers achter de komma zoekt de server stilletjes dagen terug |
 | Reistijden | **geen** vaste reistijden meer: plek en bestemming hebben alleen een **locatie**; Transitous rekent fietsen/lopen + OV van deur tot deur (v0.7) |
 | Fiets of lopen | per plek (Thuis = Fiets), per keer te wisselen met de chips op het planscherm; laatste stuk naar de bestemming = lopen |
 | Sjablonen | meerdere (Ochtend, Middag, …) + per keer stappen overslaan. Sinds v0.8 **geen tab meer**: ✏ rechtsboven in het lijstje-vak maakt van datzelfde vak de editor — chips om te wisselen, **+ Nieuw** = kopie van het huidige ("Ochtend 2"), tik op naam = hernoemen, 🗑 (als er > 1 is) |
@@ -77,9 +81,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 ```
 app/src/main/kotlin/app/optijd/
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
- ├─ engine/   Planner: rekent terug            — puur Kotlin, getest met de 3 papieren lijstjes
+ ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda
+ │                                             — puur Kotlin, getest met de 3 papieren lijstjes
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
- ├─ system/   wekker, GPS, updater
+ ├─ system/   wekker, GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
  └─ ui/       schermen + thema
 ```
 
@@ -97,10 +102,10 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4d. Fixes** — wekker-waarschuwing, geen wekker op de verkeerde dag, reservekopie
 - [x] **4e. Auto** (v0.8.3) — knoppen Trein/Auto, rijtijd met gewone files en werkzaamheden, knop naar Google Maps
 - [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak lijstje" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
-- [ ] **5. Extra's** — eerst live vertraging, dan terugkerende plannen, dan agenda
+- [x] **5. Extra's** (v0.9) — live vertraging met melding, elke week klaarzetten, afspraken uit de agenda, losse plekken zonder bewaren
 
 ## Release maken
 
 ```sh
-git tag v0.8.5 && git push origin v0.8.5   # GitHub bouwt en zet optijd-v0.8.5.apk bij Releases
+git tag v0.9.0 && git push origin v0.9.0   # GitHub bouwt en zet optijd-v0.9.0.apk bij Releases
 ```

@@ -24,6 +24,9 @@ interface TrainSource {
         from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit = {},
     ): List<Trip>
 
+    /** Live info about this very [trip]: delays, tracks, cancelled. Null when there is none (yet); what is unknown stays as it was. */
+    suspend fun refresh(trip: Trip): Trip? = null
+
     /** You will probably ask for trips soon. */
     suspend fun warm() {}
 }

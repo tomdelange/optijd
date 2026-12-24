@@ -225,7 +225,7 @@ fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = 
     dismissButton = { TextButton(onDismiss) { Text("Annuleren") } },
 )
 
-/** Fold-out choice field; optional "+ new" entry, and per entry ✏ (edit) and a delete button (with confirmation). */
+/** Fold-out choice field; optional search entry ([onSearch]) and "+ new" entry, and per entry ✏ (edit) and a delete button (with confirmation). */
 @Composable
 fun <T> Picker(
     label: String,
@@ -240,6 +240,7 @@ fun <T> Picker(
     canDelete: (T) -> Boolean = { true },
     icon: (T) -> ImageVector? = { null },
     onEdit: ((T) -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<T?>(null) }
@@ -273,8 +274,9 @@ fun <T> Picker(
                     } else null,
                 )
             }
+            if ((addLabel != null || onSearch != null) && items.isNotEmpty()) HorizontalDivider()
+            onSearch?.let { DropdownMenuItem(text = { Text("Adres of plek zoeken…") }, leadingIcon = { Icon(Ic.Search, null) }, onClick = { open = false; it() }) }
             if (addLabel != null) {
-                if (items.isNotEmpty()) HorizontalDivider()
                 DropdownMenuItem(text = { Text(addLabel) }, leadingIcon = { Icon(Ic.Add, null) }, onClick = { open = false; onAdd() })
             }
         }

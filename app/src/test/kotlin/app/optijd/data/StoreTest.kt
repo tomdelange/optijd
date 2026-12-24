@@ -161,4 +161,24 @@ class StoreTest {
         assertTrue(tmp.root.resolve("optijd.json.kapot").exists())
         assertNull(Store(file).problem)
     }
+
+    @Test fun `elke week - bewaren, aanpassen en stoppen`() {
+        val list = withList.last!!
+        val d = withList.withRepeat(list, setOf(1, 3))
+        assertEquals("09:00", d.repeats.single().time)
+        assertEquals(setOf(1, 3), d.repeatOf(list)!!.days)
+        assertEquals(setOf(5), d.withRepeat(list, setOf(5)).repeats.single().days)
+        assertTrue(d.withRepeat(list, emptySet()).repeats.isEmpty())
+        val here = list.copy(from = list.from.copy(id = app.optijd.model.Place.HERE, lat = 52.0, lon = 5.0))
+        assertNull(withList.withRepeat(here, setOf(1)).repeats.single().from.spot) // Hier = waar je dan bent
+    }
+
+    @Test fun `los adres - kiezen zonder opslaan`() {
+        val id = Store.looseId(52.37, 4.89)
+        assertEquals(id, Store.looseId(52.370000001, 4.89))
+        val d = AppData.seed.copy(loose = app.optijd.model.Destination(id, "Kalverstraat 1", 52.37, 4.89))
+        assertEquals("Kalverstraat 1", d.destination(id)!!.name)
+        assertEquals(1, d.destinations.size)
+        assertEquals("Kapper", d.withDestination(d.loose!!.copy(name = "Kapper")).destination(id)!!.name) // bewaard wint
+    }
 }

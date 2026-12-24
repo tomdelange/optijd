@@ -8,6 +8,8 @@ import app.optijd.data.Releases
 import app.optijd.data.Roadworks
 import app.optijd.data.Store
 import app.optijd.data.Transitous
+import app.optijd.engine.Maker
+import app.optijd.system.Keeper
 import app.optijd.system.Updater
 import java.io.File
 
@@ -23,6 +25,8 @@ class OptijdApp : Application() {
         val works = Roadworks(File(cacheDir, "works.txt.gz"), { http.download(Roadworks.URL, it) {} })
         Car(http, works, { assets.open("jams.bin") })
     }
+    val maker by lazy { Maker(transitous, car) }
+    val keeper by lazy { Keeper(this, store, transitous, maker) }
     val places by lazy { Places(http, transitous) }
     val updater by lazy { Updater(this, Releases(http), version) }
 }

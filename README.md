@@ -1,7 +1,8 @@
 # optijd
 
 Android-app die je opsta-lijstje terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
-sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
+sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Heeft je trein
+vertraging, dan werkt het lijstje zichzelf bij en krijg je een melding. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 ## Installeren op je telefoon
 
@@ -41,6 +42,10 @@ en PDOK gaan alleen je zoekvragen en de twee punten (vertrek en bestemming) die 
 te vinden. Google krijgt die twee punten alleen als je op de knop **Google Maps** tikt. Naar GitHub gaat
 alleen de vraag "wat is de nieuwste versie?" en "welke werkzaamheden zijn er in Nederland?" (1× per dag). Je locatie wordt alleen gebruikt
 terwijl de app open is.
+
+Je agenda leest optijd alleen als je dat aanzet, en die blijft op je telefoon. Tik je een afspraak aan, dan
+gaat alleen het adres ervan als zoekvraag naar PDOK en Transitous. Vanaf 3 uur voor vertrek vraagt optijd ook op
+de achtergrond aan Transitous of je trein op tijd rijdt (uit te zetten in Instellingen).
 
 ## Licentie
 

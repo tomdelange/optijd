@@ -63,6 +63,20 @@ class TransitousTest {
         assertEquals(at("07:41"), late.depart) // the delay may shrink: never plan to leave later
     }
 
+    @Test fun `live info over een rit - jouw haltes, met vertraging`() {
+        val nl = zone
+        val day = LocalDateTime.of(2026, 12, 24, 0, 0)
+        val bus = Ride("BUS", "167", from = "Alkmaar, Metiusgracht", to = "Heiloo, Stationsweg", depart = day.withHour(14).withMinute(50), arrive = day.withHour(15).withMinute(1), tripId = "x")
+        val now = parseRide(read("trip_bus.json"), bus, nl)!!
+        assertEquals(2, now.delay)
+        assertEquals(8, now.arriveDelay)
+        assertTrue(now.live)
+        assertEquals(false, now.cancelled)
+        assertEquals(null, parseRide(read("trip_bus.json"), bus.copy(depart = bus.depart.plusMinutes(1)), nl)) // niet jouw rit
+        val gone = read("trip_bus.json").replace("\"cancelled\": false", "\"cancelled\": true")
+        assertTrue(parseRide(gone, bus, nl)!!.cancelled)
+    }
+
     @Test fun `echte reizen geven een lijstje`() {
         val steps = listOf(Step(1, "Opstaan", 20), Step(2, "Aankleden", 25))
         val dest = Destination(1, "College", marginMinutes = 10)
@@ -169,6 +183,13 @@ class TransitousTest {
         assertEquals(3, asked.count { "time=$deadline" !in it }) // each up to its own arrival
         val plan = PlanInput(1, emptyList(), Place(1, "Thuis"), Destination(1, "Amsterdam"), at("07:00"), trips, extra = 3).compute()!!
         assertEquals("06:00 Fietsen naar Alkmaar Noord", plan.lines()[0])
+    }
+
+    @Test fun `tijd gaat op hele seconden naar de server`() = runBlocking {
+        val asked = mutableListOf<String>()
+        val web = Fetch { url, _ -> "{}".also { asked += url } }
+        Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00").plusNanos(163_486_000), bike = true, Rules())
+        assertTrue(asked.isNotEmpty() && asked.none { "." in it.substringAfter("&time=").substringBefore("&") })
     }
 
     @Test fun `extra zoekvragen voor de andere keuzes van de pijltjes`() {

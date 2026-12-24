@@ -47,7 +47,7 @@ object Planner {
      * for it at most N minutes earlier.
      */
     fun bestTrip(trips: List<Trip>, deadline: LocalDateTime, rules: Rules = Rules()): Int? {
-        val fitting = trips.indices.filter { !trips[it].due.isAfter(deadline) }
+        val fitting = trips.indices.filter { !trips[it].broken && !trips[it].due.isAfter(deadline) }
         val order = order(trips, rules)
         val best = fitting.maxWithOrNull(order) ?: return null
         val direct = rules.preferDirect ?: return best
@@ -65,9 +65,6 @@ object Planner {
     private fun score(trip: Trip, rules: Rules) =
         leave(trip, rules.extra).minusSeconds((trip.ownMinutes * rules.weight * 60).roundToLong())
 
-    /** Arrival on whole minutes, as the list shows it: live times can have seconds (+30 s is not late). */
-    private val Trip.due get() = arrive.truncatedTo(ChronoUnit.MINUTES)
-
     /**
      * The trips worth stepping through with ‹ ›, earliest arrival first: each next one lets you sleep longer but
      * arrives later. Per train you board only its best way counts (not: off at another station and walk 13 min).
@@ -78,6 +75,7 @@ object Planner {
     fun choices(trips: List<Trip>, deadline: LocalDateTime, rules: Rules = Rules(), more: Boolean = false): List<Int> {
         val order = order(trips, rules)
         val byArrival = compareBy<Int> { trips[it].due }.then(order.reversed())
+        val running = trips.indices.filterNot { trips[it].broken }
         fun perTrain(ids: List<Int>) =
             ids.groupBy<Int, Any> { i -> trips[i].rides.firstOrNull()?.let { Triple(it.name, it.from, it.depart) } ?: i }.values.map { it.maxWith(order) }
         fun front(ids: List<Int>): List<Int> {
@@ -87,11 +85,11 @@ object Planner {
                 (top?.let(s::isAfter) ?: true).also { if (it) top = s }
             }
         }
-        val direct = if (rules.preferDirect == null) emptyList() else front(trips.indices.filter { trips[it].transfers == 0 })
+        val direct = if (rules.preferDirect == null) emptyList() else front(running.filter { trips[it].transfers == 0 })
         val best = listOfNotNull(bestTrip(trips, deadline, rules))
-        val picked = (front(trips.indices.toList()) + direct + best).distinct()
+        val picked = (front(running) + direct + best).distinct()
         val fill = if (!more || picked.size >= FEW_CHOICES) emptyList()
-        else (perTrain(trips.indices.toList()) - picked.toSet()).sortedWith(order.reversed()).take(FEW_CHOICES - picked.size)
+        else (perTrain(running) - picked.toSet()).sortedWith(order.reversed()).take(FEW_CHOICES - picked.size)
         return (picked + fill).sortedWith(byArrival)
     }
 
@@ -117,7 +115,7 @@ object Planner {
     ): Plan? {
         val deadline = deadline(dest, arriveBy)
         val extra = rules.extra
-        val index = (pick ?: bestTrip(trips, deadline, rules))?.takeIf { it in trips.indices } ?: return null
+        val index = pick?.takeIf { it in trips.indices && !trips[it].broken } ?: bestTrip(trips, deadline, rules) ?: return null
         val trip = trips[index]
         val way = if (trip.car != null) "Rijden" else if (bike) "Fietsen" else "Lopen"
         val tail = mutableListOf<PlanItem>()
@@ -153,6 +151,9 @@ object Planner {
     }
 }
 
+/** Arrival on whole minutes, as the list shows it: live times can have seconds (+30 s is not late). */
+internal val Trip.due: LocalDateTime get() = arrive.truncatedTo(ChronoUnit.MINUTES)
+
 /** Recomputes a saved plan, including its own tweaks. */
 fun PlanInput.compute(): Plan? =
-    Planner.plan(Planner.effectiveSteps(steps, skipped, minutes), dest, arriveBy, trips, pick, bike, rules)
+    Planner.plan(Planner.effectiveSteps(steps, skipped, minutes), dest, arriveBy, trips, pick ?: kept, bike, rules)

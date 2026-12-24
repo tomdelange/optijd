@@ -42,8 +42,9 @@ class Transitous(
         from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit,
     ): List<Trip> = withContext(Dispatchers.Default) {
         val way = if (bike) "BIKE" else "WALK"
+        // Whole seconds: with a fraction (.163486) the server silently searches days earlier.
         fun query(maxPre: Int? = null, maxPost: Int? = null, until: LocalDateTime = arriveBy) =
-            "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.atZone(zone).toOffsetDateTime().toString())}" +
+            "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.truncatedTo(ChronoUnit.SECONDS).atZone(zone).toOffsetDateTime().toString())}" +
                 "&arriveBy=true&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=${maxPre ?: 1800}" +
                 "&postTransitModes=WALK" + (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
         fun ask(url: String, reserve: Int = 0) = async { orNull { parsePlan(get(url, reserve), zone).trips } }
@@ -61,6 +62,14 @@ class Transitous(
         val found = first.trips + later
         val others = otherFollowUps(found, best, arriveBy, rules).map { (pre, post, until) -> ask(query(pre, post, until), RESERVE) }.awaitAll()
         combine(found + closer + others.flatMap { it.orEmpty() }, arriveBy)
+    }
+
+    /** One question per train; "refresh-itinerary" would be one for all, but is experimental and knows no cycling. */
+    override suspend fun refresh(trip: Trip): Trip? = withContext(Dispatchers.Default) {
+        val new = trip.rides.map { r ->
+            async { if (r.tripId.isEmpty()) null else orNull { budget.take(); parseRide(http.get("$base/v6/trip?tripId=${enc(r.tripId)}", NAME), r, zone) } }
+        }.awaitAll()
+        if (new.all { it == null }) null else trip.withRides(trip.rides.mapIndexed { i, r -> new[i] ?: r })
     }
 
     override suspend fun warm() = http.warm(base.removeSuffix("api")) // not the api itself: that would count as a question
@@ -131,7 +140,17 @@ private class PlanDto(
 )
 
 @Serializable private class ItineraryDto(val legs: List<LegDto> = emptyList())
-@Serializable private class StopDto(val name: String = "", val track: String? = null, val scheduledTrack: String? = null)
+@Serializable
+private class StopDto(
+    val name: String = "",
+    val track: String? = null,
+    val scheduledTrack: String? = null,
+    val arrival: String? = null,
+    val departure: String? = null,
+    val scheduledArrival: String? = null,
+    val scheduledDeparture: String? = null,
+    val cancelled: Boolean = false,
+)
 
 @Serializable
 private class LegDto(
@@ -147,6 +166,8 @@ private class LegDto(
     val displayName: String? = null,
     val routeShortName: String? = null,
     val headsign: String? = null,
+    val tripId: String? = null,
+    val intermediateStops: List<StopDto> = emptyList(),
 )
 
 @Serializable private class AreaDto(val name: String = "", val default: Boolean = false)
@@ -173,9 +194,7 @@ private val ownWay = setOf("WALK", "BIKE", "CAR", "CAR_PARKING", "RENTAL", "FLEX
  */
 internal fun parsePlan(body: String, zone: ZoneId): Page {
     val dto = json.decodeFromString<PlanDto>(body)
-    // Whole minutes, like the list shows them: live times can have seconds (a train 30 s late).
-    fun time(s: String): LocalDateTime = Instant.parse(s).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
-    fun minutes(a: LocalDateTime, b: LocalDateTime) = Duration.between(a, b).toMinutes().toInt()
+    fun time(s: String) = localTime(s, zone)
     fun LegDto.minutes() = minutes(time(startTime), time(endTime))
 
     fun trip(legs: List<LegDto>): Trip? {
@@ -183,7 +202,8 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
         val first = legs.indexOfFirst { it.mode !in ownWay }
         if (first < 0) return Trip(time(legs.first().startTime), time(legs.last().endTime))
         val last = legs.indexOfLast { it.mode !in ownWay }
-        val rides = legs.subList(first, last + 1).filter { it.mode !in ownWay }.map { l ->
+        val rides = (first..last).filter { legs[it].mode !in ownWay }.map { i ->
+            val l = legs[i]
             val depart = time(l.scheduledStartTime ?: l.startTime)
             val arrive = time(l.scheduledEndTime ?: l.endTime)
             Ride(
@@ -199,6 +219,8 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
                 delay = minutes(depart, time(l.startTime)),
                 arriveDelay = minutes(arrive, time(l.endTime)),
                 live = l.realTime,
+                tripId = l.tripId.orEmpty(),
+                walk = if (i == first) 0 else legs.subList(first, i).takeLastWhile { it.mode in ownWay }.sumOf { it.minutes() },
             )
         }
         val ride = legs[first]
@@ -214,6 +236,31 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
         )
     }
     return Page((dto.itineraries + dto.direct).mapNotNull { trip(it.legs) }, dto.nextPageCursor)
+}
+
+/** Whole minutes, like the list shows them: live times can have seconds (a train 30 s late). */
+private fun localTime(s: String, zone: ZoneId): LocalDateTime = Instant.parse(s).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
+private fun minutes(a: LocalDateTime, b: LocalDateTime) = Duration.between(a, b).toMinutes().toInt()
+
+/**
+ * A trip response (one train with all its stops) → [ride] with its live times, tracks and whether it still stops for you.
+ * Your stops are found by name and timetable: the stop's id changes with the track. Null when they are not in it.
+ */
+internal fun parseRide(body: String, ride: Ride, zone: ZoneId): Ride? {
+    val legs = json.decodeFromString<ItineraryDto>(body).legs.filter { it.mode !in ownWay }
+    val stops = legs.flatMap { l -> listOf(l.from) + l.intermediateStops + l.to }
+    fun List<StopDto>.at(name: String, time: LocalDateTime, planned: (StopDto) -> String?) =
+        filter { s -> planned(s)?.let { localTime(it, zone) } == time }.let { same -> same.find { it.name == name } ?: same.firstOrNull() }
+    val from = stops.at(ride.from, ride.depart, StopDto::scheduledDeparture) ?: return null
+    val to = stops.at(ride.to, ride.arrive, StopDto::scheduledArrival) ?: return null
+    return ride.copy(
+        delay = minutes(ride.depart, localTime(from.departure ?: return null, zone)),
+        arriveDelay = minutes(ride.arrive, localTime(to.arrival ?: return null, zone)),
+        track = from.track ?: from.scheduledTrack ?: ride.track,
+        arriveTrack = to.track ?: to.scheduledTrack ?: ride.arriveTrack,
+        live = legs.any { it.realTime },
+        cancelled = from.cancelled || to.cancelled || legs.any { it.cancelled },
+    )
 }
 
 /**

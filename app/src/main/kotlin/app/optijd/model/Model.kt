@@ -2,6 +2,9 @@
 
 package app.optijd.model
 
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -9,8 +12,6 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import java.time.Duration
-import java.time.LocalDateTime
 
 /** One step of your routine; [minutes] = time until the next step starts. */
 @Serializable
@@ -75,6 +76,8 @@ enum class HitKind { ADDRESS, PLACE, TRAIN, STOP }
 /**
  * One vehicle of a trip, e.g. the IC 31 from Utrecht Centraal (spoor 7) towards Dordrecht.
  * Times are the timetable; [delay]/[arriveDelay] are live minutes on top ([live] = there is live info).
+ * [tripId] asks for this very train again later (empty in lists from before v0.9); [cancelled] = it does not run (or not
+ * at your stop); [walk] = minutes to walk here from the ride before.
  */
 @Serializable
 data class Ride(
@@ -90,7 +93,13 @@ data class Ride(
     val delay: Int = 0,
     val arriveDelay: Int = 0,
     val live: Boolean = false,
+    val tripId: String = "",
+    val cancelled: Boolean = false,
+    val walk: Int = 0,
 ) {
+    val departLive: LocalDateTime get() = depart.plusMinutes(delay.toLong())
+    val arriveLive: LocalDateTime get() = arrive.plusMinutes(arriveDelay.toLong())
+
     /** "Trein", "Bus", ... for the list. */
     val kind
         get() = when (mode) {
@@ -141,11 +150,28 @@ data class Trip(
 
     /** Largest live delay of any ride, in minutes. */
     val delay get() = rides.maxOfOrNull { maxOf(it.delay, it.arriveDelay) } ?: 0
+
+    /** The first ride you can't take any more because the one before it is too late: the change is missed. */
+    val missed: Ride?
+        get() = rides.zipWithNext().firstOrNull { (a, b) -> a.arriveLive.plusMinutes(maxOf(b.walk, 1).toLong()).isAfter(b.departLive) }
+            // A change that was already that tight in the timetable is not suddenly missed.
+            ?.takeIf { (a, b) -> a.arriveDelay > b.delay }?.second
+
+    /** You can't travel like this any more: something is cancelled, or a change is missed. */
+    val broken get() = rides.any { it.cancelled } || missed != null
+
+    /** The same trip with new live info in its [rides]; on the safe side: earliest departure, latest arrival. */
+    fun withRides(rides: List<Ride>) = if (rides.isEmpty()) this else copy(
+        depart = minOf(rides.first().depart, rides.first().departLive),
+        arrive = maxOf(rides.last().arrive, rides.last().arriveLive).plusMinutes(egress.toLong()),
+        rides = rides,
+    )
 }
 
 /**
  * Everything needed to (re)compute one list: snapshots of template/place/destination, the trains
  * that were found, and this plan's own tweaks (skipped steps, changed minutes, chosen train).
+ * [kept] = the trip this list stays with once there is live info about it: a delay shows, but never quietly picks another train.
  * Settings (kept in step with Instellingen): [preferDirect] = take a trip without transfers if it leaves at most this
  * many minutes earlier; [bike] = cycle (or walk) to the first stop; [extra] = minutes on the station to park and reach
  * the platform; [weight] = how much each minute of cycling or walking counts, in percent (200 = as 2 minutes).
@@ -165,10 +191,33 @@ data class PlanInput(
     val bike: Boolean = true,
     val extra: Int = 0,
     val weight: Int = 100,
+    val kept: Int? = null,
 ) {
+    /** Which list this is: same destination, same moment. */
+    val key get() = "${dest.id} $arriveBy"
     val car get() = trips.any { it.car != null }
     val rules get() = Rules(preferDirect, extra, weight / 100.0)
 }
+
+/**
+ * A list that comes back every week, e.g. School 09:00 on Monday and Wednesday ([days]: 1 = Monday … 7). [dest] and [from]
+ * are as they were; saved places are looked up again, so a changed address counts here too.
+ */
+@Serializable
+data class Repeat(
+    val id: Long, val dest: Destination, val from: Place, val time: String, val days: Set<Int>, val templateId: Long, val bike: Boolean, val car: Boolean,
+) {
+    /** The first time from [now] on, or null without days. */
+    fun next(now: LocalDateTime): LocalDateTime? =
+        (0L..7L).map { now.toLocalDate().plusDays(it).atTime(LocalTime.parse(time)) }.firstOrNull { it.dayOfWeek.value in days && it.isAfter(now) }
+}
+
+/**
+ * What you were last told about [trip] (its first train) in list [list]: so many minutes of [delay], and too [late] or not.
+ * [text] stays above the list when it had to change to another trip.
+ */
+@Serializable
+data class Told(val list: String, val trip: String, val delay: Int = 0, val late: Boolean = false, val text: String = "")
 
 /** The last alarm put in the clock app: rings [at], for being at [destId] by [arriveBy]. To warn when the list changes after that. */
 @Serializable
