@@ -1,12 +1,9 @@
 package app.optijd.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -16,36 +13,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +48,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -75,7 +57,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.optijd.data.AppData
 import app.optijd.lang.tr
+import app.optijd.ui.look.LocalStage
+import app.optijd.ui.look.LocalStyle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -102,15 +85,17 @@ fun Screen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fluid = remember(scroll) { Fluid(scroll) }
+    val s = LocalStyle.current
+    LocalStage.current.scroll = scroll
     LaunchedEffect(fluid) { fluid.follow() }
     CompositionLocalProvider(LocalFluid provides fluid) {
         Column(
-            Modifier.fillMaxSize().touches(fluid).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().touches(fluid).verticalScroll(scroll).padding(horizontal = s?.side ?: 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(s?.gap ?: 12.dp),
         ) {
-            Row(Modifier.fluidBlock(), verticalAlignment = Alignment.CenterVertically) {
-                onBack?.let { IconButton(it, Modifier.padding(end = 4.dp)) { Icon(Ic.Back, tr.back) } }
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fluidBlock().then(if (onBack == null && s != null) Modifier.padding(top = s.sky, bottom = s.meadow) else Modifier), verticalAlignment = Alignment.CenterVertically) {
+                onBack?.let { IconTap(it, Modifier.padding(end = if (s == null) 4.dp else 12.dp), plate = true) { Icon(Ic.Back, tr.back) } }
+                PageTitle(title, onBack == null, Modifier.weight(1f))
                 actions()
             }
             content()
@@ -118,25 +103,22 @@ fun Screen(
     }
 }
 
-/** A rounded block with optional title, used for every section; tappable when [onClick] is set. */
+/** A block with optional title, used for every section; tappable when [onClick] is set, [crown] = the one with your list. */
 @Composable
 fun Section(
     modifier: Modifier = Modifier,
     title: String? = null,
     onClick: (() -> Unit)? = null,
+    crown: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     val area = remember { Area() }
-    val body: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.padding(16.dp)) {
-            title?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp)) }
+    Panel(Modifier.fluidBlock(area).then(modifier), onClick, crown) {
+        Column(Modifier.padding(LocalStyle.current?.inner ?: 16.dp)) {
+            title?.let { Heading(it, Modifier.padding(bottom = 8.dp)) }
             CompositionLocalProvider(LocalArea provides area) { content() }
         }
     }
-    val m = Modifier.fluidBlock(area).then(modifier).fillMaxWidth()
-    if (onClick != null) Card(onClick, m, colors = colors, content = body)
-    else Card(m, colors = colors, content = body)
 }
 
 /**
@@ -159,55 +141,22 @@ fun FoldSection(title: String, scroll: ScrollState, content: @Composable ColumnS
             }
         }
     }
-    Card(
-        Modifier.fluidBlock(area).onPlaced { bottom = area.top + it.size.height }.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
+    val pad = LocalStyle.current?.inner ?: 16.dp
+    Panel(Modifier.fluidBlock(area).onPlaced { bottom = area.top + it.size.height }) {
         Row(
             Modifier.fillMaxWidth().clickable(null, indication = null, role = Role.Button, onClick = ::tap)
-                .semantics { stateDescription = if (open) tr.expanded else tr.collapsed }.padding(16.dp),
+                .semantics { stateDescription = if (open) tr.expanded else tr.collapsed }.padding(pad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Heading(title, Modifier.weight(1f))
             Icon(Ic.Right, null, Modifier.graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Unfold(Unit.takeIf { open }) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Column(Modifier.padding(start = pad, end = pad, bottom = pad)) {
                 CompositionLocalProvider(LocalArea provides area) { content() }
             }
         }
     }
-}
-
-/** The button for the main thing to do: a pill that gets squarer while you press it; a spinner when [busy]. */
-@Composable
-fun MainButton(onClick: () -> Unit, icon: ImageVector, text: String, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    Button(onClick, ButtonDefaults.shapes(), modifier, enabled) {
-        AnimatedContent(busy, transitionSpec = { swap() }, label = "bezig") {
-            if (it) CircularProgressIndicator(Modifier.size(18.dp), LocalContentColor.current, strokeWidth = 2.dp)
-            else Icon(icon, null, Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        RollText(text)
-    }
-
-/** A chip you choose; its colour fades in and out. */
-@Composable
-fun PickChip(selected: Boolean, onClick: () -> Unit, text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    val c = MaterialTheme.colorScheme
-    val on by animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "gekozen")
-    val back = c.secondaryContainer.copy(alpha = on)
-    val front = lerp(c.onSurfaceVariant, c.onSecondaryContainer, on)
-    val edge = c.outlineVariant.copy(alpha = 1 - on)
-    FilterChip(
-        selected, onClick, { Text(text) }, modifier,
-        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(18.dp)) } },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = back, labelColor = front, iconColor = front,
-            selectedContainerColor = back, selectedLabelColor = front, selectedLeadingIconColor = front,
-        ),
-        border = BorderStroke(1.dp, edge),
-    )
 }
 
 /** Label on the left, − n min + on the right. */
@@ -223,14 +172,14 @@ fun StepperRow(label: String, value: Int, step: Int = 5, onChange: (Int) -> Unit
 fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = tr.minutes, step: Int = 5) {
     var typing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, tr.less(step)) }
+        IconTap({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, tr.less(step)) }
         Text(
             "$value min",
             Modifier.clickable { typing = true }.widthIn(min = 56.dp).padding(vertical = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        IconButton({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, tr.more(step)) }
+        IconTap({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, tr.more(step)) }
     }
     if (typing) NumberDialog(title, value, { typing = false }) { onChange(it); typing = false }
 }
@@ -247,7 +196,7 @@ fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
 private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, number: Boolean = false, onDone: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    AlertDialog(
+    Popup(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -260,18 +209,18 @@ private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, n
                 keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
             )
         },
-        confirmButton = { TextButton({ onDone(text) }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
+        confirmButton = { QuietButton({ onDone(text) }) { Text("OK") } },
+        dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 @Composable
-fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+fun ConfirmDialog(text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = Popup(
     onDismissRequest = onDismiss,
     text = { Text(text) },
-    confirmButton = { TextButton({ onConfirm(); onDismiss() }) { Text(tr.delete) } },
-    dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
+    confirmButton = { QuietButton({ onConfirm(); onDismiss() }) { Text(tr.delete) } },
+    dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
 )
 
 /** Fold-out choice field; optional search entry ([onSearch]) and "+ new" entry, and per entry ✏ (edit) and a delete button (with confirmation). */
@@ -294,7 +243,7 @@ fun <T> Picker(
     var open by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<T?>(null) }
     Box(modifier) {
-        OutlinedCard({ open = true }, Modifier.fillMaxWidth()) {
+        Field({ open = true }, Modifier.fillMaxWidth()) {
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +256,7 @@ fun <T> Picker(
                 }
             }
         }
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             items.forEach { item ->
                 DropdownMenuItem(
                     text = { Text(name(item)) },
@@ -316,8 +265,8 @@ fun <T> Picker(
                     trailingIcon = if (canDelete(item) && (onEdit != null || onDelete != null)) {
                         {
                             Row {
-                                onEdit?.let { IconButton({ open = false; it(item) }) { Icon(Ic.Edit, tr.adjust) } }
-                                onDelete?.let { IconButton({ open = false; deleting = item }) { Icon(Ic.Delete, tr.delete) } }
+                                onEdit?.let { IconTap({ open = false; it(item) }) { Icon(Ic.Edit, tr.adjust) } }
+                                onDelete?.let { IconTap({ open = false; deleting = item }) { Icon(Ic.Delete, tr.delete) } }
                             }
                         }
                     } else null,

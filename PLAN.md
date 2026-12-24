@@ -87,6 +87,11 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | GPS | gewone LocationManager (geen Google-bibliotheken); toestemming gevraagd bij eerste keer openen |
 | Treinregel | standaard `1 overstap · +3 min` (of `op tijd` / `nog geen live-info`) + pijltje ⌄; uitgeklapt per rit: naam + spoor, vertraging, overstap (station + minuten), richting |
 | Veilig rekenen | vertrek volgens dienstregeling (vertraging kan inlopen), aankomst = de laatste van dienstregeling/live |
+| Uiterlijk (v0.12) | Instellingen → **Uiterlijk**: Standaard (zoals het was), Modern, Minimalistisch, Retro, Cyberpunk, Natuur. Een uiterlijk mag alles tekenen en ruimte geven, maar **nooit de volgorde** van planning of knoppen veranderen |
+| Natuur (v0.12) | oerwoud, poolgebied, bos, oceaan, woestijn, met één foto per gebied; **Afwisselen** kiest elke keer dat je de app opent een ander gebied |
+| Beweging (v0.12) | rustig, altijd iets; stil bij batterijbesparing of animaties uit. Los bij het maken van een planning |
+| Licht/donker (v0.12) | alles volgt de telefoon, behalve Retro en Cyberpunk: die zijn altijd donker |
+| Batterij (v0.12) | meetlat: een uiterlijk dat stilstaat kost minder dan Standaard terwijl je scrolt. Standaard tekent stilstaand niets. Daarom: 12 beelden/s (Modern, Minimalistisch, Retro) of 20–24 (Cyberpunk, Natuur); zacht licht wordt klein getekend en uitgerekt (`Soft`); schaduwen en dieren zijn plaatjes die één keer gemaakt worden; wat beweegt heeft een eigen laag. Op de achtergrond beweegt er niets |
 
 ## Code-opbouw
 
@@ -98,10 +103,10 @@ app/src/main/kotlin/app/optijd/
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
  ├─ lang/     alle teksten, één bestand per taal
  ├─ system/   Ringer + RingService (wekker) + ChimeService + Voice (herinneringen), Sounds (geluid kiezen), Languages (taal), GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
- └─ ui/       schermen + thema
+ └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`). `LocalStyle` = null is Standaard, gewoon Material
 ```
 
-Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blok los uitbreidbaar.
+Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4 MB, de helft foto's en letters), elk blok los uitbreidbaar.
 
 ## Fases
 
@@ -117,6 +122,8 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 2 MB), elk blo
 - [x] **4f. UI en animaties** (v0.8.5) — logo: het midden van de klok staat in het midden. Formulier in groepjes (dicht bij elkaar = hoort bij elkaar), tijden op één regel met "Anders" altijd rechts, "Maak planning" als brede knop onderaan; even hoog bij Trein en Auto, zodat er niets onder je vinger verspringt. Beweging staat in `ui/Motion.kt`; regel: een animatie laat alleen zien wat al gebeurd is, niets wacht erop. Schuifknop, rollende tijden, uitklappen, schermovergang, naar boven na Maak, en veren bij het scrollen (hele pixels: halve maakten het tekenen 70% trager)
 - [x] **5. Extra's** (v0.9) — live vertraging met melding, elke week klaarzetten, afspraken uit de agenda, losse plekken zonder bewaren
 - [x] **6. Eigen wekker** (v0.10) — belletjes per stap, losse wekkers, wekkerscherm, meeschuiven als je trein verandert, herinnering per stap
+- [x] **7. Talen** (v0.11) — zes talen, korte herinneringstonen
+- [x] **8. Uiterlijk** (v0.12) — zes uiterlijken, ook op het wekkerscherm (en vóór het ontgrendelen: de keuze staat in opslag die dan al open is). Tests bewaken dat alle tekst leesbaar is (contrast 4,5) en dat elk symbool in elke set bestaat
 
 ## Release maken
 

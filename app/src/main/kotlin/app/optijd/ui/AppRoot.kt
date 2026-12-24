@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import app.optijd.data.LoadProblem
 import app.optijd.data.Store
 import app.optijd.engine.CarSource
@@ -38,6 +40,7 @@ import app.optijd.lang.tr
 import app.optijd.system.Ringer
 import app.optijd.system.UpdateState
 import app.optijd.system.Updater
+import app.optijd.ui.look.LocalStyle
 import java.time.LocalDate
 
 private enum class Page { WELCOME, PLAN, SETTINGS }
@@ -98,14 +101,17 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
     }
 
     CompositionLocalProvider(LocalSearch provides searcher) {
-        Scaffold(snackbarHost = { SnackbarHost(snack) }) { inner ->
+        val style = LocalStyle.current
+        val colors = MaterialTheme.colorScheme
+        // A look has its own background, which is behind this.
+        Scaffold(snackbarHost = { SnackbarHost(snack) }, containerColor = if (style == null) colors.background else Color.Transparent, contentColor = colors.onBackground) { inner ->
             Box(Modifier.padding(inner).consumeWindowInsets(inner)) {
                 val page = if (settings) Page.SETTINGS else if (data.needsHome && !later) Page.WELCOME else Page.PLAN
                 BackHandler(settings) { settings = false }
                 // Going deeper slides a little to the left, going back to the right.
                 AnimatedContent(page, label = "scherm", transitionSpec = {
                     val way = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(tween(250)) { way * it / 10 } + fadeIn(tween(200))) togetherWith
+                    style?.page(way) ?: (slideInHorizontally(tween(250)) { way * it / 10 } + fadeIn(tween(200))) togetherWith
                         (slideOutHorizontally(tween(250)) { -way * it / 10 } + fadeOut(tween(100)))
                 }) { p ->
                     screens.SaveableStateProvider(p.name) {

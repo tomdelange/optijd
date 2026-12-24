@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +28,7 @@ import app.optijd.model.Destination
 import app.optijd.model.Place
 
 @Composable
-fun AddButton(label: String, icon: ImageVector = Ic.Add, onClick: () -> Unit) = TextButton(onClick) {
+fun AddButton(label: String, icon: ImageVector = Ic.Add, onClick: () -> Unit) = QuietButton(onClick) {
     Icon(icon, null, Modifier.size(20.dp))
     Spacer(Modifier.width(8.dp))
     Text(label)
@@ -44,15 +42,15 @@ private fun EditDialog(
     onSave: () -> Unit,
     onDelete: (() -> Unit)?,
     content: @Composable () -> Unit,
-) = AlertDialog(
+) = Popup(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } },
-    confirmButton = { TextButton({ onSave(); onDismiss() }, enabled = canSave) { Text(tr.save) } },
+    confirmButton = { QuietButton({ onSave(); onDismiss() }, enabled = canSave) { Text(tr.save) } },
     dismissButton = {
         Row {
-            onDelete?.let { TextButton({ it(); onDismiss() }) { Text(tr.delete, color = MaterialTheme.colorScheme.error) } }
-            TextButton(onDismiss) { Text(tr.cancel) }
+            onDelete?.let { QuietButton({ it(); onDismiss() }) { Text(tr.delete, color = MaterialTheme.colorScheme.error) } }
+            QuietButton(onDismiss) { Text(tr.cancel) }
         }
     },
 )

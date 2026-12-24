@@ -18,18 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,6 +68,7 @@ import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openNotifySettings
+import app.optijd.ui.look.LocalStyle
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -89,6 +83,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
     fun set(change: (Settings) -> Settings) = edit { it.withSettings(change(it.settings)) }
 
     Section(Modifier.animateContentSize(), title = tr.updates) { UpdatePanel(updater) }
+    FoldSection(tr.looks, scroll) { LookPicker() }
     Section(title = tr.whichTrip) {
         WeightSlider(s.ownWeight) { w -> set { it.copy(ownWeight = w) } }
         Choice(tr.sleepLongest, tr.sleepLongestInfo, !s.preferDirect) {
@@ -140,7 +135,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
                         if (c.sound || c.shake || c.light || c.voice) tr.testReminder else tr.allOff,
                         Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton({ attempt { ChimeService.start(context, LocalDateTime.now(), data.template?.steps?.getOrNull(1)?.name ?: tr.getDressed, tr.test, wait = c.light) } }) {
+                    QuietButton({ attempt { ChimeService.start(context, LocalDateTime.now(), data.template?.steps?.getOrNull(1)?.name ?: tr.getDressed, tr.test, wait = c.light) } }) {
                         Text(if (c.light) tr.testIn(5) else tr.testNow)
                     }
                 }
@@ -172,6 +167,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
         Link(tr.aboutCar, tr.aboutCarInfo, "https://github.com/valhalla/valhalla")
         Link(tr.aboutJams, tr.aboutJamsInfo, "https://opendata.ndw.nu/")
         Link(tr.aboutAddresses, tr.aboutAddressesInfo, "https://www.pdok.nl/")
+        Link(tr.aboutLooks, tr.aboutLooksInfo, "https://github.com/tomdelange/optijd/blob/main/CREDITS.md")
         Link(tr.sourceCode, tr.sourceCodeInfo, "https://github.com/tomdelange/optijd")
         Text(
             tr.credits(updater.version),
@@ -205,7 +201,7 @@ private fun VoiceHint() {
     Unfold(missing.takeIf { it }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Notice(Ic.Download, tr.noVoice) }
-            TextButton({ installVoice(context) }) { Text(tr.install) }
+            QuietButton({ installVoice(context) }) { Text(tr.install) }
         }
     }
 }
@@ -218,7 +214,7 @@ private fun AlarmTest(ringer: Ringer) {
     val switchOn = rememberAlarmSwitch(null)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(if (wait) tr.ringsSoon else tr.testAlarm, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        TextButton({ switchOn { ringer.test() } }, enabled = !wait) { Text(tr.testIn(10)) }
+        QuietButton({ switchOn { ringer.test() } }, enabled = !wait) { Text(tr.testIn(10)) }
     }
 }
 
@@ -233,7 +229,7 @@ private fun RepeatRow(r: Repeat, onDelete: () -> Unit) = Row(Modifier.fillMaxWid
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    IconButton({ sure = true }) { Icon(Ic.Delete, tr.dropWeekly, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    IconTap({ sure = true }) { Icon(Ic.Delete, tr.dropWeekly, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (sure) ConfirmDialog(tr.dropWeeklyAsk("${r.dest.name} ${r.time}"), { sure = false }, onDelete)
 }
 
@@ -285,20 +281,20 @@ private fun UpdatePanel(updater: Updater) {
     fun Line(text: String, color: Color = c.onSurface, action: String? = null, onAction: () -> Unit = {}) =
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
-            if (action != null) TextButton(onAction) { Text(action) }
+            if (action != null) QuietButton(onAction) { Text(action) }
         }
 
     when (val s = state) {
         UpdateState.Idle -> Line(tr.version(updater.version), action = tr.checkUpdate) { updater.check() }
         UpdateState.Checking -> {
             Line(tr.checkingUpdate)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Bar(Modifier.fillMaxWidth())
         }
         UpdateState.UpToDate -> Line(tr.upToDate(updater.version), action = tr.again) { updater.check() }
         is UpdateState.Available -> {
             Line(tr.versionOut(s.release.version), c.primary)
             Text(tr.afterUpdate(updater.version), style = small, color = c.onSurfaceVariant)
-            Button({ start(s.release) }, Modifier.padding(top = 8.dp)) {
+            SolidButton({ start(s.release) }, Modifier.padding(top = 8.dp)) {
                 Icon(Ic.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(tr.updateTo(s.release.version))
@@ -310,11 +306,11 @@ private fun UpdatePanel(updater: Updater) {
         }
         is UpdateState.Downloading -> {
             Line(tr.downloading((s.progress * 100).roundToInt()))
-            LinearProgressIndicator({ s.progress }, Modifier.fillMaxWidth())
+            Bar(Modifier.fillMaxWidth()) { s.progress }
         }
         is UpdateState.Installing -> {
             Line(tr.installing)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Bar(Modifier.fillMaxWidth())
         }
         is UpdateState.Failed -> Line(s.message, c.error, tr.again) { s.release?.let(::start) ?: updater.check() }
     }
@@ -324,7 +320,6 @@ private fun UpdatePanel(updater: Updater) {
  * How much a minute of cycling or walking counts: 0× … 3× in steps of ½ ([percent] 0…300), with an example
  * that moves along: 2 min to a station beats 17 min if you leave at most 15 × weight min earlier for it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
     val small = MaterialTheme.typography.bodySmall
@@ -332,11 +327,7 @@ private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
         Text(tr.weight, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text("${halves(percent / 50)}×", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
     }
-    val state = rememberSliderState(percent / 100f, 5, 0f..3f) // 0× … 3×, 5 stops in between
-    Slider(state, { v ->
-        state.value = v
-        (v * 2).roundToInt().times(50).takeIf { it != percent }?.let(onChange)
-    })
+    Dial(percent / 100f, 5, 3f) { v -> (v * 2).roundToInt().times(50).takeIf { it != percent }?.let(onChange) } // 0× … 3×, 5 stops in between
     Text(
         if (percent == 0) tr.weightZero
         else tr.weightInfo(halves(percent / 50), halves(15 * percent / 50)),
@@ -352,15 +343,15 @@ private fun halves(n: Int) = when {
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+internal fun SwitchRow(title: String, subtitle: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) = Row(
+    modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f).padding(end = 12.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Switch(on, null)
+    Toggle(on)
 }
 
 @Composable
@@ -368,7 +359,7 @@ private fun Choice(title: String, subtitle: String, selected: Boolean, onClick: 
     Modifier.fillMaxWidth().selectable(selected, onClick = onClick, role = Role.RadioButton).padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    RadioButton(selected, null)
+    Radio(selected)
     Column(Modifier.padding(start = 12.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -404,7 +395,7 @@ fun Credits(modifier: Modifier = Modifier, car: Boolean = false) {
                 withLink(LinkAnnotation.Url("https://www.openstreetmap.org/fixthemap", link)) { append(tr.improveMap) }
             }
         },
-        modifier, textAlign = TextAlign.Center,
+        modifier.then(LocalStyle.current?.loose ?: Modifier), textAlign = TextAlign.Center,
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

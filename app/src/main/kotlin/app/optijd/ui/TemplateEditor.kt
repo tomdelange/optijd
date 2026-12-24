@@ -17,13 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +38,7 @@ import app.optijd.data.moved
 import app.optijd.lang.tr
 import app.optijd.model.Step
 import app.optijd.model.Template
+import app.optijd.ui.look.LocalStyle
 
 /**
  * The ✏ mode of the list block. Chips switch routines, "Nieuw" makes a copy; tap the name to rename it.
@@ -62,7 +59,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         data.templates.forEach { x -> PickChip(x.id == t?.id, { edit { it.useTemplate(x.id) } }, x.name) }
-        AssistChip({ dialog = "new" }, { Text(tr.new) }, leadingIcon = { Icon(Ic.Add, null, Modifier.size(18.dp)) })
+        ActionChip({ dialog = "new" }, tr.new, Ic.Add)
     }
     if (t != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,7 +67,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
                 Text(t.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Icon(Ic.Edit, tr.rename, Modifier.padding(start = 8.dp).size(16.dp), tint = faint)
             }
-            if (data.templates.size > 1) IconButton({ dialog = "delete" }) { Icon(Ic.Delete, tr.deleteRoutine, tint = faint) }
+            if (data.templates.size > 1) IconTap({ dialog = "delete" }) { Icon(Ic.Delete, tr.deleteRoutine, tint = faint) }
         }
         ReorderColumn(t.steps, Step::id, { from, to -> editSteps { it.moved(from, to) } }) { step, handle -> Column {
             fun set(f: (Step) -> Step) = editSteps { s -> s.map { if (it.id == step.id) f(it) else it } }
@@ -79,7 +76,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
                 BellButton(step.bell, step.name) { on -> set { it.copy(bell = on) } }
                 Text(step.name, Modifier.weight(1f).clickable { renaming = step }.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyLarge)
                 MinuteStepper(step.minutes, { m -> set { it.copy(minutes = m) } }, title = step.name, step = 1)
-                if (t.steps.size > 1) IconButton({ editSteps { s -> s.filterNot { it.id == step.id } } }, Modifier.size(32.dp)) {
+                if (t.steps.size > 1) IconTap({ editSteps { s -> s.filterNot { it.id == step.id } } }, Modifier.size(32.dp)) {
                     Icon(Ic.Close, tr.removeStep, Modifier.size(20.dp), tint = faint)
                 } else Spacer(Modifier.size(32.dp))
             }
@@ -88,7 +85,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
                     Icon(Ic.Bell, null, Modifier.size(36.dp).padding(9.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(tr.alarmAfter, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = faint)
                     MinuteStepper(after, { m -> set { it.copy(extra = it.extra.mapIndexed { n, x -> if (n == i) maxOf(m, 1) else x }) } }, title = tr.alarmAfterStep(step.name), step = 1)
-                    IconButton({ set { it.copy(extra = it.extra.filterIndexed { n, _ -> n != i }) } }, Modifier.size(32.dp)) {
+                    IconTap({ set { it.copy(extra = it.extra.filterIndexed { n, _ -> n != i }) } }, Modifier.size(32.dp)) {
                         Icon(Ic.Close, tr.removeAlarm, Modifier.size(20.dp), tint = faint)
                     }
                 }
@@ -127,9 +124,9 @@ fun TemplateEditor(data: AppData, edit: Edit) {
 private fun BellButton(on: Boolean, step: String, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val back by animateColorAsState(if (on) c.primaryContainer else c.primaryContainer.copy(alpha = 0f), label = "bel")
-    val front by animateColorAsState(if (on) c.primary else c.onSurfaceVariant, label = "bel")
+    val front by animateColorAsState(if (!on) c.onSurfaceVariant else if (LocalStyle.current == null) c.primary else c.onPrimaryContainer, label = "bel")
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(back).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.size(36.dp).clip(if (LocalStyle.current == null) CircleShape else MaterialTheme.shapes.small).background(back).toggleable(on, role = Role.Switch, onValueChange = onChange),
         contentAlignment = Alignment.Center,
     ) { Icon(if (on) Ic.Bell else Ic.BellOff, tr.alarmAt(step), Modifier.size(20.dp), tint = front) }
 }
@@ -141,7 +138,7 @@ private fun AlarmDialog(steps: List<Step>, onDismiss: () -> Unit, onAdd: (step: 
     fun next(s: Step?) = (s?.extra?.maxOrNull() ?: 0) + 10
     var step by remember { mutableStateOf(steps.lastOrNull { it.extra.isNotEmpty() } ?: steps.find { it.bell } ?: steps.firstOrNull()) }
     var after by remember { mutableIntStateOf(next(step)) }
-    AlertDialog(
+    Popup(
         onDismissRequest = onDismiss,
         title = { Text(tr.addAlarm) },
         text = {
@@ -156,7 +153,7 @@ private fun AlarmDialog(steps: List<Step>, onDismiss: () -> Unit, onAdd: (step: 
                 )
             }
         },
-        confirmButton = { TextButton({ step?.let { onAdd(it.id, after) }; onDismiss() }, enabled = step != null) { Text(tr.add) } },
-        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
+        confirmButton = { QuietButton({ step?.let { onAdd(it.id, after) }; onDismiss() }, enabled = step != null) { Text(tr.add) } },
+        dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
     )
 }

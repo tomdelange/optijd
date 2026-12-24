@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,13 +68,13 @@ fun AlarmBlock(input: PlanInput, plan: Plan, ringer: Ringer, snack: SnackbarHost
     val scope = rememberCoroutineScope()
     val switchOn = rememberAlarmSwitch(snack)
 
-    Column(Modifier.fluid().padding(top = 8.dp)) {
+    Column(Modifier.fluid().arrive(plan.items.size).padding(top = 8.dp)) {
         // A train that changed by itself never makes an alarm later; you can.
         val better = mine?.follow(plan, now)?.takeIf { it.rings.map(Ring::at) != mine.rings.map(Ring::at) && it.rings.isNotEmpty() }
         Unfold(better) { b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Notice(Ic.Bell, tr.planChanged(b.rings.first().at.format(hhmm))) }
-                TextButton({ ringer.follow(input) }) { Text(tr.adjust) }
+                QuietButton({ ringer.follow(input) }) { Text(tr.adjust) }
             }
         }
         val old = others.find { mine == null && it.replacedBy(input) }
@@ -121,7 +120,7 @@ private fun AlarmRow(title: String, text: String, on: Boolean, enabled: Boolean 
         RollText(title, style = MaterialTheme.typography.titleMedium)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
     }
-    Switch(on, null, enabled = enabled)
+    Toggle(on, enabled)
 }
 
 /**

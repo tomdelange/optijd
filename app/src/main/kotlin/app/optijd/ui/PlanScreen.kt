@@ -24,30 +24,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -105,6 +98,8 @@ import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openMaps
+import app.optijd.ui.look.LocalStage
+import app.optijd.ui.look.LocalStyle
 import app.optijd.ui.theme.warning
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -129,7 +124,7 @@ fun PlanScreen(
     val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
     val scroll = rememberScrollState()
     Screen("optijd", scroll = scroll, actions = {
-        IconButton(onSettings) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, tr.settings) } }
+        IconTap(onSettings, plate = true) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, tr.settings) } }
     }) {
         ListBlock(data, edit, ringer, snack, searching.value)
         PlanForm(
@@ -148,7 +143,7 @@ private data class Shown(val editing: Boolean, val input: PlanInput?, val plan: 
 
 /** The list, or (after ✏) the routine editor in the same block. */
 @Composable
-private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: SnackbarHostState, searching: Boolean) = Section {
+private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: SnackbarHostState, searching: Boolean) = Section(crown = true) {
     val input = data.last
     val plan = remember(input) { input?.compute() }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -161,23 +156,23 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
         )
         Fade(input != null && !editing) {
-            IconButton({ repeating = true }) {
+            IconTap({ repeating = true }) {
                 val on = input != null && data.repeatOf(input) != null
                 Icon(Ic.Repeat, if (on) tr.comesBack else tr.letComeBack, tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
             }
         }
         AnimatedContent(editing, transitionSpec = { swap() }, contentAlignment = Alignment.CenterEnd, label = "potlood") { on ->
-            if (on) FilledTonalButton({ editing = false }, ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 14.dp)) {
+            if (on) TonalButton({ editing = false }, padding = PaddingValues(horizontal = 14.dp)) {
                 Icon(Ic.Check, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr.done)
-            } else IconButton({ editing = true }) { Icon(Ic.Edit, tr.editRoutine) }
+            } else IconTap({ editing = true }) { Icon(Ic.Edit, tr.editRoutine) }
         }
     }
     // Always takes its 2 dp, so the list does not jump when it comes and goes.
     Box(Modifier.fillMaxWidth().height(2.dp)) {
         Fade(searching) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = tr.searchingMore })
+            Bar(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = tr.searchingMore })
         }
     }
     AnimatedContent(Shown(editing, input, plan), transitionSpec = { swap() }, contentKey = { it.look }, label = "lijstje") { now ->
@@ -229,12 +224,12 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
     if (skipped.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(tr.skipped, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
         skipped.forEach { s ->
-            AssistChip({ tweak { it.copy(skipped = it.skipped - s.id) } }, { Text(s.name) }, leadingIcon = { Icon(Ic.Add, tr.putBack, Modifier.size(18.dp)) })
+            ActionChip({ tweak { it.copy(skipped = it.skipped - s.id) } }, s.name, Ic.Add, about = tr.putBack)
         }
     }
 
     Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
-        TextButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text(tr.backToRoutine) }
+        QuietButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text(tr.backToRoutine) }
     }
     AlarmBlock(input, plan, ringer, snack, data.settings.chime.on)
 }
@@ -252,7 +247,7 @@ internal fun Notice(icon: ImageVector, text: String) = Row(Modifier.padding(vert
 @Composable
 private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit, onSave: (Set<Int>) -> Unit) {
     var days by remember { mutableStateOf(old ?: setOf(input.arriveBy.dayOfWeek.value)) }
-    AlertDialog(
+    Popup(
         onDismissRequest = onDismiss,
         title = { Text(tr.everyWeek) },
         text = {
@@ -267,11 +262,11 @@ private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit
                 )
             }
         },
-        confirmButton = { TextButton({ onSave(days); onDismiss() }, enabled = days.isNotEmpty()) { Text(tr.save) } },
+        confirmButton = { QuietButton({ onSave(days); onDismiss() }, enabled = days.isNotEmpty()) { Text(tr.save) } },
         dismissButton = {
             Row {
-                if (old != null) TextButton({ onSave(emptySet()); onDismiss() }) { Text(tr.stopWeekly, color = MaterialTheme.colorScheme.error) }
-                TextButton(onDismiss) { Text(tr.cancel) }
+                if (old != null) QuietButton({ onSave(emptySet()); onDismiss() }) { Text(tr.stopWeekly, color = MaterialTheme.colorScheme.error) }
+                QuietButton(onDismiss) { Text(tr.cancel) }
             }
         },
     )
@@ -297,6 +292,11 @@ private fun PlanForm(
     var here by remember { mutableStateOf<Location?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val context = LocalContext.current
+    val stage = LocalStage.current
+    DisposableEffect(busy) {
+        stage.busy = busy
+        onDispose { stage.busy = false }
+    }
     val settings = data.settings
 
     val herePlace = Place(Place.HERE, tr.here, bike = settings.hereBike)
@@ -387,6 +387,7 @@ private fun PlanForm(
         val start = from.spot ?: return tr.chooseWhere(place.name)
         val blank = data.newList(from, dest, arriveBy, bike, template.id) ?: return null
         fun save(input: PlanInput) {
+            stage.arrive()
             edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
             onList()
             askNotify(input)
@@ -508,7 +509,7 @@ private fun PlanForm(
                 }
             }
         }
-        MainButton(::make, Ic.Refresh, if (busy) tr.searching else tr.makePlan, Modifier.padding(top = GAP).fluid().fillMaxWidth().height(48.dp), busy = busy)
+        MainButton(::make, Ic.Refresh, if (busy) tr.searching else tr.makePlan, Modifier.padding(top = GAP).fluid().fillMaxWidth(), busy = busy)
     }
 
     val close = { dialog = null }
@@ -577,7 +578,7 @@ private fun TimeRow(times: List<LocalTime>, chosen: LocalTime, onChoose: (LocalT
             }
         }
     }
-    AssistChip(onOther, { Text(tr.other) }, leadingIcon = { Icon(Ic.Clock, null, Modifier.size(18.dp)) })
+    ActionChip(onOther, tr.other, Ic.Clock)
 }
 
 /** How a place shows in its field: an address you did not save in full, with what it is for if that is known. */
@@ -588,7 +589,7 @@ private fun looseLabel(saved: Boolean, name: String, address: String) =
 @Composable
 private fun SaveRow(onSave: () -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(tr.onlyOnce, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    TextButton(onSave) { Text(tr.keep) }
+    QuietButton(onSave) { Text(tr.keep) }
 }
 
 /**
@@ -608,9 +609,9 @@ private fun AgendaRow(on: Boolean?, onChoice: (Boolean) -> Unit, onTake: (Appoin
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChoice(it) }
     Unfold(Unit.takeIf { on == null }) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AssistChip({ if (mayReadAgenda(context)) onChoice(true) else ask.launch(AGENDA_PERMISSION) }, { Text(tr.showAgenda) }, leadingIcon = { Icon(Ic.Calendar, null, Modifier.size(18.dp)) })
+            ActionChip({ if (mayReadAgenda(context)) onChoice(true) else ask.launch(AGENDA_PERMISSION) }, tr.showAgenda, Ic.Calendar)
             Spacer(Modifier.weight(1f))
-            IconButton({ onChoice(false) }) { Icon(Ic.Close, tr.dontUse, Modifier.size(18.dp)) }
+            IconTap({ onChoice(false) }) { Icon(Ic.Close, tr.dontUse, Modifier.size(18.dp)) }
         }
     }
     Unfold(list.ifEmpty { null }) { items ->
@@ -618,7 +619,7 @@ private fun AgendaRow(on: Boolean?, onChoice: (Boolean) -> Unit, onTake: (Appoin
             Text(tr.fromAgenda, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 items.forEach { a ->
-                    OutlinedCard({ onTake(a) }) {
+                    Field({ onTake(a) }) {
                         Column(Modifier.widthIn(max = 180.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(a.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${a.at.format(dayFmt)} · ${a.at.format(hhmm)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -651,12 +652,12 @@ private fun defaultDate(t: LocalTime): LocalDate =
 @Composable
 private fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onDone: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
-    AlertDialog(
+    Popup(
         onDismissRequest = onDismiss,
         title = { Text(tr.whenThere) },
         text = { TimePicker(state) },
-        confirmButton = { TextButton({ onDone(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
+        confirmButton = { QuietButton({ onDone(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
+        dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
     )
 }
 
@@ -667,7 +668,8 @@ private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onDone: (Local
     val state = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochDay() * day)
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton({ state.selectedDateMillis?.let { onDone(LocalDate.ofEpochDay(it / day)) } }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text(tr.cancel) } },
+        confirmButton = { QuietButton({ state.selectedDateMillis?.let { onDone(LocalDate.ofEpochDay(it / day)) } }) { Text("OK") } },
+        modifier = LocalStyle.current?.run { frame(shapes.extraLarge) } ?: Modifier,
+        dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
     ) { DatePicker(state) }
 }

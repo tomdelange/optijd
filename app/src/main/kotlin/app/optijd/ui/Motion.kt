@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.optijd.ui.look.LocalStage
+import app.optijd.ui.look.LocalStyle
 import kotlin.math.abs
 import kotlin.math.round
 import kotlinx.coroutines.coroutineScope
@@ -96,6 +99,14 @@ fun <T : Any> Unfold(value: T?, content: @Composable (T) -> Unit) {
     }
 }
 
+/** Row [i] of a new list comes in, the way the look does that. */
+@Composable
+fun Modifier.arrive(i: Int): Modifier {
+    val s = LocalStyle.current ?: return this
+    val stage = LocalStage.current
+    return graphicsLayer { s.run { arrive(stage, i) } }.drawWithContent { s.run { arriving(stage, i) } }
+}
+
 /** Fades [content] in and out on its place. */
 @Composable
 fun Fade(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
@@ -105,16 +116,19 @@ fun Fade(visible: Boolean, modifier: Modifier = Modifier, content: @Composable (
 @Composable
 fun RollText(
     text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified, fontWeight: FontWeight? = null,
-) = AnimatedContent(
-    text, modifier, label = "tekst",
-    transitionSpec = {
-        val up = if (targetState > initialState) 1 else -1
-        val move: FiniteAnimationSpec<IntOffset> = spring(0.85f, 700f)
-        slideInVertically(move) { up * it / 2 } + fadeIn(tween(FADE)) togetherWith
-            slideOutVertically(move) { -up * it / 2 } + fadeOut(tween(90)) using SizeTransform(clip = false)
-    },
-) { Text(it, style = style, color = color, fontWeight = fontWeight) }
+    color: Color = Color.Unspecified, fontWeight: FontWeight? = null, own: Boolean = true,
+) {
+    LocalStyle.current?.takeIf { own }?.let { return it.Roll(text, modifier, style, color, fontWeight) } // a look can have its own way
+    AnimatedContent(
+        text, modifier, label = "tekst",
+        transitionSpec = {
+            val up = if (targetState > initialState) 1 else -1
+            val move: FiniteAnimationSpec<IntOffset> = spring(0.85f, 700f)
+            slideInVertically(move) { up * it / 2 } + fadeIn(tween(FADE)) togetherWith
+                slideOutVertically(move) { -up * it / 2 } + fadeOut(tween(90)) using SizeTransform(clip = false)
+        },
+    ) { Text(it, style = style, color = color, fontWeight = fontWeight) }
+}
 
 /**
  * One of [options]: the coloured pill slides to your choice. Its front edge is quicker than its back edge, so
@@ -122,6 +136,7 @@ fun RollText(
  */
 @Composable
 fun <T> SlideSwitch(options: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, icon: (T) -> ImageVector, modifier: Modifier = Modifier) {
+    LocalStyle.current?.let { return StyleSwitch(it, options, selected, onSelect, label, icon, modifier) }
     val c = MaterialTheme.colorScheme
     val at = updateTransition(options.indexOf(selected).coerceAtLeast(0), "keuze")
     val left by at.animateFloat({ spring(0.9f, if (targetState > initialState) 350f else 1100f) }, "links") { it.toFloat() }

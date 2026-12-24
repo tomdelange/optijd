@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,15 +21,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -125,22 +119,22 @@ fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onDismiss) { Icon(Ic.Back, tr.back) }
+                    IconTap(onDismiss) { Icon(Ic.Back, tr.back) }
                     OutlinedTextField(
                         query, { query = it }, Modifier.weight(1f).focusRequester(focus),
                         placeholder = { Text(hint) },
                         leadingIcon = { Icon(Ic.Search, null) },
-                        trailingIcon = if (query.isNotEmpty()) { { IconButton({ query = "" }) { Icon(Ic.Close, tr.clear) } } } else null,
+                        trailingIcon = if (query.isNotEmpty()) { { IconTap({ query = "" }) { Icon(Ic.Close, tr.clear) } } } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { shown.firstOrNull()?.let(::pick) }),
                     )
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else HorizontalDivider()
+                if (busy) Bar(Modifier.fillMaxWidth()) else HorizontalDivider()
                 problem?.takeIf { failed || shown.isEmpty() }?.let {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, Modifier.weight(1f), color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (failed) TextButton({ retry++ }) { Text(tr.again) }
+                        if (failed) QuietButton({ retry++ }) { Text(tr.again) }
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -175,7 +169,7 @@ private fun HitRow(hit: Hit, recent: Boolean, onClick: () -> Unit) = Row(
 /** A field you tap to choose something: label, the current value (or [empty]), ✓ once chosen. */
 @Composable
 fun PickRow(label: String, value: String?, empty: String, required: Boolean, onClick: () -> Unit) =
-    OutlinedCard(onClick, Modifier.fillMaxWidth()) {
+    Field(onClick, Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -217,13 +211,12 @@ fun LocationRow(set: Boolean, label: String, here: String = tr.iAmHere, onChange
     val value = label.ifEmpty { if (set) tr.isSet else "" }.ifEmpty { null }
     PickRow(tr.location, value, tr.tapToSearch, required = true) { open = true }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val tight = PaddingValues(horizontal = 12.dp)
-        OutlinedButton(locate.start, enabled = !locate.busy, contentPadding = tight) {
+        EdgeButton(locate.start, enabled = !locate.busy) {
             if (locate.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Ic.MyLocation, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(here, maxLines = 1)
         }
-        OutlinedButton({ open = true }, contentPadding = tight) {
+        EdgeButton({ open = true }) {
             Icon(Ic.Search, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(tr.search, maxLines = 1)

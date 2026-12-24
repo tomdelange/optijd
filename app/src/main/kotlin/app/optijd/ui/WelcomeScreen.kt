@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.optijd.lang.tr
+import app.optijd.ui.look.LocalStyle
 
 /** First start (no place with a location yet): where do you live? After "Later" it asks again the next time. */
 @Composable
@@ -26,9 +25,10 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
     var label by rememberSaveable { mutableStateOf("") }
     var bike by rememberSaveable { mutableStateOf(true) }
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
+    val loose = LocalStyle.current?.loose ?: Modifier
 
     Screen(tr.welcome) {
-        Text(tr.whereHome, style = MaterialTheme.typography.bodyLarge)
+        Text(tr.whereHome, loose, style = MaterialTheme.typography.bodyLarge)
         Section(title = tr.home) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LocationRow(lat != null, label, here = tr.useMyLocation) { a, o, l -> lat = a; lon = o; label = l }
@@ -37,12 +37,12 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
             }
         }
         Text(
-            tr.welcomeInfo,
+            tr.welcomeInfo, loose,
             style = MaterialTheme.typography.bodySmall, color = faint,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button({ lat?.let { a -> edit { it.withHome(a, lon, label, bike) } } }, enabled = lat != null) { Text(tr.done) }
-            TextButton(onLater) { Text(tr.later) }
+        Row(loose, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SolidButton({ lat?.let { a -> edit { it.withHome(a, lon, label, bike) } } }, enabled = lat != null) { Text(tr.done) }
+            QuietButton(onLater) { Text(tr.later) }
         }
     }
 }

@@ -212,6 +212,23 @@ interface Texts {
     val afterStart: String
     fun goesOff(minutes: Int, step: String?): String
 
+    // Settings: how it looks
+    val looks: String
+    val lookStandard: String
+    val lookModern: String
+    val lookMinimal: String
+    val lookRetro: String
+    val lookCyber: String
+    val lookNature: String
+    val region: String
+    val jungle: String
+    val polar: String
+    val forest: String
+    val ocean: String
+    val desert: String
+    val shuffle: String
+    val shuffleInfo: String
+
     // Settings
     val language: String
     val phoneLanguage: String
@@ -287,6 +304,8 @@ interface Texts {
     val aboutJamsInfo: String
     val aboutAddresses: String
     val aboutAddressesInfo: String
+    val aboutLooks: String
+    val aboutLooksInfo: String
     val sourceCode: String
     val sourceCodeInfo: String
     fun credits(v: String): String

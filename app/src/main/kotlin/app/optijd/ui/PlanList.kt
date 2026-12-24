@@ -8,30 +8,33 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.optijd.lang.tr
 import app.optijd.model.Arrival
@@ -39,6 +42,8 @@ import app.optijd.model.CarInfo
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.Trip
+import app.optijd.ui.look.LocalStage
+import app.optijd.ui.look.LocalStyle
 import app.optijd.ui.theme.warning
 import java.time.Duration
 import java.time.LocalDateTime
@@ -63,13 +68,16 @@ fun PlanList(
 ) {
     val arrows = onEarlier != null || onLater != null
     val c = MaterialTheme.colorScheme
+    val s = LocalStyle.current
+    val timeWidth = timeWidth()
     var open by remember { mutableStateOf<Long?>(null) }
     Column {
+        s?.ListTop(plan, LocalStage.current)
         plan.items.forEachIndexed { i, item ->
             val accent = i == 0 || item.kind == Kind.ARRIVE
             val id = item.stepId
             key(id ?: "${item.kind} $i") {
-                Column(Modifier.fluid()) {
+                Column(Modifier.fluid().arrive(i)) {
                     Row(
                         Modifier.fillMaxWidth()
                             .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
@@ -85,7 +93,11 @@ fun PlanList(
                         val color by animateColorAsState(target, label = "aankomst")
                         // Too late: the time you wanted struck through, with the time you will really be there under it.
                         val expected = plan.expected?.takeIf { item.kind == Kind.ARRIVE }
-                        Column(Modifier.width(60.dp).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)) {
+                        val marked = item.kind == Kind.ARRIVE && plan.arrival != Arrival.ON_TIME
+                        Column(
+                            Modifier.width(timeWidth).then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)
+                                .then(if (s != null && marked) Modifier.drawBehind { s.run { mark(plan.arrival == Arrival.LATE) } } else Modifier),
+                        ) {
                             Unfold(item.time.takeIf { expected != null }) {
                                 Text(it.format(hhmm), style = MaterialTheme.typography.bodyMedium, color = color, textDecoration = TextDecoration.LineThrough)
                             }
@@ -96,17 +108,21 @@ fun PlanList(
                         }
                         if (item.kind == Kind.TRAIN) {
                             Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
-                            Text("${item.label} → ", style = MaterialTheme.typography.titleMedium)
-                            RollText(item.until!!.format(hhmm), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.weight(1f))
+                            Row { // on one line, also where the arrow comes from another font
+                                Text("${item.label} → ", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+                                RollText(item.until!!.format(hhmm), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
+                            }
+                            Spacer(Modifier.weight(1f).height(20.dp).leader { 0f })
                             if (arrows) {
-                                IconButton({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, tr.earlierTrip) }
-                                IconButton({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, tr.laterTrip) }
+                                IconTap({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, tr.earlierTrip) }
+                                IconTap({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, tr.laterTrip) }
                             }
                         } else {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                Text(item.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
-                                if (item.bell) Icon(Ic.Bell, tr.alarm, Modifier.padding(start = 6.dp).size(16.dp), tint = c.primary)
+                            var end by remember { mutableFloatStateOf(0f) } // where the name (or its bell) stops
+                            Row(Modifier.weight(1f).leader { end.takeIf { item.minutes != null } }, verticalAlignment = Alignment.CenterVertically) {
+                                val ends = Modifier.onPlaced { end = it.positionInParent().x + it.size.width }
+                                Text(item.label, Modifier.weight(1f, fill = false).then(if (item.bell) Modifier else ends), style = MaterialTheme.typography.titleMedium)
+                                if (item.bell) Icon(Ic.Bell, tr.alarm, ends.padding(start = 6.dp).size(16.dp), tint = c.primary)
                             }
                         }
                         item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
@@ -114,7 +130,7 @@ fun PlanList(
                     item.extra.distinct().sorted().filter { it > 0 }.forEach { m ->
                         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             RollText(
-                                item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(60.dp), style = MaterialTheme.typography.bodyMedium, color = c.primary,
+                                item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(timeWidth), style = MaterialTheme.typography.bodyMedium, color = c.primary,
                             )
                             Icon(Ic.Bell, tr.extraAlarm, Modifier.size(16.dp), tint = c.primary)
                         }
@@ -122,16 +138,27 @@ fun PlanList(
                     item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
                     item.trip?.car?.let { CarLine(it, onMaps) }
                     Unfold(id?.takeIf { open == it }) {
-                        Row(Modifier.fillMaxWidth().padding(start = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = timeWidth - 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             MinuteStepper(item.minutes ?: 0, { m -> onMinutes(it, m) }, title = item.label)
                             Spacer(Modifier.weight(1f))
-                            TextButton({ onSkip(it); open = null }) { Text(tr.skip) }
+                            QuietButton({ onSkip(it); open = null }) { Text(tr.skip) }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** How wide the times are; a wide letter needs more. */
+@Composable
+private fun timeWidth() = LocalStyle.current?.timeWidth ?: 60.dp
+
+/** What a look draws between the name of a step and its minutes; [from] = where the name ends, null = nothing. */
+@Composable
+private fun Modifier.leader(from: () -> Float?): Modifier {
+    val s = LocalStyle.current ?: return this
+    return drawBehind { from()?.let { s.run { leader(it) } } }
 }
 
 private fun modeIcon(mode: String?) = if (mode == "BUS" || mode == "COACH") Ic.Bus else Ic.Train
@@ -143,7 +170,7 @@ private fun TripInfo(trip: Trip) {
     var open by remember { mutableStateOf(false) }
     val turn by animateFloatAsState(if (open) 180f else 0f, spring(0.8f, 500f), label = "pijl")
     Row(
-        Modifier.padding(start = 56.dp).clip(MaterialTheme.shapes.small).clickable { open = !open }.padding(start = 4.dp, bottom = 6.dp),
+        Modifier.padding(start = timeWidth() - 4.dp).clip(MaterialTheme.shapes.small).clickable { open = !open }.padding(start = 4.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val small = MaterialTheme.typography.bodyMedium
@@ -166,7 +193,9 @@ private fun TripInfo(trip: Trip) {
 @Composable
 private fun RideList(trip: Trip) {
     val c = MaterialTheme.colorScheme
-    Column(Modifier.padding(start = 60.dp, bottom = 8.dp)) {
+    // room for "+5"; a look has less space for the names, so there it is only kept when something is late
+    val gap = if (LocalStyle.current == null || trip.rides.any { it.delay > 0 || it.arriveDelay > 0 }) 28.dp else 6.dp
+    Column(Modifier.padding(start = timeWidth(), bottom = 8.dp)) {
         trip.rides.forEachIndexed { i, r ->
             if (i > 0) {
                 val prev = trip.rides[i - 1]
@@ -185,15 +214,15 @@ private fun RideList(trip: Trip) {
                     Text(" " + tr.toward(r.headsign), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
             }
-            Stop(r.depart, r.delay, r.from, r.track?.let { tr.track(r.vehicle, it) })
-            Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { tr.track(r.vehicle, it) })
+            Stop(r.depart, r.delay, r.from, r.track?.let { tr.track(r.vehicle, it) }, gap)
+            Stop(r.arrive, r.arriveDelay, r.to, r.arriveTrack?.let { tr.track(r.vehicle, it) }, gap)
         }
     }
 }
 
 /** Under the drive: "46 min rijden · +7 file (A9) · +2 werk", and a button that opens the route in Google Maps. */
 @Composable
-private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(start = 60.dp, bottom = 6.dp)) {
+private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(start = timeWidth(), bottom = 6.dp)) {
     val c = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.bodyMedium
     val parts = listOfNotNull(
@@ -203,16 +232,16 @@ private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(
     )
     Text(parts.joinToString(" · "), style = small, color = c.onSurfaceVariant)
     car.note?.let { Text(it, style = small, color = c.warning) }
-    AssistChip(onMaps, { Text("Google Maps") }, leadingIcon = { Icon(Ic.OpenInNew, null, Modifier.size(18.dp)) })
+    ActionChip(onMaps, "Google Maps", Ic.OpenInNew)
 }
 
 /** 07:20 +3  Amersfoort Centraal   spoor 7 */
 @Composable
-private fun Stop(time: LocalDateTime, delay: Int, name: String, track: String?) = Row(Modifier.padding(start = 22.dp, top = 2.dp)) {
+private fun Stop(time: LocalDateTime, delay: Int, name: String, track: String?, gap: Dp) = Row(Modifier.padding(start = 22.dp, top = 2.dp)) {
     val style = MaterialTheme.typography.bodyMedium
     val c = MaterialTheme.colorScheme
     Text(time.format(hhmm), Modifier.width(44.dp), style = style)
-    Text(if (delay > 0) "+$delay" else "", Modifier.width(28.dp), style = style, color = c.error, fontWeight = FontWeight.Bold)
+    Text(if (delay > 0) "+$delay" else "", Modifier.width(gap), style = style, color = c.error, fontWeight = FontWeight.Bold)
     Text(name, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     track?.let { Text(it, Modifier.padding(start = 8.dp), style = style, color = c.onSurfaceVariant) }
 }

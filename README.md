@@ -7,6 +7,17 @@ vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je 
 In het Nederlands, Engels, Duits, Frans, Spaans en Pools: optijd volgt de taal van je telefoon, of je kiest zelf
 een taal in Instellingen. Verbetering van een vertaling? De teksten staan in `app/src/main/kotlin/app/optijd/lang/`.
 
+## Uiterlijk
+
+In **Instellingen → Uiterlijk** kies je hoe optijd eruitziet: Standaard, Modern, Minimalistisch, Retro, Cyberpunk of
+Natuur (oerwoud, poolgebied, bos, oceaan of woestijn, of elke keer een ander gebied). De indeling blijft overal
+gelijk. De bewegingen zijn rustig en staan stil als je batterijbesparing aanzet of animaties uitzet.
+
+![Standaard, Modern, Minimalistisch, Retro en Cyberpunk](docs/uiterlijk-1.webp)
+![Natuur: oerwoud, poolgebied, bos, oceaan en woestijn](docs/uiterlijk-2.webp)
+
+De makers van de foto's, dieren, symbolen en letters staan in [CREDITS.md](CREDITS.md).
+
 ## Installeren op je telefoon
 
 1. Open op je telefoon de [nieuwste release](https://github.com/tomdelange/optijd/releases/latest).
@@ -55,4 +66,5 @@ Laat je de stappen voorlezen, dan gebruikt optijd alleen een stem die op je tele
 ## Licentie
 
 [GPL-3.0](LICENSE): je mag de code gebruiken en aanpassen, maar wie een eigen versie verspreidt,
-moet die ook open-source maken.
+moet die ook open-source maken. Voor foto's, symbolen en letters gelden de licenties in
+[CREDITS.md](CREDITS.md).

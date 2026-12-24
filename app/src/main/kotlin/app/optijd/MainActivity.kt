@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.optijd.system.Languages
 import app.optijd.ui.AppRoot
+import app.optijd.ui.look.Looks
 import app.optijd.ui.theme.OptijdTheme
 import kotlinx.coroutines.launch
 
@@ -20,6 +21,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Looks.load(this)
+        if (savedInstanceState == null) Looks.opened(this)
         val app = application as OptijdApp
         setContent { OptijdTheme { AppRoot(app.store, app.maker, app.transitous, app.car, app.places, app.updater, app.ringer) } }
         app.ringer.schedule() // Android forgets alarms when you force optijd to stop
@@ -29,5 +32,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { app.keeper.watch() } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Looks.back(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Looks.left()
     }
 }

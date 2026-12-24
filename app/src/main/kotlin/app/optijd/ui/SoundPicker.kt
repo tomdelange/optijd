@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,7 +47,7 @@ fun SoundPicker(what: Sounding, chosen: Tone?, standard: String, modifier: Modif
     val tones by produceState(emptyList<Tone>()) { value = what.tones(context) }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { listen.stop() } }
     Box(modifier) {
-        OutlinedCard({ open = true }, if (small) Modifier.semantics { contentDescription = "${tr.sound}: ${chosen?.name ?: standard}" } else Modifier.fillMaxWidth()) {
+        Field({ open = true }, if (small) Modifier.semantics { contentDescription = "${tr.sound}: ${chosen?.name ?: standard}" } else Modifier.fillMaxWidth()) {
             if (small) {
                 Row(Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(chosen?.name ?: standard, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -65,7 +63,7 @@ fun SoundPicker(what: Sounding, chosen: Tone?, standard: String, modifier: Modif
                 }
             }
         }
-        DropdownMenu(open, { open = false; listen.stop() }) {
+        Menu(open, { open = false; listen.stop() }) {
             val choices = listOf(null) + tones
             val now = choices.indexOfFirst { it?.name == chosen?.name }.coerceAtLeast(0)
             // Only draws what you see: a phone can have a hundred sounds.
