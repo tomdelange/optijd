@@ -46,15 +46,15 @@ private class Jungle(dark: Boolean) : Land(dark) {
     override val air = Color(0xFFF4FBEF)
     override val glow = Color(0xCC06170D)
     override val herd = if (dark) Herd(
-        top = listOf(Beast(R.drawable.beast_jaguar_side, 62f, 0.62f), Beast(R.drawable.beast_frog, 30f, 1f)),
+        top = listOf(Beast(R.drawable.beast_jaguar_side, 56f, 0.62f), Beast(R.drawable.beast_frog, 30f, 1f)),
         goal = Beast(R.drawable.beast_capybara, 50f, 0.9f), alarms = Beast(R.drawable.beast_macaw, 50f, 0.8f),
-        trail = Beast(R.drawable.beast_morpho, 27f, 0.7f), from = Beast(R.drawable.beast_frog_leap, 26f, 0.95f),
+        trail = Beast(R.drawable.beast_morpho, 27f, 0.7f), from = Beast(R.drawable.beast_frog_leap, 20f, 0.95f),
         button = listOf(Beast(R.drawable.beast_capybaras, 46f, 0.97f)), hero = Beast(R.drawable.beast_jaguar, 128f),
     ) else Herd(
         top = listOf(Beast(R.drawable.beast_jaguar, 76f, 0.62f), Beast(R.drawable.beast_toucan, 38f, 1f)),
         goal = Beast(R.drawable.beast_capybaras, 56f, 0.9f), alarms = Beast(R.drawable.beast_macaw, 50f, 0.8f),
         trail = Beast(R.drawable.beast_frog, 27f, 0.7f), from = Beast(R.drawable.beast_morpho, 26f, 0.95f),
-        button = listOf(Beast(R.drawable.beast_capybara, 42f, 0.97f), Beast(R.drawable.beast_frog_leap, 26f, 0.12f)), hero = Beast(R.drawable.beast_toucan, 84f),
+        button = listOf(Beast(R.drawable.beast_capybara, 42f, 0.97f), Beast(R.drawable.beast_frog_leap, 20f, 0.12f)), hero = Beast(R.drawable.beast_toucan, 84f),
     )
     override val accent = if (dark) Color(0xFFFFB13D) else Color(0xFFFF9A2E)
     override val form = Form.LEAF
@@ -172,13 +172,13 @@ private class Polar(dark: Boolean) : Land(dark) {
     override val herd = if (dark) Herd(
         top = listOf(Beast(R.drawable.beast_reindeer, 92f, 0.62f), Beast(R.drawable.beast_arctic_fox, 32f, 1f)),
         goal = Beast(R.drawable.beast_bear, 56f, 0.9f), alarms = Beast(R.drawable.beast_snowy_owl, 50f, 0.8f),
-        trail = Beast(R.drawable.beast_seal, 21f, 0.7f), from = Beast(R.drawable.beast_arctic_fox, 25f, 0.95f),
+        trail = Beast(R.drawable.beast_seal, 19f, 0.7f), from = Beast(R.drawable.beast_arctic_fox, 25f, 0.95f),
         button = listOf(Beast(R.drawable.beast_bear_side, 42f, 0.97f)), hero = Beast(R.drawable.beast_bear, 104f),
     ) else Herd(
         top = listOf(Beast(R.drawable.beast_king_penguin, 82f, 0.62f), Beast(R.drawable.beast_gentoo, 40f, 1f)),
         goal = Beast(R.drawable.beast_adelies, 56f, 0.9f), alarms = Beast(R.drawable.beast_adelie, 52f, 0.8f),
         trail = Beast(R.drawable.beast_adelie_slide, 20f, 0.7f), from = Beast(R.drawable.beast_gentoo, 32f, 0.95f),
-        button = listOf(Beast(R.drawable.beast_seal, 40f, 0.97f), Beast(R.drawable.beast_adelie_slide, 20f, 0.1f)), hero = Beast(R.drawable.beast_king_penguin, 128f),
+        button = listOf(Beast(R.drawable.beast_seal, 34f, 0.97f), Beast(R.drawable.beast_adelie_slide, 20f, 0.1f)), hero = Beast(R.drawable.beast_king_penguin, 128f),
     )
     override val accent = if (dark) Color(0xFF74F2CC) else Color(0xFFFF9E3D)
     override val form = Form.ICE
@@ -418,12 +418,12 @@ private class Ocean(dark: Boolean) : Land(dark) {
     override val herd = if (dark) Herd(
         top = listOf(Beast(R.drawable.beast_dolphin, 44f, 0.55f, floats = true), Beast(R.drawable.beast_octopus, 40f, 1f)),
         goal = Beast(R.drawable.beast_sea_turtle, 56f, 0.9f, floats = true), alarms = Beast(R.drawable.beast_seahorse, 54f, 0.8f, floats = true),
-        trail = Beast(R.drawable.beast_tang, 27f, 0.7f, floats = true), from = Beast(R.drawable.beast_crab, 24f, 0.95f),
+        trail = Beast(R.drawable.beast_tang, 23f, 0.7f, floats = true), from = Beast(R.drawable.beast_crab, 24f, 0.95f),
         button = listOf(Beast(R.drawable.beast_turtle, 46f, 0.97f, floats = true)), hero = Beast(R.drawable.beast_sea_turtle, 112f, floats = true),
     ) else Herd(
         top = listOf(Beast(R.drawable.beast_turtle, 70f, 0.62f, floats = true), Beast(R.drawable.beast_crab, 32f, 1f)),
         goal = Beast(R.drawable.beast_clownfish, 44f, 0.9f, floats = true), alarms = Beast(R.drawable.beast_seahorse, 54f, 0.8f, floats = true),
-        trail = Beast(R.drawable.beast_tang, 27f, 0.7f, floats = true), from = Beast(R.drawable.beast_octopus, 28f, 0.95f),
+        trail = Beast(R.drawable.beast_tang, 23f, 0.7f, floats = true), from = Beast(R.drawable.beast_octopus, 28f, 0.95f),
         button = listOf(Beast(R.drawable.beast_sea_turtle, 46f, 0.97f, floats = true), Beast(R.drawable.beast_crab, 24f, 0.1f)), hero = Beast(R.drawable.beast_dolphin, 64f, floats = true),
     )
     override val accent = if (dark) Color(0xFFFFA184) else Color(0xFFFF7A52)

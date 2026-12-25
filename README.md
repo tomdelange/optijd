@@ -14,7 +14,7 @@ Natuur (oerwoud, poolgebied, bos, oceaan of woestijn, of elke keer een ander geb
 kleurcombinaties, bij Minimalistisch schuif je de achtergrond van zwart naar wit. De indeling blijft overal gelijk.
 De bewegingen zijn rustig en staan stil als je batterijbesparing aanzet of animaties uitzet.
 
-Veeg op het beginscherm naar rechts voor de instellingen, en naar links om terug te gaan.
+Veeg op het beginscherm naar links voor de instellingen, en naar rechts om terug te gaan.
 
 ![Standaard, Modern, Minimalistisch, Retro en Cyberpunk](docs/uiterlijk-1.webp)
 ![Natuur: oerwoud, poolgebied, bos, oceaan en woestijn](docs/uiterlijk-2.webp)

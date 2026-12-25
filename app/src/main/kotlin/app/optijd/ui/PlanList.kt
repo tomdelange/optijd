@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,11 +38,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.optijd.lang.tr
 import app.optijd.model.Arrival
 import app.optijd.model.CarInfo
 import app.optijd.model.Kind
 import app.optijd.model.Plan
+import app.optijd.model.PlanItem
 import app.optijd.model.Trip
 import app.optijd.ui.look.Den
 import app.optijd.ui.look.LocalStage
@@ -50,6 +55,7 @@ import app.optijd.ui.theme.warning
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 internal val hhmm: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 internal val dayFmt: DateTimeFormatter get() = DateTimeFormatter.ofPattern(tr.dayPattern, tr.locale)
@@ -73,6 +79,7 @@ fun PlanList(
     val s = LocalStyle.current
     val timeWidth = timeWidth()
     var open by remember { mutableStateOf<Long?>(null) }
+    val second = if (s == null || underway(plan)) null else secondGuest(plan.items) // on your way: that is where you are now, in ListTop
     Column {
         s?.ListTop(plan, LocalStage.current)
         plan.items.forEachIndexed { i, item ->
@@ -122,7 +129,7 @@ fun PlanList(
                             }
                         } else {
                             var end by remember { mutableFloatStateOf(0f) } // where the name (or its bell) stops
-                            val den = if (item.kind == Kind.ARRIVE) Den.GOAL else if (i == 2) Den.TRAIL else null
+                            val den = if (item.kind == Kind.ARRIVE) Den.GOAL else Den.TRAIL.takeIf { second == i to it }
                             val high = 10.dp + if (den == Den.GOAL) space(Den.GOAL) else 0.dp // of the row, above and below the name
                             Row(
                                 Modifier.weight(1f).leader { end.takeIf { item.minutes != null } }.then(
@@ -138,8 +145,12 @@ fun PlanList(
                         }
                         item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
                     }
-                    val extra = item.extra.distinct().sorted().filter { it > 0 }
-                    if (extra.isNotEmpty()) Column(Modifier.fillMaxWidth().guest(Den.ALARMS) { Rect((timeWidth + 32.dp).toPx(), 0f, size.width, size.height - 2.dp.toPx()) }) {
+                    val extra = item.extraBells
+                    if (extra.isNotEmpty()) Column(
+                        Modifier.fillMaxWidth().then(
+                            if (second != i to Den.ALARMS) Modifier else Modifier.guest(Den.ALARMS) { Rect((timeWidth + 32.dp).toPx(), 0f, size.width, size.height - 2.dp.toPx()) },
+                        ),
+                    ) {
                         extra.forEach { m ->
                             Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 RollText(
@@ -162,6 +173,33 @@ fun PlanList(
             }
         }
     }
+}
+
+/** The extra alarms of a step, in minutes after it begins. */
+private val PlanItem.extraBells get() = extra.distinct().sorted().filter { it > 0 }
+
+/**
+ * A look puts at most two guests in the list, or it gets too full: one at your goal and this one. Next to the first extra alarms with
+ * enough room, or else behind the third step.
+ */
+internal fun secondGuest(items: List<PlanItem>): Pair<Int, Den> =
+    items.indexOfFirst { it.extraBells.size >= 2 }.takeIf { it >= 0 }?.let { it to Den.ALARMS } ?: (2 to Den.TRAIL)
+
+/** Whether you are in the middle of [plan]; changes at the right moment, and when you come back to the app. */
+@Composable
+private fun underway(plan: Plan): Boolean {
+    val from = plan.items.first().time
+    val to = plan.expected ?: plan.items.last().time
+    val life = LocalLifecycleOwner.current.lifecycle
+    return produceState(LocalDateTime.now().let { it >= from && it < to }, plan, life) {
+        life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val now = LocalDateTime.now()
+                value = now >= from && now < to
+                delay(Duration.between(now, (if (now < from) from else if (now < to) to else break)).toMillis() + 50)
+            }
+        }
+    }.value
 }
 
 /** How wide the times are; a wide letter needs more. */

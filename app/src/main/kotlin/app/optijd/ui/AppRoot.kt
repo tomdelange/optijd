@@ -42,7 +42,7 @@ import app.optijd.ui.look.LocalStyle
 import java.time.LocalDate
 
 /**
- * One main screen (list + plan form); ⚙ or a swipe to the right opens the settings, ← or a swipe to the left goes back. On first start the welcome screen
+ * One main screen (list + plan form); ⚙ or a swipe to the left opens the settings, ← or a swipe to the right goes back. On first start the welcome screen
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
@@ -104,7 +104,7 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
                 val welcome = data.needsHome && !later
                 Pages(
                     settings, { settings = it }, swipe = settings || !welcome,
-                    left = { SettingsScreen(data, edit, updater, ringer) { settings = false } },
+                    right = { SettingsScreen(data, edit, updater, ringer) { settings = false } },
                 ) {
                     AnimatedContent(welcome, label = "scherm", transitionSpec = {
                         slideInHorizontally(tween(250)) { it / 10 } + fadeIn(tween(200)) togetherWith slideOutHorizontally(tween(250)) { -it / 10 } + fadeOut(tween(100))

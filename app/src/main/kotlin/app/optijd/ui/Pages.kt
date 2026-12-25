@@ -36,14 +36,14 @@ val LocalFront = compositionLocalOf { true }
 private const val ENOUGH = 0.33f // swiped this far: go on
 
 /**
- * Two pages next to each other: swipe to the right for the one on the [left], and to the left to go back. They follow your finger, so
- * on the way you see a part of both; let go after a third and it goes on by itself, before that it goes back. [open] = the left one is
- * in front. What scrolls or slides sideways itself keeps its own swipes. The left page is only made when the first one has
+ * Two pages next to each other: swipe to the left for the one on the [right], and to the right to go back. They follow your finger, so
+ * on the way you see a part of both; let go after a third and it goes on by itself, before that it goes back. [open] = the right one is
+ * in front. What scrolls or slides sideways itself keeps its own swipes. The right page is only made when the first one has
  * been on the screen for a moment, or when you go there.
  */
 @Composable
-fun Pages(open: Boolean, onOpen: (Boolean) -> Unit, swipe: Boolean, left: @Composable () -> Unit, main: @Composable () -> Unit) {
-    val at = remember { Animatable(if (open) 1f else 0f) } // 0 = main in front, 1 = left
+fun Pages(open: Boolean, onOpen: (Boolean) -> Unit, swipe: Boolean, right: @Composable () -> Unit, main: @Composable () -> Unit) {
+    val at = remember { Animatable(if (open) 1f else 0f) } // 0 = main in front, 1 = right
     var wide by remember { mutableIntStateOf(1) }
     var ready by remember { mutableStateOf(open) }
     val scope = rememberCoroutineScope()
@@ -63,19 +63,19 @@ fun Pages(open: Boolean, onOpen: (Boolean) -> Unit, swipe: Boolean, left: @Compo
     val drag = rememberDraggableState { by ->
         ready = true
         // at once, so that the page never lags behind your finger
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { at.snapTo((at.value + by / wide).coerceIn(0f, 1f)) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { at.snapTo((at.value - by / wide).coerceIn(0f, 1f)) }
     }
     Layout(
         {
             Box { CompositionLocalProvider(LocalFront provides !open, content = main) }
-            if (ready || open) Box { CompositionLocalProvider(LocalFront provides open, content = left) }
+            if (ready || open) Box { CompositionLocalProvider(LocalFront provides open, content = right) }
         },
         Modifier.draggable(
             drag, Orientation.Horizontal, enabled = swipe, startDragImmediately = at.isRunning,
             onDragStopped = { speed ->
-                val to = if (speed > flick) true else if (speed < -flick) false else at.value > if (open) 1 - ENOUGH else ENOUGH
+                val to = if (speed < -flick) true else if (speed > flick) false else at.value > if (open) 1 - ENOUGH else ENOUGH
                 onOpen(to)
-                go(to, speed / wide)
+                go(to, -speed / wide)
             },
         ),
     ) { pages, room ->
@@ -87,8 +87,8 @@ fun Pages(open: Boolean, onOpen: (Boolean) -> Unit, swipe: Boolean, left: @Compo
             fun put(i: Int, side: Float) {
                 if (side > -1f && side < 1f) placed.getOrNull(i)?.placeWithLayer((side * room.maxWidth).roundToInt(), 0) { style?.run { aside(side) } }
             }
-            put(0, p)
-            put(1, p - 1)
+            put(0, -p)
+            put(1, 1 - p)
         }
     }
 

@@ -7,9 +7,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.optijd.engine.Planner
 import app.optijd.model.Destination
+import app.optijd.model.Kind
+import app.optijd.model.PlanItem
 import app.optijd.model.Step
 import app.optijd.model.Trip
 import app.optijd.ui.Ic
+import app.optijd.ui.secondGuest
 import java.io.File
 import java.time.LocalDateTime
 import kotlin.random.Random
@@ -64,6 +67,16 @@ class LookTest {
             val form = (button + from).map { it.photo }
             assertEquals("$b $dark", form.distinct(), form)
         }
+    }
+
+    @Test fun `Natuur - nooit meer dan twee dieren in de planning`() {
+        val at = LocalDateTime.of(2026, 9, 7, 7, 0)
+        fun step(vararg extra: Int) = PlanItem(at, "Stap", 10, Kind.STEP, extra = extra.toList())
+        // één staat er altijd bij je doel; dit is de plek van de tweede, en dat is er precies één
+        assertEquals(2 to Den.TRAIL, secondGuest(listOf(step(), step(), step(), step())))
+        assertEquals(2 to Den.TRAIL, secondGuest(listOf(step(10), step(), step(), step()))) // naast één extra wekker past geen dier
+        assertEquals(0 to Den.ALARMS, secondGuest(listOf(step(10, 20), step(5, 10), step(), step(5, 10)))) // bij de eerste, niet bij alle drie
+        assertEquals(1 to Den.ALARMS, secondGuest(listOf(step(10, 10), step(5, 10), step(), step())))
     }
 
     /** Hoe goed je [this] op [back] ziet: 4,5 is de grens voor gewone tekst (WCAG AA), 21 is zwart op wit. */
