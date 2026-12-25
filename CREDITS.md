@@ -18,22 +18,57 @@ verkleind en in kleur aangepast.
 
 ## Dieren (Natuur)
 
-Silhouetten van [PhyloPic](https://www.phylopic.org/), allemaal [CC0](https://creativecommons.org/publicdomain/zero/1.0/),
-omgezet naar één lijn per dier in `app/src/main/res/raw/animals.txt`.
+Allemaal [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ("no rights reserved"), via
+[iNaturalist](https://www.inaturalist.org/). Voor optijd uitgeknipt en verkleind.
 
-| Dier | Maker |
-|---|---|
-| Toekan | FJDegrange |
-| Jaguar, ijsbeer, zittende vos | Margot Michaud |
-| Pinguïns | Alexandre Vong, Steven Traver |
-| Rendier | Laura Barbero-Palacios |
-| Hert, vos, eekhoorn | Ferran Sayol |
-| Uilen | Rachel T Mason |
-| Haas | Anthony Caravaggi |
-| Zeeschildpad | Edwin Price |
-| Kamelen | An Ignorant Atheist, Katy Lawler |
-| Schorpioen | Caleb M. Gordon |
-| Kikker, hinde, dolfijn | naam niet vermeld |
+| Gebied | Dier | Maker |
+|---|---|---|
+| Oerwoud | [Jaguar, van voren](https://www.inaturalist.org/observations/147561145) | Paulo Mascaretti |
+| | [Jaguar, van opzij](https://www.inaturalist.org/observations/306091756) | TheMongrelKoi |
+| | [Reuzentoekan](https://www.inaturalist.org/observations/98036611) | Diego Carús |
+| | [Geelvleugelara](https://www.inaturalist.org/observations/111278976) | Ben Keen |
+| | [Roodoogmakikikker, zittend](https://www.inaturalist.org/observations/220818418) | kbkash2 |
+| | [Roodoogmakikikker, lopend](https://www.inaturalist.org/observations/239304638) | Henggang Cui |
+| | [Morpho-vlinder](https://www.inaturalist.org/observations/272097160) | Irene |
+| | [Capibara](https://www.inaturalist.org/observations/144257430) | Joshua Smith |
+| | [Capibara met jong](https://www.inaturalist.org/observations/62064855) | Hugo Hulsberg |
+| Poolgebied | [Koningspinguïn met jong](https://www.inaturalist.org/observations/255537748) | Russ Namitz |
+| | [Ezelspinguïn](https://www.inaturalist.org/observations/161220293) | Hugo Hulsberg |
+| | [Adeliepinguïn](https://www.inaturalist.org/observations/417146891) | steve b |
+| | [Twee adeliepinguïns](https://www.inaturalist.org/observations/418070347) | Kyle Bowman |
+| | [Adeliepinguïn, op zijn buik](https://www.inaturalist.org/observations/244736008) | Peter Shanks |
+| | [Weddellzeehond](https://www.inaturalist.org/observations/253766485) | steve b |
+| | [Rendier](https://www.inaturalist.org/observations/410615648) | Steph Brulot-Sawchyn |
+| | [Poolvos](https://www.inaturalist.org/observations/127767481) | Chuck Wilson |
+| | [Sneeuwuil](https://www.inaturalist.org/observations/145687029) | Dominique |
+| | [IJsbeer, staand](https://www.inaturalist.org/observations/292731440) | Anna Stalcup |
+| | [IJsbeer, lopend](https://www.inaturalist.org/observations/223303223) | steve b |
+| Bos | [Edelhert](https://www.inaturalist.org/observations/180880078) | empressmoth |
+| | [Kalf van een witstaarthert](https://www.inaturalist.org/observations/216451463) | Jason Leduc |
+| | [Vos](https://www.inaturalist.org/observations/327531235) | Terry Brunholtz |
+| | [Haas](https://www.inaturalist.org/observations/48471711) | Jens Ullenius |
+| | [Eekhoorn](https://www.inaturalist.org/observations/38095132) | Murielle Desrois |
+| | [Egel](https://www.inaturalist.org/observations/412687955) | Cristina Hutchison |
+| | [Roodborst, van voren](https://www.inaturalist.org/observations/394996192) | Gordon Best |
+| | [Roodborst, van opzij](https://www.inaturalist.org/observations/330302793) | Sunny Zhang 张迎新 |
+| | [Gestreepte uil](https://www.inaturalist.org/observations/115405064) | Chrissy McClarren and Andy Reago |
+| Oceaan | [Zeeschildpad, dag](https://www.inaturalist.org/observations/105222780) | Zygy |
+| | [Zeeschildpad, nacht](https://www.inaturalist.org/observations/146241156) | Zygy |
+| | [Gevlekte dolfijn](https://www.inaturalist.org/observations/208255701) | steve b |
+| | [Octopus](https://www.inaturalist.org/observations/184933472) | Justin Philbois |
+| | [Krab](https://www.inaturalist.org/observations/377079405) | wilmotsenaratne |
+| | [Anemoonvis](https://www.inaturalist.org/observations/191968865) | Jean-Paul Boerekamps |
+| | [Gele doktersvis](https://www.inaturalist.org/observations/49698897) | Richard Fuller |
+| | [Zeepaardje](https://www.inaturalist.org/observations/263032342) | Justin Philbois |
+| Woestijn | [Dromedaris](https://www.inaturalist.org/observations/65803331) | Tero Linjama |
+| | [Dromedaris met jong](https://www.inaturalist.org/observations/79022616) | NINA WENÓLI |
+| | [Arabische oryx](https://www.inaturalist.org/observations/8750404) | Simon Tonge |
+| | [Stokstaartje](https://www.inaturalist.org/observations/235672236) | Nico |
+| | [Kitvos](https://www.inaturalist.org/observations/305368774) | dbugs |
+| | [Holenuil](https://www.inaturalist.org/observations/257465149) | Frank Thomas Sautter |
+| | [Doornduivel](https://www.inaturalist.org/observations/49074872) | Richard Fuller |
+| | [Schorpioen](https://www.inaturalist.org/observations/186296027) | Dylan C Thomas |
+| | [Schorpioen in uv-licht](https://www.inaturalist.org/observations/24608847) | Kyle Nessen |
 
 ## Symbolen
 

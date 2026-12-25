@@ -1,14 +1,7 @@
 package app.optijd.ui.look
 
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -101,16 +94,11 @@ class Cyber : Style(true) {
     override val loose get() = Modifier.background(night.copy(alpha = 0.72f), cut(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
 
     private fun cut(by: Dp) = CutCornerShape(topStart = 0.dp, topEnd = by, bottomEnd = 0.dp, bottomStart = by)
-    private val jerk = Easing { floor(it * 5 + 0.0001f) / 5 }
-
     override fun slide(): AnimationSpec<Float> = tween(140)
     override fun fade(): AnimationSpec<Float> = tween(80)
     override fun GraphicsLayerScope.pressed(press: Float) {
         translationX = 3.dp.toPx() * press
     }
-
-    override fun page(way: Int): ContentTransform = (slideInHorizontally(tween(220, easing = jerk)) { way * it / 3 } + fadeIn(tween(120, easing = jerk))) togetherWith
-        (slideOutHorizontally(tween(160, easing = jerk)) { -way * it / 5 } + fadeOut(tween(90)))
 
     /** A plate with its top right and bottom left corner cut off. */
     private fun plate(size: Size, by: Float, inset: Float = 0f) = Path().apply {

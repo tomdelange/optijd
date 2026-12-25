@@ -228,6 +228,16 @@ interface Texts {
     val desert: String
     val shuffle: String
     val shuffleInfo: String
+    val colors: String
+    val aurora: String
+    val sunset: String
+    val lagoon: String
+    val blossom: String
+    val citrus: String
+    val graphite: String
+    val backdrop: String
+    val likePhone: String
+    val likePhoneInfo: String
 
     // Settings
     val language: String

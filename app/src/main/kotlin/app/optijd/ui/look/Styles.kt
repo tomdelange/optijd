@@ -10,11 +10,17 @@ import app.optijd.ui.theme.phoneColors
 internal fun rememberStyle(choice: LookChoice, dark: Boolean): Style? {
     val phone = phoneColors(dark).primary // the one colour of Minimalistisch: that of your wallpaper
     val resources = LocalResources.current
-    return remember(choice.look, choice.biome.takeIf { choice.look == Look.NATURE }, dark, phone) {
+    val own = when (choice.look) { // what else there is to choose in this look
+        Look.MODERN -> choice.blend
+        Look.MINIMAL -> choice.shade
+        Look.NATURE -> choice.biome
+        else -> null
+    }
+    return remember(choice.look, own, dark, phone) {
         when (choice.look) {
             Look.STANDARD -> null
-            Look.MODERN -> Modern(dark)
-            Look.MINIMAL -> Minimal(dark, phone)
+            Look.MODERN -> Modern(dark, choice.blend)
+            Look.MINIMAL -> Minimal(dark, phone, choice.shade)
             Look.RETRO -> Retro()
             Look.CYBER -> Cyber()
             Look.NATURE -> Nature(choice.biome, dark, resources)

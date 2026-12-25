@@ -37,14 +37,35 @@ enum class Biome(val code: String) {
     }
 }
 
-/** What you chose. [shuffle] = another [biome] each time you open the app. */
-data class LookChoice(val look: Look = Look.STANDARD, val biome: Biome = Biome.FOREST, val shuffle: Boolean = false) {
-    fun encode() = "${look.code} ${biome.code}${if (shuffle) " wissel" else ""}"
+/** The colour combinations of [Look.MODERN]. */
+enum class Blend(val code: String) {
+    AURORA("aurora"), SUNSET("avondrood"), LAGOON("lagune"), BLOSSOM("bloesem"), CITRUS("citrus"), GRAPHITE("grafiet");
+
+    val label get() = when (this) {
+        AURORA -> tr.aurora
+        SUNSET -> tr.sunset
+        LAGOON -> tr.lagoon
+        BLOSSOM -> tr.blossom
+        CITRUS -> tr.citrus
+        GRAPHITE -> tr.graphite
+    }
+}
+
+/**
+ * What you chose. [shuffle] = another [biome] each time you open the app; [shade] = the background of Minimalistisch from black
+ * (0) to white (100), null = light or dark like the phone.
+ */
+data class LookChoice(
+    val look: Look = Look.STANDARD, val biome: Biome = Biome.FOREST, val shuffle: Boolean = false, val blend: Blend = Blend.AURORA, val shade: Int? = null,
+) {
+    fun encode() = listOfNotNull(look.code, biome.code, "wissel".takeIf { shuffle }, blend.code.takeIf { blend != Blend.AURORA }, shade?.let { "$TINT$it" }).joinToString(" ")
 
     /** For the next time you open the app: with [shuffle] never twice the same place in a row. */
     fun next(random: Random = Random) = if (look == Look.NATURE && shuffle) copy(biome = (Biome.entries - biome).random(random)) else this
 
     companion object {
+        private const val TINT = "tint"
+
         /** Anything it does not know (an older or newer version wrote it) falls back to the standard. */
         fun decode(text: String): LookChoice {
             val words = text.trim().split(' ')
@@ -53,6 +74,8 @@ data class LookChoice(val look: Look = Look.STANDARD, val biome: Biome = Biome.F
                 Look.entries.find { it.code == words[0] } ?: base.look,
                 Biome.entries.find { it.code == words.getOrNull(1) } ?: base.biome,
                 "wissel" in words,
+                Blend.entries.find { it.code in words } ?: base.blend,
+                words.firstNotNullOfOrNull { w -> w.takeIf { it.startsWith(TINT) }?.removePrefix(TINT)?.toIntOrNull()?.takeIf { it in 0..100 } },
             )
         }
     }
@@ -79,6 +102,11 @@ object Looks {
             LookChoice()
         }
         Glyphs.load(context)
+    }
+
+    /** Shows [choice] while your finger is still on the slider; [choose] keeps it. */
+    fun show(choice: LookChoice) {
+        now = choice
     }
 
     fun choose(context: Context, choice: LookChoice) {

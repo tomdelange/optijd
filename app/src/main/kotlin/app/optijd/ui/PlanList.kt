@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -42,6 +43,7 @@ import app.optijd.model.CarInfo
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.Trip
+import app.optijd.ui.look.Den
 import app.optijd.ui.look.LocalStage
 import app.optijd.ui.look.LocalStyle
 import app.optijd.ui.theme.warning
@@ -81,7 +83,8 @@ fun PlanList(
                     Row(
                         Modifier.fillMaxWidth()
                             .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
-                            .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp),
+                            .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp)
+                            .padding(top = if (item.kind == Kind.ARRIVE) space(Den.GOAL) else 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val (target, state) = when {
@@ -119,7 +122,15 @@ fun PlanList(
                             }
                         } else {
                             var end by remember { mutableFloatStateOf(0f) } // where the name (or its bell) stops
-                            Row(Modifier.weight(1f).leader { end.takeIf { item.minutes != null } }, verticalAlignment = Alignment.CenterVertically) {
+                            val den = if (item.kind == Kind.ARRIVE) Den.GOAL else if (i == 2) Den.TRAIL else null
+                            val high = 10.dp + if (den == Den.GOAL) space(Den.GOAL) else 0.dp // of the row, above and below the name
+                            Row(
+                                Modifier.weight(1f).leader { end.takeIf { item.minutes != null } }.then(
+                                    if (den == null) Modifier
+                                    else Modifier.guest(den) { Rect(end + 18.dp.toPx(), 2.dp.toPx() - high.toPx(), size.width - 8.dp.toPx(), size.height + 8.dp.toPx()) },
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 val ends = Modifier.onPlaced { end = it.positionInParent().x + it.size.width }
                                 Text(item.label, Modifier.weight(1f, fill = false).then(if (item.bell) Modifier else ends), style = MaterialTheme.typography.titleMedium)
                                 if (item.bell) Icon(Ic.Bell, tr.alarm, ends.padding(start = 6.dp).size(16.dp), tint = c.primary)
@@ -127,12 +138,15 @@ fun PlanList(
                         }
                         item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
                     }
-                    item.extra.distinct().sorted().filter { it > 0 }.forEach { m ->
-                        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RollText(
-                                item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(timeWidth), style = MaterialTheme.typography.bodyMedium, color = c.primary,
-                            )
-                            Icon(Ic.Bell, tr.extraAlarm, Modifier.size(16.dp), tint = c.primary)
+                    val extra = item.extra.distinct().sorted().filter { it > 0 }
+                    if (extra.isNotEmpty()) Column(Modifier.fillMaxWidth().guest(Den.ALARMS) { Rect((timeWidth + 32.dp).toPx(), 0f, size.width, size.height - 2.dp.toPx()) }) {
+                        extra.forEach { m ->
+                            Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RollText(
+                                    item.time.plusMinutes(m.toLong()).format(hhmm), Modifier.width(timeWidth), style = MaterialTheme.typography.bodyMedium, color = c.primary,
+                                )
+                                Icon(Ic.Bell, tr.extraAlarm, Modifier.size(16.dp), tint = c.primary)
+                            }
                         }
                     }
                     item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }

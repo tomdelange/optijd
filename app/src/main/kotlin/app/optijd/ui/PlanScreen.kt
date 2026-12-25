@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
@@ -98,6 +100,7 @@ import app.optijd.system.mayNotify
 import app.optijd.system.mayReadAgenda
 import app.optijd.system.notifyPermission
 import app.optijd.system.openMaps
+import app.optijd.ui.look.Den
 import app.optijd.ui.look.LocalStage
 import app.optijd.ui.look.LocalStyle
 import app.optijd.ui.theme.warning
@@ -147,7 +150,7 @@ private fun ListBlock(data: AppData, edit: Edit, ringer: Ringer, snack: Snackbar
     val input = data.last
     val plan = remember(input) { input?.compute() }
     var editing by rememberSaveable { mutableStateOf(false) }
-    BackHandler(editing) { editing = false }
+    BackHandler(editing && LocalFront.current) { editing = false }
     var repeating by remember { mutableStateOf(false) }
     if (repeating && input != null) RepeatDialog(input, data.repeatOf(input)?.days, { repeating = false }) { days -> edit { it.withRepeat(input, days) } }
     Row(Modifier.fluid().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -482,7 +485,7 @@ private fun PlanForm(
                 }
             }
         }
-        Column(Modifier.padding(top = GAP).fluid()) {
+        Column(Modifier.padding(top = GAP + space(Den.FROM)).fluid().guest(Den.FROM, free(Den.FROM))) {
             Picker(
                 tr.from, fromChoices, place, { looseLabel(it.here || data.places.any { p -> p.id == it.id }, it.name, it.locationLabel) }, { placeId = it.id; auto = false },
                 addLabel = tr.newPlaceMenu, onAdd = { dialog = "place" },
@@ -509,7 +512,7 @@ private fun PlanForm(
                 }
             }
         }
-        MainButton(::make, Ic.Refresh, if (busy) tr.searching else tr.makePlan, Modifier.padding(top = GAP).fluid().fillMaxWidth(), busy = busy)
+        MainButton(::make, Ic.Refresh, if (busy) tr.searching else tr.makePlan, Modifier.padding(top = GAP + space(Den.BUTTON)).fluid().fillMaxWidth().guest(Den.BUTTON, free(Den.BUTTON)), busy = busy)
     }
 
     val close = { dialog = null }
@@ -546,6 +549,13 @@ internal val WEEK get() = DayOfWeek.entries.map { it.getDisplayName(TextStyle.SH
 
 /** Space between the questions of the form. */
 private val GAP = 24.dp
+
+/** That space, of what is under it. */
+@Composable
+private fun free(den: Den): DrawScope.() -> Rect {
+    val high = GAP + space(den) - 4.dp
+    return { Rect(14.dp.toPx(), -high.toPx(), size.width - 14.dp.toPx(), 2.dp.toPx()) }
+}
 
 /** The times you use most on one line, the chosen one in view (swipe for more), with "Anders" always at the end. */
 @Composable

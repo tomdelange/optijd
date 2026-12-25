@@ -19,10 +19,12 @@ import org.junit.Test
 
 class LookTest {
     @Test fun `je keuze wordt bewaard en teruggelezen`() {
-        for (look in Look.entries) for (biome in Biome.entries) for (shuffle in listOf(true, false)) {
-            val choice = LookChoice(look, biome, shuffle)
+        for (look in Look.entries) for (biome in Biome.entries) for (shuffle in listOf(true, false)) for (blend in Blend.entries) for (shade in listOf(null, 0, 37, 100)) {
+            val choice = LookChoice(look, biome, shuffle, blend, shade)
             assertEquals(choice, LookChoice.decode(choice.encode()))
         }
+        assertEquals(LookChoice(Look.NATURE, Biome.OCEAN, shuffle = true), LookChoice.decode("natuur oceaan wissel")) // zoals v0.12 het bewaarde
+        assertEquals(null, LookChoice.decode("minimaal bos tint900").shade)
         assertEquals(LookChoice(), LookChoice.decode("")) // leeg of van een andere versie: Standaard
         assertEquals(LookChoice(), LookChoice.decode("hologram maan"))
     }
@@ -48,14 +50,20 @@ class LookTest {
         for (set in "rmpsf") for (name in names) assertTrue("$set $name", !icons["$set $name"].isNullOrBlank())
     }
 
-    @Test fun `elk dier dat ergens loopt, bestaat`() {
-        val animals = Glyphs.parseAnimals(File("src/main/res/raw/animals.txt").readLines())
-        val code = File("src/main/kotlin/app/optijd/ui/look/Lands.kt").readText()
-        val used = animals.keys.filter { "\"$it\"" in code }
-        assertEquals(animals.keys, used.toSet()) // en geen dieren die alleen ruimte innemen
-        val asked = Regex("""(?:walk|visit|sit|float|animal)\("(\w+)"""").findAll(code).map { it.groupValues[1] }.toSet()
-        assertEquals(emptySet<String>(), asked - animals.keys)
-        assertTrue(animals.values.all { it.width > 50 })
+    @Test fun `elk dier heeft een foto, en elke foto een dier`() {
+        val photos = File("src/main/res/drawable-nodpi").list()!!.filter { it.startsWith("beast_") }.map { it.substringBefore('.') }.toSet()
+        val used = Regex("""R\.drawable\.(beast_\w+)""").findAll(File("src/main/kotlin/app/optijd/ui/look/Lands.kt").readText()).map { it.groupValues[1] }.toSet()
+        assertEquals(photos, used)
+    }
+
+    @Test fun `Natuur - hooguit twee dieren op de lijst, en naast elkaar geen twee dezelfde`() {
+        for (b in Biome.entries) for (dark in listOf(true, false)) landOf(b, dark).herd.run {
+            assertTrue("$b $dark", top.size in 1..2 && button.size in 1..2)
+            val list = (top + goal + alarms + trail).map { it.photo } // samen in beeld als je de app opent
+            assertEquals("$b $dark", list.distinct(), list)
+            val form = (button + from).map { it.photo }
+            assertEquals("$b $dark", form.distinct(), form)
+        }
     }
 
     /** Hoe goed je [this] op [back] ziet: 4,5 is de grens voor gewone tekst (WCAG AA), 21 is zwart op wit. */
@@ -86,9 +94,25 @@ class LookTest {
         // Minimalistisch neemt de kleur van je achtergrond over: donkere tinten overdag, lichte 's avonds, zoals Android ze geeft
         val day = listOf(0xFF4B5C92, 0xFF8B4A62, 0xFF4C662B, 0xFF904A43, 0xFF6D5E0F).map { Minimal(false, Color(it)) }
         val night = listOf(0xFFB4C5FF, 0xFFFFB1C8, 0xFFB1D18A, 0xFFFFB4AB, 0xFFDBC66E).map { Minimal(true, Color(it)) }
-        val styles = listOf(Modern(true), Modern(false), Retro(), Cyber()) + day + night
+        val styles = listOf(Retro(), Cyber()) + day + night
         for (s in styles) readable("${s::class.simpleName} ${if (s.dark) "donker" else "licht"}", s.colors, s.warning)
+        for (blend in Blend.entries) for (dark in listOf(true, false)) Modern(dark, blend).let { readable("$blend ${if (dark) "donker" else "licht"}", it.colors, it.warning) }
         for (b in Biome.entries) for (dark in listOf(true, false)) landOf(b, dark).let { readable("$b ${if (dark) "donker" else "licht"}", it.colors.run { copy(surface = surfaceContainer) }, it.warning) }
+        assertEquals(emptyList<String>(), dull)
+    }
+
+    @Test fun `Minimalistisch - op elke tint van zwart tot wit leesbaar, en het blok goed te zien`() {
+        for (hue in listOf(0xFF4B5C92, 0xFFFFB1C8, 0xFFDBC66E, 0xFF000000)) for (shade in listOf(null) + (0..100)) for (night in listOf(true, false)) {
+            if (shade == null && hue == 0xFF000000) continue // zwart kan alleen bij een eigen tint, niet als kleur van je achtergrond
+            val style = Minimal(night, Color(hue), shade)
+            val c = style.colors
+            // op middengrijs kan zelfs zwart of wit maar net 5 halen: daar is alles gewoon zo zwart of wit als het kan
+            for (back in listOf(c.surface, c.surfaceContainer)) for (front in listOf(c.onSurface, c.onSurfaceVariant, c.primary, c.error))
+                if (front.on(back) < 4.5f) dull += "$shade: ${front.on(back)}"
+            if (c.onPrimary.on(c.primary) < 4.5f) dull += "$shade: knop ${c.onPrimary.on(c.primary)}"
+            if (c.surfaceContainer.on(c.surface) < 1.13f) dull += "$shade: blok ${c.surfaceContainer.on(c.surface)}"
+            if (shade != null) assertEquals(shade.toFloat(), style.level.toFloat(), 6f)
+        }
         assertEquals(emptyList<String>(), dull)
     }
 

@@ -89,9 +89,12 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Veilig rekenen | vertrek volgens dienstregeling (vertraging kan inlopen), aankomst = de laatste van dienstregeling/live |
 | Uiterlijk (v0.12) | Instellingen → **Uiterlijk**: Standaard (zoals het was), Modern, Minimalistisch, Retro, Cyberpunk, Natuur. Een uiterlijk mag alles tekenen en ruimte geven, maar **nooit de volgorde** van planning of knoppen veranderen |
 | Natuur (v0.12) | oerwoud, poolgebied, bos, oceaan, woestijn, met één foto per gebied; **Afwisselen** kiest elke keer dat je de app opent een ander gebied |
+| Dieren (v0.13) | foto's van echte dieren, uitgeknipt; overdag andere dan 's nachts. Ze **staan stil** (in v0.12 liepen er silhouetten). Eén of twee op de rand van de planning, de andere op vrije plekken: in de planning, op het veld "Van" en op de grote knop. Past een dier niet, dan staat het er niet |
+| Achtergrond (v0.13) | Modern: zes kleurcombinaties. Minimalistisch: schuifbalk van zwart naar wit (of automatisch, net als de telefoon); de tekst en het vlak van een blok rekenen mee, zodat alles op elke tint leesbaar is en je de blokken uit elkaar houdt |
+| Vegen (v0.13) | naar rechts = Instellingen, naar links = terug. De pagina's volgen je vinger; na een derde (of een snelle veeg) gaat hij vanzelf verder. Wat zelf opzij schuift (tijden, schuifbalken) houdt zijn eigen veeg |
 | Beweging (v0.12) | rustig, altijd iets; stil bij batterijbesparing of animaties uit. Los bij het maken van een planning |
 | Licht/donker (v0.12) | alles volgt de telefoon, behalve Retro en Cyberpunk: die zijn altijd donker |
-| Batterij (v0.12) | meetlat: een uiterlijk dat stilstaat kost minder dan Standaard terwijl je scrolt. Standaard tekent stilstaand niets. Daarom: 12 beelden/s (Modern, Minimalistisch, Retro) of 20–24 (Cyberpunk, Natuur); zacht licht wordt klein getekend en uitgerekt (`Soft`); schaduwen en dieren zijn plaatjes die één keer gemaakt worden; wat beweegt heeft een eigen laag. Op de achtergrond beweegt er niets |
+| Batterij (v0.12) | meetlat: een uiterlijk dat stilstaat kost minder dan Standaard terwijl je scrolt. Standaard tekent stilstaand niets. Daarom: 12 beelden/s (Modern, Minimalistisch, Retro) of 20–24 (Cyberpunk, Natuur); zacht licht wordt klein getekend en uitgerekt (`Soft`); schaduwen zijn plaatjes die één keer gemaakt worden, dieren staan stil; wat beweegt heeft een eigen laag. Op de achtergrond beweegt er niets |
 
 ## Code-opbouw
 
@@ -106,7 +109,7 @@ app/src/main/kotlin/app/optijd/
  └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`). `LocalStyle` = null is Standaard, gewoon Material
 ```
 
-Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4 MB, de helft foto's en letters), elk blok los uitbreidbaar.
+Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim de helft foto's en letters), elk blok los uitbreidbaar.
 
 ## Fases
 
@@ -124,6 +127,7 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4 MB, de helft
 - [x] **6. Eigen wekker** (v0.10) — belletjes per stap, losse wekkers, wekkerscherm, meeschuiven als je trein verandert, herinnering per stap
 - [x] **7. Talen** (v0.11) — zes talen, korte herinneringstonen
 - [x] **8. Uiterlijk** (v0.12) — zes uiterlijken, ook op het wekkerscherm (en vóór het ontgrendelen: de keuze staat in opslag die dan al open is). Tests bewaken dat alle tekst leesbaar is (contrast 4,5) en dat elk symbool in elke set bestaat
+- [x] **9. Uiterlijk, deel 2** (v0.13) — echte dieren die stilstaan, verdeeld over het scherm; kleuren voor Modern en een schuifbalk voor Minimalistisch; vegen tussen planning en Instellingen
 
 ## Release maken
 

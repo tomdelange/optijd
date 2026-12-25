@@ -86,7 +86,7 @@ fun Screen(
 ) {
     val fluid = remember(scroll) { Fluid(scroll) }
     val s = LocalStyle.current
-    LocalStage.current.scroll = scroll
+    if (LocalFront.current) LocalStage.current.scroll = scroll
     LaunchedEffect(fluid) { fluid.follow() }
     CompositionLocalProvider(LocalFluid provides fluid) {
         Column(

@@ -71,7 +71,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -89,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import app.optijd.ui.look.Den
 import app.optijd.ui.look.LocalStage
 import app.optijd.ui.look.LocalStyle
 import app.optijd.ui.look.Press
@@ -120,6 +124,20 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, crown: B
         )
     }
 }
+
+/** Free space in a block, [room], in which a look can put something; null = no room now. */
+@Composable
+fun Modifier.guest(den: Den, room: DrawScope.() -> Rect?): Modifier {
+    val s = LocalStyle.current ?: return this
+    return drawWithContent {
+        drawContent()
+        room()?.let { s.run { guest(den, it) } }
+    }
+}
+
+/** How much higher the look makes [den]. */
+@Composable
+fun space(den: Den): Dp = LocalStyle.current?.space(den) ?: 0.dp
 
 /** The title of a block. */
 @Composable

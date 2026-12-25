@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.graphics.PaintFlagsDrawFilter
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
@@ -205,26 +204,6 @@ internal inline fun DrawScope.moved(at: Offset, turn: Float = 0f, sx: Float = 1f
     if (turn != 0f) rotate(turn, Offset.Zero)
     if (sx != 1f || sy != 1f) scale(sx, sy, Offset.Zero)
 }, draw)
-
-/** [animal] standing on [foot] (its middle), [height] high; [flip] = looks to the left. */
-internal fun DrawScope.animal(animal: Animal, foot: Offset, height: Float, color: Color, flip: Boolean = false, tilt: Float = 0f, squash: Float = 1f) {
-    val k = height / Animal.HEIGHT
-    withTransform({
-        translate(foot.x, foot.y)
-        rotate(tilt, Offset.Zero)
-        scale(if (flip) -k else k, k * squash, Offset.Zero)
-        translate(-animal.width / 2, -Animal.HEIGHT)
-    }) { silhouette(animal, color, height) }
-}
-
-private val pen = Paint(Paint.FILTER_BITMAP_FLAG)
-
-/** [animal] in its own measure ([Animal.HEIGHT] high), while it is [height] on the screen. */
-internal fun DrawScope.silhouette(animal: Animal, color: Color, height: Float) = drawIntoCanvas {
-    val edge = Animal.EDGE
-    pen.color = color.toArgb()
-    it.nativeCanvas.drawBitmap(animal.picture(height), null, RectF(-edge, -edge, animal.width + edge, Animal.HEIGHT + edge), pen)
-}
 
 /** What a list looks like as one line from getting up to being there. */
 internal class Track(plan: Plan) {

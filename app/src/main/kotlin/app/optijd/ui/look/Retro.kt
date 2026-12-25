@@ -1,13 +1,9 @@
 package app.optijd.ui.look
 
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -91,8 +87,6 @@ class Retro : Style(true) {
     override fun GraphicsLayerScope.pressed(press: Float) {
         translationY = (press * DOT * density)
     }
-
-    override fun page(way: Int): ContentTransform = slideInHorizontally(tween(260, easing = steps(7))) { way * it } togetherWith slideOutHorizontally(tween(260, easing = steps(7))) { -way * it }
 
     private val paint = { c: Char ->
         when (c) {

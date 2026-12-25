@@ -1,6 +1,5 @@
 package app.optijd.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,10 +41,8 @@ import app.optijd.system.Updater
 import app.optijd.ui.look.LocalStyle
 import java.time.LocalDate
 
-private enum class Page { WELCOME, PLAN, SETTINGS }
-
 /**
- * One main screen (list + plan form); ⚙ opens the settings, ← goes back. On first start the welcome screen
+ * One main screen (list + plan form); ⚙ or a swipe to the right opens the settings, ← or a swipe to the left goes back. On first start the welcome screen
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
@@ -59,7 +55,6 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
     var toldProblem by rememberSaveable { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
     val planning = rememberCoroutineScope() // here, so a search goes on while you look at the settings
-    val screens = rememberSaveableStateHolder() // the plan form keeps its choices while you are in the settings
     val searcher = remember(search, data.recentHits) { Searcher(search, data.recentHits) { hit -> store.update { it.withRecent(hit) } } }
 
     // Every change you make here can move your alarms.
@@ -106,20 +101,16 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
         // A look has its own background, which is behind this.
         Scaffold(snackbarHost = { SnackbarHost(snack) }, containerColor = if (style == null) colors.background else Color.Transparent, contentColor = colors.onBackground) { inner ->
             Box(Modifier.padding(inner).consumeWindowInsets(inner)) {
-                val page = if (settings) Page.SETTINGS else if (data.needsHome && !later) Page.WELCOME else Page.PLAN
-                BackHandler(settings) { settings = false }
-                // Going deeper slides a little to the left, going back to the right.
-                AnimatedContent(page, label = "scherm", transitionSpec = {
-                    val way = if (targetState > initialState) 1 else -1
-                    style?.page(way) ?: (slideInHorizontally(tween(250)) { way * it / 10 } + fadeIn(tween(200))) togetherWith
-                        (slideOutHorizontally(tween(250)) { -way * it / 10 } + fadeOut(tween(100)))
-                }) { p ->
-                    screens.SaveableStateProvider(p.name) {
-                        when (p) {
-                            Page.WELCOME -> WelcomeScreen(edit) { later = true }
-                            Page.PLAN -> PlanScreen(data, edit, ringer, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
-                            Page.SETTINGS -> SettingsScreen(data, edit, updater, ringer) { settings = false }
-                        }
+                val welcome = data.needsHome && !later
+                Pages(
+                    settings, { settings = it }, swipe = settings || !welcome,
+                    left = { SettingsScreen(data, edit, updater, ringer) { settings = false } },
+                ) {
+                    AnimatedContent(welcome, label = "scherm", transitionSpec = {
+                        slideInHorizontally(tween(250)) { it / 10 } + fadeIn(tween(200)) togetherWith slideOutHorizontally(tween(250)) { -it / 10 } + fadeOut(tween(100))
+                    }) { first ->
+                        if (first) WelcomeScreen(edit) { later = true }
+                        else PlanScreen(data, edit, ringer, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
                     }
                 }
             }

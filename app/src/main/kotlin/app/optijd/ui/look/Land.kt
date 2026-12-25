@@ -16,13 +16,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.pow
@@ -65,7 +63,7 @@ internal enum class Form {
 
 /**
  * One of the five places of Natuur: its photo and colours, the weather, who lives there and what grows there. By day and
- * ([dark]) by night, with other animals.
+ * ([dark]) by night, with other animals. The animals stand still; only the weather, the plants and the light move.
  */
 internal abstract class Land(val dark: Boolean) {
     abstract val photo: Int
@@ -80,8 +78,10 @@ internal abstract class Land(val dark: Boolean) {
     abstract val air: Color
     abstract val glow: Color
 
-    /** The animals. */
-    abstract val beast: Color
+    abstract val herd: Herd
+
+    /** The light on the animals at night. */
+    val shine by lazy { if (dark) Moonlight(moon) else null }
     abstract val accent: Color
     abstract val form: Form
 
@@ -96,18 +96,12 @@ internal abstract class Land(val dark: Boolean) {
     /** What falls, rises or flies; [near] = close to you, only while something happens ([force] 0 … 1). */
     abstract fun DrawScope.weather(stage: Stage, near: Boolean, force: Float)
 
-    /** Who walks on the upper edge of the list: that is y = 0. */
-    abstract fun DrawScope.edge(stage: Stage)
-
     /** How high the ground is at [x] (dp), 0 … 1. */
     abstract fun hill(x: Float, t: Float): Float
     abstract fun DrawScope.plant(foot: Offset, h: Float, n: Int, color: Color, t: Float)
 
-    /** The animal that walks through your day; feet on [foot]. */
-    abstract fun DrawScope.walker(foot: Offset, t: Float)
-
-    /** What happens in the main button while it searches, [time] seconds long already. */
-    abstract fun DrawScope.chase(time: Float)
+    /** The landscape that passes by in the main button while it searches, [time] seconds long already. */
+    abstract fun DrawScope.travel(time: Float)
 
     /** The picture of an alarm that rings. */
     abstract fun DrawScope.wake(t: Float)
@@ -136,36 +130,6 @@ internal abstract class Land(val dark: Boolean) {
     protected inline fun DrawScope.pass(way: Float, gap: Float, draw: (n: Int, x: Float) -> Unit) {
         val first = floor(way / gap).toInt()
         for (n in first..first + (size.width / px(gap)).toInt() + 2) draw(n, px(n * gap - way - gap * 0.5f))
-    }
-
-    /** An animal that walks: it goes up and down a little and leans with every step. */
-    protected fun DrawScope.walk(name: String, foot: Offset, h: Float, gait: Float, flip: Boolean = false, color: Color = beast, lean: Float = 3f, hop: Float = 0.05f) =
-        animal(Glyphs.animal(name), Offset(foot.x, foot.y - abs(sin(gait * PI.toFloat())) * h * hop), h, color, flip, sin(gait * PI.toFloat()) * lean)
-
-    /** An animal that floats or flies, turned around its middle. */
-    protected fun DrawScope.float(name: String, middle: Offset, h: Float, tilt: Float, flip: Boolean = false, squash: Float = 1f, color: Color = beast) = moved(middle, tilt) { animal(Glyphs.animal(name), Offset(0f, h / 2 * squash), h, color, flip, 0f, squash) }
-
-    /**
-     * Someone comes up from behind the edge, walks from [a] to [b] (parts of the width) and goes down again: [take] seconds long, from
-     * second [begin] of every [lap].
-     */
-    protected fun DrawScope.visit(name: String, way: Float, lap: Float, begin: Float, take: Float, a: Float, b: Float, h: Float, step: Float = 0.45f, hop: Float = 0.05f) {
-        val p = (loop(way, lap) * lap - begin) / take
-        if (p !in 0f..1f) return
-        val high = px(h)
-        val up = minOf(p.part(0f, 0.06f), 1 - p.part(0.94f, 1f)).soft()
-        val x = (a + (b - a) * p) * size.width
-        clipRect(-px(20f), -high * 2, size.width + px(20f), 0f) {
-            halo(Offset(x, high * (0.65f - up)), high * 1.1f)
-            walk(name, Offset(x, high * 1.15f * (1 - up) + 1), high, abs(b - a) * size.width * p / (high * step), flip = b < a, hop = hop)
-        }
-    }
-
-    /** Sits still, breathes, and looks up when something happens. */
-    protected fun DrawScope.sit(name: String, foot: Offset, h: Float, t: Float, flip: Boolean = false, sink: Float = 0f, happy: Float = 0f) = clipRect(-px(20f), -h * 2, size.width + px(20f), 0f) {
-        val nod = if (loop(t, 7f) < 0.12f) sin(loop(t, 7f) / 0.12f * PI.toFloat() * 2) * 4 else 0f
-        halo(Offset(foot.x, foot.y - h * 0.4f), h * 1.1f)
-        animal(Glyphs.animal(name), Offset(foot.x, foot.y + h * sink - happy * h * 0.2f), h, beast, flip, nod, 1 + 0.018f * sin(t * 2.2f))
     }
 
     /** Beams of light from [from], somewhere above the screen: several over each other, so that their edges are soft. */
@@ -223,8 +187,8 @@ internal abstract class Land(val dark: Boolean) {
 
     protected fun GraphicsLayerScope.dp(n: Float) = n * density
 
-    /** A soft spot behind an animal, so that you see it in front of any photo. */
-    protected fun DrawScope.halo(at: Offset, r: Float) = drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f), glow.copy(alpha = 0f)), at, r), r, at)
+    /** The animal that wakes you, standing on [foot]. */
+    protected fun DrawScope.hero(foot: Offset) = stand(herd.hero, foot, shine)
 
     protected companion object {
         const val SOFT = 6

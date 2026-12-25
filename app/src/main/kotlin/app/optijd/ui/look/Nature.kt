@@ -8,16 +8,10 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
@@ -61,7 +55,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -114,9 +107,6 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
         if (p < 1f) land.run { settle(p, i) }
     }
 
-    /** One step further into the landscape, or back. */
-    override fun page(way: Int): ContentTransform = (fadeIn(tween(260, 60)) + scaleIn(tween(360), 1 - 0.07f * way)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(300), 1 + 0.07f * way))
-
     // The photo
     private val blurred: Bitmap = BitmapFactory.decodeResource(resources, land.soft)
     private val glass = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -148,6 +138,7 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
             sharp = withContext(Dispatchers.IO) { Photos.get(resources, land.photo, step) }
             clear.animateTo(1f, tween(240))
         }
+        LaunchedEffect(land, wide > 0) { if (wide > 0) Fauna.load(resources, if (wide < PHOTO.width / 3) land.herd.top else land.herd.all) }
         Spacer(Modifier.fillMaxSize().onGloballyPositioned { stage.ground = it.boundsInRoot() }.paint { // this stands still
             val at = place(size, stage.depth)
             fun picture(p: ImageBitmap, alpha: Float) = drawImage(p, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()), dstSize = IntSize(at.width.roundToInt(), at.height.roundToInt()), alpha = alpha, colorFilter = night)
@@ -194,7 +185,17 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
         )
     }
 
-    override fun DrawScope.crown(stage: Stage) = land.run { edge(stage) }
+    /** The animals on the upper edge of the list. */
+    override fun DrawScope.crown(stage: Stage) = land.herd.top.forEach { fit(it, Rect(0f, -px(it.height), size.width - px(12f), px(3f)), land.shine) }
+
+    override fun DrawScope.guest(den: Den, room: Rect) = land.herd.at(den).forEach { fit(it, room, land.shine) }
+
+    override fun space(den: Den) = when (den) {
+        Den.GOAL -> 14.dp
+        Den.FROM -> 6.dp
+        Den.BUTTON -> 26.dp
+        else -> 0.dp
+    }
 
     @Composable
     override fun Title(text: String, main: Boolean, modifier: Modifier) = Text(
@@ -221,7 +222,7 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
 
     override fun DrawScope.mark(late: Boolean) = drawRoundRect((if (late) colors.error else warning).copy(alpha = 0.16f), Offset(px(-7f), px(-2f)), Size(size.width - px(2f), size.height + px(4f)), CornerRadius(px(9f)))
 
-    /** Your day as a walk through the landscape: something grows at every step, and the animal is where you are now. */
+    /** Your day as a walk through the landscape: something grows at every step, and the animal stands where you are now. */
     @Composable
     override fun ListTop(plan: Plan, stage: Stage) {
         val track = rememberTrack(plan)
@@ -251,7 +252,7 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
                 }
                 emblem(Offset(x(1f) - px(2f), y(x(1f)) - px(12f)), px(9.5f) * stage.row(track.marks.size, wait = 260f, each = 110f, take = 620f).bounce(), colors.tertiary, stage.t * 7)
                 val at = x(now * 0.94f + 0.03f)
-                if (now > 0f && now < 1f) walker(Offset(at, y(at)), stage.t)
+                if (now > 0f && now < 1f) stand(herd.trail.small(24f), Offset(at, y(at) + px(2f)), shine)
             }
         })
     }
@@ -304,13 +305,13 @@ class Nature(biome: Biome, dark: Boolean, private val resources: Resources) : St
         Text(text, Modifier.padding(start = 10.dp, bottom = 1.dp), fontFamily = Fonts.fraunces, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
     }
 
-    /** A window on the landscape, in which the animals travel along until your list is there. */
+    /** A window on the landscape, which passes by until your list is there. */
     @Composable
     override fun Busy(text: String, stage: Stage) {
         val begin = remember { stage.t }
         Spacer(Modifier.fillMaxSize().paint {
             val shape = land.form.path(size, px(28f))
-            clipPath(shape) { land.run { chase(stage.t - begin + 3f) } }
+            clipPath(shape) { land.run { travel(stage.t - begin + 3f) } }
             drawPath(land.form.path(size, px(28f), px(0.8f)), Color.White, 0.55f, Stroke(px(1.6f)))
         })
     }

@@ -1,14 +1,8 @@
 package app.optijd.ui.look
 
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -22,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -46,6 +41,12 @@ import app.optijd.ui.RollText
 
 /** What kind of button: the one thing to do, a full one, a soft one, one with an edge, or only text. */
 enum class Press { MAIN, SOLID, TONAL, EDGE, QUIET }
+
+/**
+ * A spot in a block where nothing else is, and a look can put something: next to where you are going, next to the extra alarms,
+ * between a step and its minutes, on the field with where you leave from, and on the main button.
+ */
+enum class Den { GOAL, ALARMS, TRAIL, FROM, BUTTON }
 
 /** The style of this screen; null = Standaard: plain Material You, as Android draws it. */
 val LocalStyle = compositionLocalOf<Style?> { null }
@@ -106,9 +107,8 @@ abstract class Style(val dark: Boolean) {
     /** Draws row [i] while it comes in, and what goes over it. */
     open fun ContentDrawScope.arriving(stage: Stage, i: Int) = drawContent()
 
-    /** To another screen: [way] 1 = deeper, −1 = back. */
-    open fun page(way: Int): ContentTransform =
-        (slideInHorizontally(tween(250)) { way * it / 10 } + fadeIn(tween(200))) togetherWith (slideOutHorizontally(tween(250)) { -way * it / 10 } + fadeOut(tween(100)))
+    /** A page that is (partly) beside the screen: [side] from −1 (to the left) over 0 (in front) to 1 (to the right). */
+    open fun GraphicsLayerScope.aside(side: Float) {}
 
     // Behind and in front of everything
     @Composable
@@ -134,6 +134,12 @@ abstract class Style(val dark: Boolean) {
 
     /** Between the name of a step (which ends at [from]) and its minutes. */
     open fun DrawScope.leader(from: Float) {}
+
+    /** Something in [den]; [room] is the free space, its lower edge the ground. */
+    open fun DrawScope.guest(den: Den, room: Rect) {}
+
+    /** How much higher [den] is made for that. */
+    open fun space(den: Den): Dp = 0.dp
 
     /** Behind the time you arrive, when that is [late] or only just in time. */
     open fun DrawScope.mark(late: Boolean) {}
@@ -205,11 +211,14 @@ abstract class Style(val dark: Boolean) {
     open fun RingTime(text: String, stage: Stage) = Text(text, fontSize = 88.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
 }
 
-/** Is a word in this colour easy to read on [back] (WCAG AA)? */
-private fun Color.stands(back: Color): Boolean {
-    val (low, high) = listOf(luminance() + 0.05f, back.luminance() + 0.05f).sorted()
-    return high / low >= 4.5f
+/** How well you see [a] on [b]: 1 is not at all, 21 is black on white (WCAG). */
+internal fun contrast(a: Color, b: Color): Float {
+    val (low, high) = listOf(a.luminance() + 0.05f, b.luminance() + 0.05f).sorted()
+    return high / low
 }
+
+/** Is a word in this colour easy to read on [back] (WCAG AA)? */
+private fun Color.stands(back: Color) = contrast(this, back) >= 4.5f
 
 /** All 45 colours of Material from the few that matter. */
 internal fun palette(

@@ -1,7 +1,6 @@
 package app.optijd.ui.look
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
@@ -9,10 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
@@ -67,22 +63,64 @@ import androidx.compose.ui.unit.sp
 import app.optijd.model.Plan
 import app.optijd.ui.Ic
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+
+/**
+ * One colour combination of Modern: the five [lights] behind the glass, the [main] colour of what you tap, a second one, the ground
+ * behind the lights and the [band] that runs around while it searches (its last colour is the first again). [dusk] makes glass
+ * a little darker, [lit] is a switch that is on.
+ */
+internal class Hues(
+    val lights: List<Color>, val main: Color, val extra: Color, val back: Color, val band: List<Color>,
+    val dusk: Color = lerp(main, Color(0xFF14141C), 0.6f), val lit: Color = lerp(band[0], Color.Black, 0.1f),
+)
+
+internal fun Blend.hues(dark: Boolean): Hues {
+    fun colors(vararg c: Long) = c.map { Color(it) }
+    return when (this) {
+        Blend.AURORA -> colors(0xFF3E8BFF, 0xFF9A5CFF, 0xFFFF5CA8, 0xFFFF9D4D, 0xFF4DE0C8, 0xFF3E8BFF).let { band ->
+            if (dark) Hues(colors(0xFF1C4FD8, 0xFF6D2BD9, 0xFF0E7C86, 0xFFB0307A, 0xFF2742B8), Color(0xFF7DB0FF), Color(0xFFC3A6FF), Color(0xFF07080E), band, lit = Color(0xFF32C771))
+            else Hues(colors(0xFF8CC2FF, 0xFFC7B2FF, 0xFFA5EBDD, 0xFFFFC7D9, 0xFFFFE0B8), Color(0xFF0A5BE6), Color(0xFF7440E8), Color(0xFFEDF0F9), band, Color(0xFF1A2A5E), Color(0xFF2FBF69))
+        }
+        Blend.SUNSET -> colors(0xFFFF7A3D, 0xFFFF4F7B, 0xFFC04DFF, 0xFFFFB13D, 0xFFFF6A5A, 0xFFFF7A3D).let { band ->
+            if (dark) Hues(colors(0xFFB4431A, 0xFFA62C5E, 0xFF6B2A9E, 0xFF9A5A10, 0xFF7E2440), Color(0xFFFFA37A), Color(0xFFFFB1DC), Color(0xFF120A0C), band)
+            else Hues(colors(0xFFFFB88C, 0xFFFF9EB5, 0xFFE0B4FF, 0xFFFFD98A, 0xFFFFA48F), Color(0xFFC03A0E), Color(0xFF9C2F86), Color(0xFFFFF2EA), band)
+        }
+        Blend.LAGOON -> colors(0xFF2BD4C8, 0xFF2E9BFF, 0xFF37D98A, 0xFF6CE3FF, 0xFF3BB8E0, 0xFF2BD4C8).let { band ->
+            if (dark) Hues(colors(0xFF0B7F86, 0xFF0B5FA8, 0xFF0F7A4E, 0xFF0A6B8F, 0xFF123F8C), Color(0xFF5FE0DC), Color(0xFF8FE3A8), Color(0xFF050E12), band)
+            else Hues(colors(0xFF8FE8DC, 0xFF8CCBFF, 0xFFB4F0C4, 0xFF9EE3F5, 0xFFCDEBFF), Color(0xFF00707C), Color(0xFF1F6B3A), Color(0xFFEAF6F7), band)
+        }
+        Blend.BLOSSOM -> colors(0xFFFF6FAE, 0xFFC77DFF, 0xFFFF9A8B, 0xFFFF5C8A, 0xFFB98CFF, 0xFFFF6FAE).let { band ->
+            if (dark) Hues(colors(0xFFA32863, 0xFF6E2A9C, 0xFF8E3350, 0xFF7A2C86, 0xFF4E2A86), Color(0xFFFF9DC8), Color(0xFFD9B0FF), Color(0xFF100810), band)
+            else Hues(colors(0xFFFFB6D4, 0xFFE0BCFF, 0xFFFFD0C4, 0xFFFFA6C4, 0xFFF3CCF2), Color(0xFFB3266B), Color(0xFF7A3BB0), Color(0xFFFBF0F6), band)
+        }
+        Blend.CITRUS -> colors(0xFFB8E62E, 0xFFFFD23D, 0xFF6EDB5A, 0xFFFFA53D, 0xFFE8F05A, 0xFFB8E62E).let { band ->
+            if (dark) Hues(colors(0xFF5E7A0C, 0xFF8A6A08, 0xFF2F7A2C, 0xFF9A560E, 0xFF3E6A18), Color(0xFFC9EC6A), Color(0xFFFFC774), Color(0xFF0B0E06), band)
+            else Hues(colors(0xFFFFEC8A, 0xFFCBF08E, 0xFFFFD27A, 0xFFA2E8AA, 0xFFFFF3B0), Color(0xFF476A00), Color(0xFF8A4B00), Color(0xFFF7F8EA), band)
+        }
+        Blend.GRAPHITE -> colors(0xFF7C8496, 0xFFC9CEDA, 0xFF4E5566, 0xFFE8EBF2, 0xFF9AA2B4, 0xFF7C8496).let { band ->
+            if (dark) Hues(colors(0xFF464C5A, 0xFF2C313C, 0xFF565D6E, 0xFF252932, 0xFF434957), Color(0xFFDCE1EA), Color(0xFFA9B2C4), Color(0xFF090A0D), band)
+            else Hues(colors(0xFFBCC3D0, 0xFFDDE1E8, 0xFFA9B1C1, 0xFFE8EAEF, 0xFFC9CDD8), Color(0xFF2B303B), Color(0xFF5B6373), Color(0xFFECEEF2), band, lit = Color(0xFF3A4150))
+        }
+    }
+}
 
 /**
  * Modern: glass blocks floating over slowly moving light, round corners that begin to turn early, and everything that moves is on
  * a spring. While it searches a band of light runs around the edge of the screen.
  */
-class Modern(dark: Boolean) : Style(dark) {
+class Modern(dark: Boolean, blend: Blend = Blend.AURORA) : Style(dark) {
+    private val hues = blend.hues(dark)
     private val ink = if (dark) Color(0xFFF5F6FB) else Color(0xFF0B0D14)
-    private val blue = if (dark) Color(0xFF7DB0FF) else Color(0xFF0A5BE6)
+    private val main = hues.main
 
     override val colors = palette(
-        dark, ink = ink, faint = if (dark) Color(0xFFA9AFC0) else Color(0xFF565C6E), primary = blue, onPrimary = if (dark) Color(0xFF03122E) else Color.White,
-        chosen = if (dark) Color(0xFF2B3957) else Color(0xFFD9E6FF), onChosen = if (dark) Color(0xFFDCE8FF) else Color(0xFF05337F),
-        back = if (dark) Color(0xFF07080E) else Color(0xFFEDF0F9), block = if (dark) Color(0xFF171A24) else Color(0xFFF9FAFE), raised = if (dark) Color(0xFF252A38) else Color(0xFFFFFFFF),
-        line = ink.copy(alpha = 0.12f), error = if (dark) Color(0xFFFF7A70) else Color(0xFFC8241B), extra = if (dark) Color(0xFFC3A6FF) else Color(0xFF7440E8),
+        dark, ink = ink, faint = if (dark) Color(0xFFA9AFC0) else Color(0xFF565C6E), primary = main, onPrimary = if (dark) lerp(main, Color.Black, 0.84f) else Color.White,
+        chosen = lerp(main, if (dark) Color(0xFF171A24) else Color.White, if (dark) 0.76f else 0.85f), onChosen = lerp(main, if (dark) Color.White else Color.Black, if (dark) 0.72f else 0.45f),
+        back = hues.back, block = if (dark) Color(0xFF171A24) else Color(0xFFF9FAFE), raised = if (dark) Color(0xFF252A38) else Color(0xFFFFFFFF),
+        line = ink.copy(alpha = 0.12f), error = if (dark) Color(0xFFFF7A70) else Color(0xFFC8241B), extra = hues.extra,
     )
     override val warning = if (dark) Color(0xFFFFC94D) else Color(0xFF9A5B00)
     override val type = letters(Fonts.inter, scale = 0.97f, headScale = 1f, tight = (-0.012).em, strong = FontWeight.SemiBold, features = "tnum")
@@ -113,13 +151,14 @@ class Modern(dark: Boolean) : Style(dark) {
         transformOrigin = TransformOrigin(0.5f, 0f)
     }
 
-    /** Like leafing through sheets: the new one comes in over the whole width, the old one steps back. */
-    override fun page(way: Int): ContentTransform = (slideInHorizontally(spring(0.9f, 380f)) { way * it } + fadeIn(tween(160))) togetherWith
-        (slideOutHorizontally(spring(0.9f, 380f)) { -way * it / 4 } + scaleOut(tween(300), 0.94f) + fadeOut(tween(220)))
+    /** Like leafing through sheets of glass: what is not in front lies a little deeper. */
+    override fun GraphicsLayerScope.aside(side: Float) {
+        scaleX = 1 - 0.08f * abs(side)
+        scaleY = scaleX
+    }
 
     // Light that wanders behind the glass
-    private val lights = if (dark) listOf(Color(0xFF1C4FD8), Color(0xFF6D2BD9), Color(0xFF0E7C86), Color(0xFFB0307A), Color(0xFF2742B8))
-    else listOf(Color(0xFF8CC2FF), Color(0xFFC7B2FF), Color(0xFFA5EBDD), Color(0xFFFFC7D9), Color(0xFFFFE0B8))
+    private val lights = hues.lights
 
     @Composable
     override fun Backdrop(stage: Stage) {
@@ -139,7 +178,8 @@ class Modern(dark: Boolean) : Style(dark) {
         }
     }
 
-    private val rainbow = listOf(Color(0xFF3E8BFF), Color(0xFF9A5CFF), Color(0xFFFF5CA8), Color(0xFFFF9D4D), Color(0xFF4DE0C8), Color(0xFF3E8BFF))
+    private val rainbow = hues.band
+    private val dusk = hues.dusk
 
     /** The band of colours, turned [turn] (0 … 1). */
     private fun band(turn: Float, center: Offset) = Brush.sweepGradient(
@@ -207,7 +247,7 @@ class Modern(dark: Boolean) : Style(dark) {
             val now = track.now
             if (now > 0f && now < 1f) {
                 drawCircle(ink, 7.dp.toPx(), Offset(now * size.width, size.height / 2))
-                drawCircle(blue, 4.5.dp.toPx(), Offset(now * size.width, size.height / 2))
+                drawCircle(main, 4.5.dp.toPx(), Offset(now * size.width, size.height / 2))
             }
         })
     }
@@ -235,14 +275,14 @@ class Modern(dark: Boolean) : Style(dark) {
     // Things you tap
     override fun DrawScope.field(press: Float) {
         val shape = smooth(size, 16.dp.toPx())
-        drawPath(shape, if (dark) Color.White.copy(alpha = 0.07f + 0.07f * press) else Color(0xFF1A2A5E).copy(alpha = 0.05f + 0.05f * press))
+        drawPath(shape, if (dark) Color.White.copy(alpha = 0.07f + 0.07f * press) else dusk.copy(alpha = 0.05f + 0.05f * press))
         drawPath(shape, if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.7f), style = Stroke(1.dp.toPx()))
     }
 
     override fun DrawScope.chip(on: Float, press: Float) {
         val round = CornerRadius(size.height / 2)
-        drawRoundRect(if (dark) Color.White.copy(alpha = 0.09f + 0.08f * press) else Color(0xFF1A2A5E).copy(alpha = 0.06f + 0.06f * press), cornerRadius = round)
-        if (on > 0f) drawRoundRect(Brush.verticalGradient(listOf(lerp(blue, Color.White, 0.16f), blue)), cornerRadius = round, alpha = on)
+        drawRoundRect(if (dark) Color.White.copy(alpha = 0.09f + 0.08f * press) else dusk.copy(alpha = 0.06f + 0.06f * press), cornerRadius = round)
+        if (on > 0f) drawRoundRect(Brush.verticalGradient(listOf(lerp(main, Color.White, 0.16f), main)), cornerRadius = round, alpha = on)
     }
 
     override fun chipInk(on: Boolean) = if (on) colors.onPrimary else colors.onSurface
@@ -252,13 +292,13 @@ class Modern(dark: Boolean) : Style(dark) {
         val round = CornerRadius(size.height / 2)
         when (kind) {
             Press.MAIN, Press.SOLID -> {
-                if (enabled) shadow(box(), size.height / 2, blue.copy(alpha = 0.45f), 14.dp, 6.dp)
-                drawRoundRect(Brush.verticalGradient(listOf(lerp(blue, Color.White, 0.22f), blue)), cornerRadius = round, alpha = if (enabled) 1f else 0.35f)
+                if (enabled) shadow(box(), size.height / 2, main.copy(alpha = 0.45f), 14.dp, 6.dp)
+                drawRoundRect(Brush.verticalGradient(listOf(lerp(main, Color.White, 0.22f), main)), cornerRadius = round, alpha = if (enabled) 1f else 0.35f)
                 drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f))), cornerRadius = round, style = Stroke(1.dp.toPx()), alpha = if (enabled) 1f else 0.35f)
             }
             Press.TONAL -> glass(shape, (if (dark) 0.14f else 0.75f) + 0.1f * press)
-            Press.EDGE -> drawRoundRect(if (dark) Color.White.copy(alpha = 0.09f + 0.08f * press) else Color(0xFF1A2A5E).copy(alpha = 0.06f + 0.06f * press), cornerRadius = round)
-            Press.QUIET -> drawRoundRect(blue.copy(alpha = 0.12f * press), cornerRadius = round)
+            Press.EDGE -> drawRoundRect(if (dark) Color.White.copy(alpha = 0.09f + 0.08f * press) else dusk.copy(alpha = 0.06f + 0.06f * press), cornerRadius = round)
+            Press.QUIET -> drawRoundRect(main.copy(alpha = 0.12f * press), cornerRadius = round)
         }
     }
 
@@ -291,7 +331,7 @@ class Modern(dark: Boolean) : Style(dark) {
 
     override fun DrawScope.toggle(from: Float, to: Float, on: Float, enabled: Boolean) {
         val round = CornerRadius(size.height / 2)
-        drawRoundRect(lerp(if (dark) Color(0xFF3A3F50) else Color(0xFFD5DAE6), if (dark) Color(0xFF32C771) else Color(0xFF2FBF69), on), cornerRadius = round)
+        drawRoundRect(lerp(if (dark) Color(0xFF3A3F50) else Color(0xFFD5DAE6), hues.lit, on), cornerRadius = round)
         val edge = 2.5.dp.toPx()
         val d = size.height - 2 * edge
         val room = size.width - 2 * edge - d
@@ -304,13 +344,13 @@ class Modern(dark: Boolean) : Style(dark) {
     override fun DrawScope.radio(on: Float) {
         val r = size.minDimension / 2
         drawCircle(colors.outline.copy(alpha = 0.6f * (1 - on.coerceIn(0f, 1f))), r - 1.dp.toPx(), style = Stroke(1.5.dp.toPx()))
-        drawCircle(blue, r * on)
+        drawCircle(main, r * on)
         drawCircle(Color.White, r * 0.38f * on)
     }
 
     override fun DrawScope.segments(n: Int, left: Float, right: Float) {
         val round = CornerRadius(size.height / 2)
-        drawRoundRect(if (dark) Color.White.copy(alpha = 0.08f) else Color(0xFF1A2A5E).copy(alpha = 0.07f), cornerRadius = round)
+        drawRoundRect(if (dark) Color.White.copy(alpha = 0.08f) else dusk.copy(alpha = 0.07f), cornerRadius = round)
         val edge = 3.dp.toPx()
         val w = (size.width - 2 * edge) / n
         val h = size.height - 2 * edge
@@ -327,8 +367,8 @@ class Modern(dark: Boolean) : Style(dark) {
         val r = 13.dp.toPx()
         val x = r + at * (size.width - 2 * r)
         val h = 6.dp.toPx()
-        drawRoundRect(if (dark) Color.White.copy(alpha = 0.14f) else Color(0xFF1A2A5E).copy(alpha = 0.12f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h))
-        drawRoundRect(Brush.horizontalGradient(listOf(rainbow[0], blue)), Offset(0f, y - h / 2), Size(x, h), CornerRadius(h))
+        drawRoundRect(if (dark) Color.White.copy(alpha = 0.14f) else dusk.copy(alpha = 0.12f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h))
+        drawRoundRect(Brush.horizontalGradient(listOf(rainbow[0], main)), Offset(0f, y - h / 2), Size(x, h), CornerRadius(h))
         shadow(Rect(Offset(x, y), r), r, Color(0x4D000000), 6.dp, 3.dp)
         drawCircle(Color.White, r, Offset(x, y))
     }
@@ -336,7 +376,7 @@ class Modern(dark: Boolean) : Style(dark) {
     override fun DrawScope.bar(progress: Float?, t: Float) {
         val round = CornerRadius(size.height / 2)
         drawRoundRect(colors.onSurface.copy(alpha = 0.1f), cornerRadius = round)
-        if (progress != null) drawRoundRect(blue, size = Size(size.width * progress, size.height), cornerRadius = round)
+        if (progress != null) drawRoundRect(main, size = Size(size.width * progress, size.height), cornerRadius = round)
         else {
             val x = (loop(t, 1.3f) * 1.5f - 0.5f) * size.width
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, rainbow[0], rainbow[1], rainbow[2], Color.Transparent), x, x + size.width * 0.5f))
@@ -350,10 +390,10 @@ class Modern(dark: Boolean) : Style(dark) {
     override fun RingArt(stage: Stage) = Box(Modifier.size(180.dp).paint {
         repeat(3) { i ->
             val p = loop(stage.t + i * 0.8f, 2.4f)
-            drawCircle(blue.copy(alpha = 0.35f * (1 - p)), size.minDimension / 2 * (0.45f + 0.75f * p.soft()), style = Stroke(1.5.dp.toPx()))
+            drawCircle(main.copy(alpha = 0.35f * (1 - p)), size.minDimension / 2 * (0.45f + 0.75f * p.soft()), style = Stroke(1.5.dp.toPx()))
         }
         val r = 48.dp.toPx()
-        drawCircle(Brush.verticalGradient(listOf(lerp(blue, Color.White, 0.25f), blue), center.y - r, center.y + r), r)
+        drawCircle(Brush.verticalGradient(listOf(lerp(main, Color.White, 0.25f), main), center.y - r, center.y + r), r)
     }, Alignment.Center) {
         Icon(Ic.Bell, null, Modifier.size(48.dp).graphicsLayer {
             rotationZ = 14f * sin(stage.t * 9f) * (0.5f + 0.5f * sin(stage.t * PI.toFloat()))

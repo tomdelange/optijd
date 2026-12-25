@@ -82,7 +82,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
     val s = data.settings
     fun set(change: (Settings) -> Settings) = edit { it.withSettings(change(it.settings)) }
 
-    Section(Modifier.animateContentSize(), title = tr.updates) { UpdatePanel(updater) }
+    Section(title = tr.updates) { Column(Modifier.animateContentSize()) { UpdatePanel(updater) } }
     FoldSection(tr.looks, scroll) { LookPicker() }
     Section(title = tr.whichTrip) {
         WeightSlider(s.ownWeight) { w -> set { it.copy(ownWeight = w) } }
