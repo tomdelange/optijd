@@ -309,10 +309,12 @@ interface Texts {
     // On an iPhone
     val iphone: String
     val iphoneSteps: String
-    val viaSideStore: String
-    val viaSideStoreInfo: String
+    /** [store] = SideStore or AltStore. */
+    fun viaStore(store: String): String
+    fun renews(store: String): String
     val newerIos: String
     fun hasIos(version: String): String
+    fun oldIos(version: String): String
     val alarmsAllowed: String
     val alarmsAllowedInfo: String
     /** What happens when you don't follow the guide: set the alarms yourself. */

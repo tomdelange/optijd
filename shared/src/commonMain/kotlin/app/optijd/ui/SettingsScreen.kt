@@ -104,7 +104,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
         )
         if (phone.iphone == null) SoundPicker(Sounding.ALARM, s.alarmTone, tr.phoneSound, Modifier.padding(top = 10.dp, bottom = 4.dp)) { t -> set { it.copy(alarmTone = t) } }
         rememberLooks().intValue // you can allow or refuse alarms in the settings of the phone
-        if (phone.alarms) AlarmTest(ringer) else Notice(Ic.Bell, tr.iphoneElse)
+        if (phone.alarms) AlarmTest(ringer) else phone.iphone?.let { Notice(Ic.Bell, if (it.recent) tr.iphoneElse else tr.oldIos(it.system)) }
     }
     FoldSection(tr.reminders, scroll) {
         val chime = s.chime

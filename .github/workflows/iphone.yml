@@ -27,7 +27,7 @@ jobs:
       - name: Build
         run: |
           xcodebuild build -quiet -project iosApp/optijd.xcodeproj -scheme optijd -configuration Release -destination generic/platform=iOS \
-            -derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+            -derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO DEPLOYMENT_POSTPROCESSING=YES MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
           mkdir -p build/Payload
           cp -R build/xcode/Build/Products/Release-iphoneos/optijd.app build/Payload/
           cd build && zip -qry optijd.ipa Payload && ls -l optijd.ipa # not signed: SideStore does that with your own Apple Account
@@ -72,7 +72,7 @@ jobs:
       - name: Example plan for tomorrow, in an app as SideStore leaves it
         run: |
           APP=build/xcode/Build/Products/Debug-iphonesimulator/optijd.app
-          plutil -insert UTExportedTypeDeclarations -json '[{"UTTypeIdentifier": "app.optijd.sidestore", "UTTypeDescription": "AltStore Installed App"}]' "$APP/Info.plist"
+          plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes": ["sidestore-app.optijd"]}]' "$APP/Info.plist"
           codesign -f -s - "$APP"
           xcrun simctl bootstatus booted
           xcrun simctl install booted "$APP"
@@ -82,8 +82,9 @@ jobs:
 
       - name: Tap through the app
         run: |
+          set -o pipefail
           xcodebuild test-without-building -project iosApp/optijd.xcodeproj -scheme optijd -destination "$TO" -derivedDataPath build/xcode \
-            -resultBundlePath build/screens.xcresult | tail -300
+            -resultBundlePath build/screens.xcresult | grep -E "^ *t = |error:|Test Case|Executed"
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path build/screens.xcresult --output-path build/screens

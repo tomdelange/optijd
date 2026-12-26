@@ -15,22 +15,31 @@ final class Screens: XCTestCase {
     private func text(_ start: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
 
     @discardableResult
-    private func tap(_ start: String, wait: Double = 10) -> Bool {
+    private func tap(_ start: String) -> Bool {
         let it = text(start)
-        guard it.waitForExistence(timeout: wait) else {
+        guard it.waitForExistence(timeout: 10) else {
             XCTFail("\(start) is not there")
             picture("weg-\(start)")
             return false
         }
         it.tap()
+        sleep(1)
         return true
+    }
+
+    /// Scrolls until you can tap it, and stands still: a tap while it still rolls only stops that.
+    private func scroll(to start: String) {
+        for _ in 0 ..< 12 where !text(start).isHittable { app.swipeUp(velocity: .slow) }
+        sleep(2)
     }
 
     /// iOS asks something: yes. The buttons have the language of the simulator.
     private func allow() {
         let yes = phone.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label BEGINSWITH 'OK'")).firstMatch
+        var n = 0
         while yes.waitForExistence(timeout: 4) {
-            picture("vraag-\(Int(Date().timeIntervalSince1970) % 1000)")
+            n += 1
+            picture("2-vraag-\(n)")
             yes.tap()
         }
     }
@@ -39,52 +48,74 @@ final class Screens: XCTestCase {
         continueAfterFailure = true
         app.launchArguments = ["-AppleLanguages", "(nl)"]
         app.launch()
+        var alarms = false
+        if #available(iOS 26, *) { alarms = true }
 
         // The notice about SideStore and the alarms, with the question of iOS
         XCTAssert(text("optijd op je iPhone").waitForExistence(timeout: 30))
         sleep(2)
         picture("1-melding")
-        if tap("Toestaan") { allow() }
-        sleep(1)
-        picture("2-melding-toegestaan")
+        if alarms, tap("Toestaan") { allow() }
+        picture("3-melding")
         tap("Begrepen")
-        sleep(1)
-        picture("3-planning")
 
-        // The alarms of the plan
-        app.swipeUp()
-        sleep(1)
-        picture("4-wekkers")
-        let set = app.switches.firstMatch
-        if set.waitForExistence(timeout: 5) { set.tap() }
+        // A plan with its alarms
+        tap("Maak planning")
+        XCTAssert(text("Opstaan").waitForExistence(timeout: 40))
+        sleep(8)
+        picture("4-planning")
+        let on = app.switches.firstMatch
+        for _ in 0 ..< 5 where !on.isHittable { app.swipeUp(velocity: .slow) }
         sleep(2)
-        picture("5-wekkers-aan")
+        picture("5-wekkers")
+        on.tap()
+        if !alarms { allow() }
+        sleep(2)
+        picture("6-wekkers-aan")
 
-        // The settings: the same steps, and trying the alarm
-        app.swipeDown()
-        app.swipeDown()
+        // The settings: the same steps again, and trying the alarm
+        for _ in 0 ..< 4 { app.swipeDown() }
         tap("Instellingen")
-        sleep(1)
-        picture("6-instellingen")
         tap("optijd op je iPhone")
-        sleep(1)
         picture("7-stappen")
         tap("optijd op je iPhone")
-        for _ in 0 ..< 6 where !text("Test over 10").isHittable { app.swipeUp(velocity: .slow) }
-        picture("8-wekker-testen")
-        if tap("Test over 10") {
+        if alarms {
+            scroll(to: "Test over 10")
+            tap("Test over 10")
+            picture("8-wekker-testen")
             XCUIDevice.shared.press(.home)
-            sleep(14)
+            sleep(12)
             picture("9-wekker-gaat")
-            let awake = phone.buttons.matching(NSPredicate(format: "label CONTAINS 'wakker'")).firstMatch
+            let awake = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wakker'")).firstMatch
             XCTAssert(awake.waitForExistence(timeout: 5))
-            print(phone.debugDescription)
             if awake.exists { awake.tap() }
             sleep(2)
             picture("10-wakker")
             app.activate()
             sleep(2)
+            XCTAssert(text("Test over 10").exists) // the extra alarm a minute later is gone too
             picture("11-terug")
+        } else {
+            scroll(to: "Herinneringen")
+            picture("8-wekker")
         }
+
+        // Another look, and another language
+        for _ in 0 ..< 6 { app.swipeDown() }
+        sleep(1)
+        tap("Uiterlijk")
+        tap("Natuur")
+        sleep(2)
+        picture("12-natuur")
+        for _ in 0 ..< 3 { app.swipeDown() }
+        tap("Terug")
+        sleep(2)
+        picture("13-natuur-planning")
+        tap("Instellingen")
+        scroll(to: "Taal van je telefoon")
+        tap("Taal van je telefoon")
+        tap("English")
+        sleep(2)
+        picture("14-english")
     }
 }

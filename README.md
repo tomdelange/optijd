@@ -1,11 +1,11 @@
 # optijd
 
-Android-app die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
+App voor Android en iPhone die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
 sjabloon en de beste reis van deur tot deur (fiets, lopen of de bus naar de trein, of helemaal met de auto). Heeft je trein
 vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 In het Nederlands, Engels, Duits, Frans, Spaans en Pools: optijd volgt de taal van je telefoon, of je kiest zelf
-een taal in Instellingen. Verbetering van een vertaling? De teksten staan in `app/src/main/kotlin/app/optijd/lang/`.
+een taal in Instellingen. Verbetering van een vertaling? De teksten staan in `shared/src/commonMain/kotlin/app/optijd/lang/`.
 
 ## Uiterlijk
 
@@ -22,7 +22,7 @@ Veeg op het beginscherm naar links voor de instellingen, en naar rechts om terug
 
 De makers van de foto's, dieren, symbolen en letters staan in [CREDITS.md](CREDITS.md).
 
-## Installeren op je telefoon
+## Installeren op Android
 
 1. Open op je telefoon de [nieuwste release](https://github.com/tomdelange/optijd/releases/latest).
 2. Tik op `optijd-vX.Y.Z.apk`.
@@ -30,12 +30,24 @@ De makers van de foto's, dieren, symbolen en letters staan in [CREDITS.md](CREDI
 4. Updaten: in de app via **⚙ (rechtsboven) → Updates → Bijwerken** (de eerste keer vraagt Android
    of optijd apps mag installeren). Je gegevens blijven bewaard.
 
+## Installeren op een iPhone
+
+Gratis, maar niet via de App Store: je installeert optijd met **SideStore**. Volg de **[handleiding voor iPhone](docs/iphone.md)**
+([English](docs/iphone.en.md)). SideStore heb je ook daarna nodig: die vernieuwt optijd elke week, en dat kan automatisch.
+
+- **Met de handleiding** (iOS 26 of nieuwer): optijd zet je wekkers zelf.
+- **Zonder:** na 7 dagen opent optijd niet meer, en je zet je wekkers zelf in de app Klok.
+
 ## Lokaal bouwen
 
 ```sh
 export JAVA_HOME=~/.local/share/jdk/21 ANDROID_HOME=~/Android/Sdk
 ./gradlew test assembleRelease   # → app/build/outputs/apk/release/app-release.apk
 ```
+
+De iPhone-app bouwen kan alleen op een Mac: `cd iosApp && xcodegen && open optijd.xcodeproj`. GitHub doet het bij elke push
+([iphone.yml](.github/workflows/iphone.yml)) en bewaart plaatjes van de app in de simulator. Of de gedeelde code klopt voor
+iPhone zie je ook op Linux: `./gradlew :shared:compileKotlinIosArm64`.
 
 De ondertekensleutel staat in `.signing/` (niet in git). **Kwijt = updates niet meer mogelijk**
 zonder de app te verwijderen, dus bewaar een kopie.
@@ -50,7 +62,7 @@ van vrijwilligers. Zie [hun bronnen](https://transitous.org/sources/) (o.a. Open
 Autoroutes komen van [Valhalla](https://github.com/valhalla/valhalla) op de server van
 [FOSSGIS](https://www.fossgis.de/), gewone files uit de
 [filedata van Rijkswaterstaat](https://downloads.rijkswaterstaatdata.nl/filedata/) en werkzaamheden uit de
-[planning van NDW](https://opendata.ndw.nu/). `tools/jams.py` maakt van een jaar files `assets/jams.bin`;
+[planning van NDW](https://opendata.ndw.nu/). `tools/jams.py` maakt van een jaar files `shared/assets/jams.bin`;
 `tools/works.py` draait elke dag op GitHub en zet de werkzaamheden op de branch `data`.
 
 ## Privacy

@@ -45,5 +45,5 @@ class IosUpdater(http: Fetch, override val version: String) : Updater {
         }
     }
 
-    override fun update(release: Release) = open("sidestore://install?url=${enc(release.file)}") { if (!it) open(tr.guideUrl) }
+    override fun update(release: Release) = open("${(store ?: "SideStore").lowercase()}://install?url=${enc(release.file)}") { if (!it) open(tr.guideUrl) }
 }

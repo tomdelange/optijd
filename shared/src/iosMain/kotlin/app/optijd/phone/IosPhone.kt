@@ -60,6 +60,13 @@ import platform.UserNotifications.UNAuthorizationStatusNotDetermined
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.darwin.NSObject
 
+/** SideStore and AltStore give every app they install an address of its own, to find it again: "sidestore-app.optijd.…". */
+internal val store: String? by lazy {
+    val names = (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleURLTypes") as? List<*>).orEmpty()
+        .flatMap { (it as? Map<*, *>)?.get("CFBundleURLSchemes") as? List<*> ?: emptyList<Any>() }.map { it.toString() }
+    listOf("SideStore", "AltStore").find { s -> names.any { it.startsWith(s.lowercase() + "-") } }
+}
+
 internal fun open(url: String, done: (Boolean) -> Unit = {}) {
     val address = NSURL.URLWithString(url) ?: return done(false)
     UIApplication.sharedApplication.openURL(address, emptyMap<Any?, Any>(), done)
@@ -67,10 +74,7 @@ internal fun open(url: String, done: (Boolean) -> Unit = {}) {
 
 /** What the shared part of the app asks, answered by iOS. [folder] = where the files of the app are. */
 class IosPhone(private val folder: String, private val clock: AlarmClock) : Phone, AskingPhone {
-    /** SideStore and AltStore leave this mark in every app they install, to find it again. */
-    private val marked = (NSBundle.mainBundle.objectForInfoDictionaryKey("UTExportedTypeDeclarations") as? List<*>).orEmpty()
-        .any { (it as? Map<*, *>)?.get("UTTypeDescription") == "AltStore Installed App" }
-    override val iphone = IPhone(UIDevice.currentDevice.systemVersion, clock.there, marked)
+    override val iphone = IPhone(UIDevice.currentDevice.systemVersion, clock.there, store)
     override val alarms get() = clock.there && !clock.refused
     override val reminds = Reminds(shake = false, light = false, voice = false)
 

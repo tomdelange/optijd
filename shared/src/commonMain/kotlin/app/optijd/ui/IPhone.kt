@@ -49,8 +49,8 @@ fun IPhoneSteps(iphone: IPhone) {
     val ask = rememberAsk(Permit.ALARM) { if (it) looks.intValue++ else phone.openSettings(Permit.ALARM) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr.iphoneSteps, style = MaterialTheme.typography.bodyMedium)
-        Check(iphone.renewed, tr.viaSideStore, tr.viaSideStoreInfo)
-        Check(iphone.recent, tr.newerIos, tr.hasIos(iphone.system))
+        (iphone.store ?: "SideStore").let { Check(iphone.store != null, tr.viaStore(it), tr.renews(it)) }
+        Check(iphone.recent, tr.newerIos, if (iphone.recent) tr.hasIos(iphone.system) else tr.oldIos(iphone.system))
         if (iphone.recent) Check(may, tr.alarmsAllowed, tr.alarmsAllowedInfo) { QuietButton(ask) { Text(tr.allow) } }
         Text(tr.iphoneElse, style = MaterialTheme.typography.bodyMedium)
     }

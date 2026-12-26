@@ -78,9 +78,9 @@ class Reminds(val shake: Boolean, val light: Boolean, val voice: Boolean)
 
 /**
  * What makes the difference on an iPhone. [system]: "26.2". [recent]: iOS 26 or newer, from then on an app can set alarms.
- * [renewed]: installed by SideStore (or AltStore), which can renew the app every week; without that it stops opening.
+ * [store]: "SideStore" or "AltStore", which installed optijd and can renew it every week; null = neither, then it stops opening.
  */
-class IPhone(val system: String, val recent: Boolean, val renewed: Boolean)
+class IPhone(val system: String, val recent: Boolean, val store: String?)
 
 val LocalPhone = staticCompositionLocalOf<Phone> { error("no phone") }
 
