@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,6 +35,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -90,6 +94,8 @@ fun PlanList(
     val c = MaterialTheme.colorScheme
     val s = LocalStyle.current
     val timeWidth = timeWidth()
+    val narrow = narrow()
+    val arrow = if (narrow) 28.dp else 36.dp
     var open by remember { mutableStateOf<Long?>(null) }
     val second = if (s == null || underway(plan)) null else secondGuest(plan.items) // on your way: that is where you are now, in ListTop
     Column {
@@ -139,8 +145,10 @@ fun PlanList(
                             Spacer(Modifier.weight(1f).height(20.dp).leader { 0f.takeIf { !arrows } })
                             if (arrows) {
                                 val of = if (i == bus) "${item.label}: " else ""
-                                IconTap({ before?.invoke() }, Modifier.size(36.dp), enabled = before != null) { Icon(Ic.Left, of + tr.earlierTrip) }
-                                IconTap({ after?.invoke() }, Modifier.size(36.dp), enabled = after != null) { Icon(Ic.Right, of + tr.laterTrip) }
+                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (narrow) arrow else LocalMinimumInteractiveComponentSize.current) {
+                                    IconTap({ before?.invoke() }, Modifier.size(arrow, 36.dp), enabled = before != null) { Icon(Ic.Left, of + tr.earlierTrip) }
+                                    IconTap({ after?.invoke() }, Modifier.size(arrow, 36.dp), enabled = after != null) { Icon(Ic.Right, of + tr.laterTrip) }
+                                }
                             }
                         } else {
                             var end by remember { mutableFloatStateOf(0f) } // where the name (or its bell) stops
@@ -226,7 +234,11 @@ private fun underway(plan: Plan): Boolean {
 
 /** How wide the times are; a wide letter needs more. */
 @Composable
-private fun timeWidth() = LocalStyle.current?.timeWidth ?: 60.dp
+private fun timeWidth() = LocalStyle.current?.run { if (narrow()) timeWidth - 10.dp else timeWidth } ?: 60.dp
+
+/** A small phone: everything on the line of the train a little closer, or "26 min" does not fit. */
+@Composable
+private fun narrow() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 380.dp
 
 /** What a look draws between the name of a step and its minutes; [from] = where the name ends, null = nothing. */
 @Composable

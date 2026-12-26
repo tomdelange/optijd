@@ -59,7 +59,7 @@ Staat er weer **7 DAYS**, dan werkt het. Uitgebreider staat het in de
 
 2. Open de bron **optijd** en tik op **Free**.
 3. Open optijd en tik bij *Wekkers toegestaan* op **Toestaan**.
-4. Test het: **⚙ → Wekker testen**. Vergrendel je iPhone; na 10 seconden gaat de wekker af.
+4. Test het: **⚙ → Wekker → Test over 10 sec**. Vergrendel je iPhone; na 10 seconden gaat de wekker af.
 
 Nieuwe versies zie je in SideStore bij **My Apps**, en in optijd bij **⚙ → Updates**.
 

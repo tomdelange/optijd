@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/xcode
+        id: xcode
 
       - name: Build
         run: |
@@ -31,6 +32,14 @@ jobs:
           mkdir -p build/Payload
           cp -R build/xcode/Build/Products/Release-iphoneos/optijd.app build/Payload/
           cd build && zip -qry optijd.ipa Payload && ls -l optijd.ipa # not signed: SideStore does that with your own Apple Account
+      - uses: actions/cache/save@v6
+        if: steps.xcode.outputs.kept != 'true'
+        with:
+          path: |
+            ~/.konan
+            .gradle
+            shared/build
+          key: ${{ steps.xcode.outputs.key }}
       - uses: actions/upload-artifact@v7
         with: { name: optijd.ipa, path: build/optijd.ipa, archive: false }
 
@@ -60,6 +69,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/xcode
+        id: xcode
         with: { xcode: '${{ matrix.xcode }}' }
 
       - name: Build
@@ -68,12 +78,20 @@ jobs:
           xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, a in json.load(sys.stdin)["devices"].items() if r.endswith("${{ matrix.ios }}".replace(".", "-")) for d in a if d["name"] == "${{ matrix.phone }}"))')"
           xcodebuild build-for-testing -quiet -project iosApp/optijd.xcodeproj -scheme optijd -configuration Debug -destination "$TO" \
             -derivedDataPath build/xcode MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - uses: actions/cache/save@v6
+        if: steps.xcode.outputs.kept != 'true'
+        with:
+          path: |
+            ~/.konan
+            .gradle
+            shared/build
+          key: ${{ steps.xcode.outputs.key }}
 
       - name: Example plan for tomorrow, in an app as SideStore leaves it
         run: |
           APP=build/xcode/Build/Products/Debug-iphonesimulator/optijd.app
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes": ["sidestore-app.optijd"]}]' "$APP/Info.plist"
-          codesign -f -s - "$APP"
+          codesign -f -s - --entitlements iosApp/Tests/Team.entitlements "$APP"
           xcrun simctl bootstatus booted
           xcrun simctl install booted "$APP"
           DATA="$(xcrun simctl get_app_container booted app.optijd data)/Library/Application Support"
@@ -88,6 +106,11 @@ jobs:
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path build/screens.xcresult --output-path build/screens
+      - name: What iOS says about the alarm
+        if: failure()
+        run: |
+          xcrun simctl spawn booted log show --last 8m --info --style compact \
+            --predicate 'process == "optijd" OR process == "linkd" OR eventMessage CONTAINS "app.optijd"' > build/screens/log.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'screens-${{ matrix.ios }}', path: build/screens }

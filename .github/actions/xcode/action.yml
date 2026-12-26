@@ -1,19 +1,28 @@
 name: Xcode project
-description: Java for Gradle, the Kotlin compiler from the cache, the Xcode project, and the version in $VERSION
+description: Java for Gradle, what Kotlin compiled before from the cache, the Xcode project, and the version in $VERSION
 inputs:
   xcode:
     description: Another Xcode than the standard one of the machine
+outputs:
+  key: { description: Under which name to keep what Kotlin compiled, value: '${{ steps.kotlin.outputs.cache-primary-key }}' }
+  kept: { description: "'true' = it is there already", value: '${{ steps.kotlin.outputs.cache-hit }}' }
 runs:
   using: composite
   steps:
     - uses: actions/setup-java@v6
       with: { distribution: temurin, java-version: 21 }
     - uses: gradle/actions/setup-gradle@v6
-    - uses: actions/cache@v6
+    # Kotlin takes 20 minutes of the 25, so that is only done again when the shared code changed. One for each job: the simulator needs
+    # everything compiled in another way than the real iPhone. The job keeps it right after building, also when a test fails later.
+    - uses: actions/cache/restore@v6
+      id: kotlin
       with:
-        path: ~/.konan
-        # One for each job: the simulator needs the libraries compiled in another way than the real iPhone, and that takes the longest.
-        key: konan-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        path: |
+          ~/.konan
+          .gradle
+          shared/build
+        key: kotlin-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gradle/**', '*.kts', 'gradle.properties') }}-${{ hashFiles('shared/**') }}
+        restore-keys: kotlin-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gradle/**', '*.kts', 'gradle.properties') }}-
     - shell: bash
       run: |
         [ -z "${{ inputs.xcode }}" ] || echo "DEVELOPER_DIR=/Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer" >> "$GITHUB_ENV"

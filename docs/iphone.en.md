@@ -59,7 +59,7 @@ If it says **7 DAYS** again, it works. There is more detail in
 
 2. Open the source **optijd** and tap **Free**.
 3. Open optijd and tap **Allow** next to *Alarms allowed*.
-4. Test it: **⚙ → Test alarm**. Lock your iPhone; the alarm rings after 10 seconds.
+4. Test it: **⚙ → Alarm → Test in 10 sec**. Lock your iPhone; the alarm rings after 10 seconds.
 
 New versions show up in SideStore under **My Apps**, and in optijd under **⚙ → Updates**.
 
