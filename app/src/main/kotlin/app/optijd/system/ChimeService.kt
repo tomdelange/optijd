@@ -23,7 +23,8 @@ import app.optijd.MainActivity
 import app.optijd.OptijdApp
 import app.optijd.R
 import app.optijd.lang.tr
-import java.time.LocalDateTime
+import app.optijd.phone.Sounding
+import app.optijd.time.clock
 import kotlin.coroutines.resume
 import kotlin.math.pow
 import kotlin.time.Duration.Companion.seconds
@@ -37,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDateTime
 
 private const val CHANNEL = "seintje"
 
@@ -86,7 +88,7 @@ class ChimeService : Service() {
         try {
             if (how.sound) withTimeoutOrNull(8.seconds) { // some sounds go on and on
                 val own = Uri.parse("android.resource://$packageName/${R.raw.seintje}")
-                play(volume) { setDataSource(this@ChimeService, Sounding.REMINDER.chosen(this@ChimeService)?.let(Uri::fromFile) ?: own) }
+                play(volume) { setDataSource(this@ChimeService, Sounds(Sounding.REMINDER).chosen(this@ChimeService)?.let(Uri::fromFile) ?: own) }
             }
             voice?.await()?.let { file -> play(volume) { setDataSource(file.path) } }
         } finally {
@@ -179,7 +181,7 @@ class ChimeService : Service() {
         /** [wait]: 5 seconds first, to try it with the screen off. */
         fun start(context: Context, at: LocalDateTime, step: String, about: String, wait: Boolean = false) {
             context.startForegroundService(
-                Intent(context, ChimeService::class.java).putExtra(AT, at.format(clock)).putExtra(STEP, step).putExtra(ABOUT, about).putExtra(WAIT, wait),
+                Intent(context, ChimeService::class.java).putExtra(AT, at.clock()).putExtra(STEP, step).putExtra(ABOUT, about).putExtra(WAIT, wait),
             )
         }
     }

@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 // Signing: CI passes OPTIJD_* env vars; locally .signing/keystore.properties (gitignored) is used.
@@ -52,14 +51,15 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    sourceSets["main"].assets.directories += "../shared/assets" // photos, letters and drawings; the iPhone app has the same files
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
-    implementation(libs.serialization.json)
-    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.datetime)
     testImplementation(libs.junit)
 }

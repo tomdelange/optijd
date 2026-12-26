@@ -9,10 +9,13 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.core.content.IntentCompat
 import app.optijd.OptijdApp
+import app.optijd.data.Http
 import app.optijd.data.Release
 import app.optijd.data.Releases
 import app.optijd.data.isNewer
 import app.optijd.lang.tr
+import app.optijd.phone.UpdateState
+import app.optijd.phone.Updater
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,35 +28,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the Updates part of Instellingen shows. */
-sealed interface UpdateState {
-    data object Idle : UpdateState
-    data object Checking : UpdateState
-    data object UpToDate : UpdateState
-    data class Available(val release: Release) : UpdateState
-    data class Downloading(val release: Release, val progress: Float) : UpdateState
-    data class Installing(val release: Release) : UpdateState
-    data class Failed(val message: String, val release: Release?) : UpdateState
-}
-
 /**
  * Updates optijd from GitHub Releases: check → download the APK → hand it to Android's installer.
  * The first time Android asks you to confirm (and to allow "installeren van onbekende apps");
  * after that it may install without asking. Android closes the app when the update is in.
  */
-class Updater(private val app: Application, private val releases: Releases, val version: String) {
+class AndroidUpdater(private val app: Application, private val http: Http, override val version: String) : Updater {
+    private val releases = Releases(http, ".apk")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val file = File(app.cacheDir, "optijd-update.apk")
     private val mutable = MutableStateFlow<UpdateState>(UpdateState.Idle)
-    val state: StateFlow<UpdateState> = mutable.asStateFlow()
+    override val state: StateFlow<UpdateState> = mutable.asStateFlow()
     private var job: Job? = null
 
     init {
         scope.launch(Dispatchers.IO) { file.delete() } // left over from the last update
     }
 
-    /** Look for a newer version. [quiet] = the daily check: no "busy" and no error on screen. */
-    fun check(quiet: Boolean = false) {
+    override fun check(quiet: Boolean) {
         if (job?.isActive == true) return
         job = scope.launch {
             val before = state.value
@@ -73,15 +65,14 @@ class Updater(private val app: Application, private val releases: Releases, val 
         }
     }
 
-    /** May optijd install apps? (Android: Instellingen → Apps → Installeren van onbekende apps.) */
-    val canInstall get() = app.packageManager.canRequestPackageInstalls()
+    override val canInstall get() = app.packageManager.canRequestPackageInstalls()
 
-    fun update(release: Release) {
+    override fun update(release: Release) {
         if (job?.isActive == true) return
         job = scope.launch {
             try {
                 mutable.value = UpdateState.Downloading(release, 0f)
-                releases.download(release, file) { mutable.value = UpdateState.Downloading(release, it) }
+                http.download(release.file, file) { mutable.value = UpdateState.Downloading(release, it) }
                 mutable.value = UpdateState.Installing(release)
                 withContext(Dispatchers.IO) { install() }
             } catch (e: CancellationException) {

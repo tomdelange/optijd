@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "optijd"
 include(":app")
+include(":shared")

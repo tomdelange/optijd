@@ -10,51 +10,28 @@ import android.os.Build
 import app.optijd.MainActivity
 import app.optijd.OptijdApp
 import app.optijd.data.AlarmStore
-import app.optijd.engine.alarmNews
-import app.optijd.engine.awake
-import app.optijd.engine.belongsTo
 import app.optijd.engine.chimed
-import app.optijd.engine.chimes
 import app.optijd.engine.clean
-import app.optijd.engine.compute
 import app.optijd.engine.due
 import app.optijd.engine.dueChime
-import app.optijd.engine.earlier
-import app.optijd.engine.follow
 import app.optijd.engine.next
 import app.optijd.engine.nextChimes
 import app.optijd.engine.rang
-import app.optijd.engine.rings
-import app.optijd.engine.with
-import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
-import app.optijd.model.PlanInput
-import app.optijd.model.Ring
-import app.optijd.model.Template
-import java.time.LocalDateTime
-import java.time.ZoneId
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-
-/** What rings now: [ring] of the list [set]; [more] = extra alarms of the same step that still come. */
-data class Ringing(val set: AlarmSet, val ring: Ring, val more: List<LocalDateTime>)
+import app.optijd.phone.Ringer
+import app.optijd.phone.Ringing
+import app.optijd.time.at
+import app.optijd.time.clock
+import app.optijd.time.now
+import app.optijd.time.plusSeconds
+import kotlinx.datetime.LocalDateTime
 
 /**
  * optijd's own alarm clock. The alarms are in [store], and Android knows them too. They go off as real alarms: on the
  * minute, also when the phone sleeps, with the clock icon at the top of the screen. Between the alarms it gives a chime when a
  * step starts, if [wantChimes] (a setting, so not before you unlock the phone).
  */
-class Ringer(private val app: Application, private val store: AlarmStore, private val wantChimes: () -> Boolean) {
-    val alarms = store.data
-    private val now = MutableStateFlow<Ringing?>(null)
-    val ringing: StateFlow<Ringing?> = now.asStateFlow()
-
-    private fun change(f: (List<AlarmSet>) -> List<AlarmSet>) {
-        store.update { f(it).clean(LocalDateTime.now()) }
-        schedule()
-    }
-
+class AndroidRinger(private val app: Application, store: AlarmStore, private val wantChimes: () -> Boolean) : Ringer(store) {
     /** Something went off. Android knows the rest already, so that is left alone; only when there were too many to set. */
     private fun passed(f: (List<AlarmSet>) -> List<AlarmSet>) {
         val time = LocalDateTime.now()
@@ -62,49 +39,11 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         if (maxOf(alarms.value.next(time).size, alarms.value.nextChimes(time).size) >= MOST) schedule()
     }
 
-    fun switchOn(set: AlarmSet) = change { it.with(set) }
-    fun switchOff(set: AlarmSet) = change { all -> all.filterNot { it.same(set) } }
-
-    private fun AlarmSet.same(o: AlarmSet) = destId == o.destId && arriveBy == o.arriveBy
-
-    /** You changed the list from [before] to [after]: its alarms follow. */
-    fun listChanged(before: PlanInput?, after: PlanInput?) {
-        if (after == null || before == after) return
-        val set = alarms.value.find { it.belongsTo(after) } ?: return
-        val plan = after.compute() ?: return
-        if (before?.key == after.key && before.compute()?.let { it.rings() + it.chimes() } == plan.rings() + plan.chimes()) return
-        change { all -> all.map { if (it.same(set)) it.follow(after, plan, LocalDateTime.now()) else it } }
-    }
-
-    /**
-     * Routines changed from [before] to [after]: the alarms of other lists made with them follow too. Those of the list on the
-     * screen, [shown], do that by [listChanged].
-     */
-    fun routinesChanged(before: List<Template>, after: List<Template>, shown: PlanInput?) {
-        if (before === after) return
-        val changed = before.mapNotNull { old -> after.find { it.id == old.id && it.steps != old.steps }?.let { old to it } }.ifEmpty { return }
-        val time = LocalDateTime.now()
-        change { all -> all.map { set -> if (shown != null && set.belongsTo(shown)) set else changed.fold(set) { s, (old, new) -> s.follow(old, new, time) } } }
-    }
-
-    /** The list as the shown one says: after "Meeschuiven". */
-    fun follow(list: PlanInput) = listChanged(null, list)
-
-    /** The train of [list] changed by itself: alarms only get earlier. Returns what to tell about it, or "". */
-    fun trainChanged(list: PlanInput?): String {
-        val old = alarms.value.find { list != null && it.belongsTo(list) } ?: return ""
-        val plan = list?.compute() ?: return ""
-        val time = LocalDateTime.now()
-        val new = old.earlier(plan, time)
-        if (new != old) change { all -> all.map { if (it.same(old)) it.earlier(plan, time) else it } }
-        return alarmNews(old, new, plan, time)
-    }
-
     /**
      * Tells Android about every alarm and chime that is still to come. All of them at once: the extra alarms must not depend on
      * whether optijd may set a new one from the background, while the first is ringing.
      */
-    fun schedule() {
+    override fun schedule() {
         val manager = app.getSystemService(AlarmManager::class.java) ?: return
         val time = LocalDateTime.now()
         val exact = mayRing(app)
@@ -124,7 +63,7 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
     private fun AlarmManager.fill(what: String, times: List<LocalDateTime>, set: AlarmManager.(Long, PendingIntent) -> Unit) {
         for (i in 0 until MOST) {
             val at = times.getOrNull(i)
-            if (at != null) intent(what, i, PendingIntent.FLAG_UPDATE_CURRENT)?.let { set(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), it) }
+            if (at != null) intent(what, i, PendingIntent.FLAG_UPDATE_CURRENT)?.let { set(at.at().toEpochMilliseconds(), it) }
             else intent(what, i, PendingIntent.FLAG_NO_CREATE)?.let { cancel(it); it.cancel() } ?: break // no gaps, so this was the last
         }
     }
@@ -137,7 +76,7 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         val time = LocalDateTime.now().plusSeconds(1)
         val due = alarms.value.dueChime(time)?.takeIf { now.value == null && wantChimes() }
         passed { it.chimed(time) }
-        due?.let { (set, step) -> ChimeService.start(app, step.at, step.label, "${set.dest} · ${set.arriveBy.format(clock)}") }
+        due?.let { (set, step) -> ChimeService.start(app, step.at, step.label, "${set.dest} · ${set.arriveBy.clock()}") }
     }
 
     /** Android's alarm went off: ring if something is due, and get the next one ready. */
@@ -149,26 +88,12 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         app.startForegroundService(Intent(app, RingService::class.java))
     }
 
-    /** Stop this one. With [awake] the extra alarms of this step don't ring either. */
-    fun stop(awake: Boolean = false) {
-        val r = now.value ?: return
-        now.value = null // the sound and the screen follow
-        if (awake) change { it.awake(r.set, r.ring.step) }
-    }
-
     /** [r] rang long enough. Not when the next alarm has just taken over. */
     internal fun timeUp(r: Ringing) {
         if (now.value == r) stop()
     }
 
-    /** Try it: rings in 10 seconds, with one extra alarm a minute later. */
-    fun test() {
-        val at = LocalDateTime.now().plusSeconds(10)
-        switchOn(AlarmSet(TEST, tr.exampleAlarm, at.plusMinutes(2), listOf(Ring(at, tr.test, 0), Ring(at.plusMinutes(1), tr.test, 0, 1))))
-    }
-
     companion object {
-        const val TEST = -2L
         const val RING = "app.optijd.RING"
         const val CHIME = "app.optijd.CHIME"
 
@@ -185,8 +110,8 @@ class RingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ringer = (context.applicationContext as OptijdApp).ringer
         when (intent.action) {
-            Ringer.RING -> ringer.goOff()
-            Ringer.CHIME -> ringer.chime()
+            AndroidRinger.RING -> ringer.goOff()
+            AndroidRinger.CHIME -> ringer.chime()
             else -> ringer.schedule()
         }
     }

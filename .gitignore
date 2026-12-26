@@ -1,5 +1,6 @@
 # Build output
 build/
+iosApp/*.xcodeproj/
 .gradle/
 .kotlin/
 *.apk

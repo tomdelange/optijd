@@ -1,0 +1,4 @@
+"NSAlarmKitUsageDescription" = "optijd pone las alarmas de tu plan, aunque la app esté cerrada.";
+"NSLocationWhenInUseUsageDescription" = "optijd planifica tu viaje desde donde estás. Tu ubicación solo se envía al planificador de rutas.";
+"NSCalendarsFullAccessUsageDescription" = "optijd muestra tus eventos como destinos. Se quedan en tu iPhone.";
+"NSCalendarsUsageDescription" = "optijd muestra tus eventos como destinos. Se quedan en tu iPhone.";

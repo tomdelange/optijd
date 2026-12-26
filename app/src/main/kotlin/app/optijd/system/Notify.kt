@@ -1,6 +1,5 @@
 package app.optijd.system
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,14 +13,13 @@ import android.provider.Settings
 import app.optijd.MainActivity
 import app.optijd.R
 import app.optijd.lang.tr
+import app.optijd.phone.Permit
+import app.optijd.ui.names
 
 private const val CHANNEL = "vertraging"
 
-/** Android 13+ asks you; before that it is always allowed (unless you switched it off). */
-val notifyPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
-
 fun mayNotify(context: Context): Boolean =
-    (notifyPermission == null || context.checkSelfPermission(notifyPermission) == PackageManager.PERMISSION_GRANTED) &&
+    Permit.NOTIFY.names.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } &&
         context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
 
 /** One notification: new news replaces the old. A tap opens the list. */

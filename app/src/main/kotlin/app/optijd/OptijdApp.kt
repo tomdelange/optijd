@@ -5,46 +5,48 @@ import android.content.res.Configuration
 import android.os.UserManager
 import app.optijd.data.AlarmStore
 import app.optijd.data.Car
+import app.optijd.data.Files
 import app.optijd.data.Http
 import app.optijd.data.Places
-import app.optijd.data.Releases
 import app.optijd.data.Roadworks
 import app.optijd.data.Store
 import app.optijd.data.Transitous
 import app.optijd.engine.Maker
-import app.optijd.system.Keeper
+import app.optijd.system.AndroidKeeper
+import app.optijd.system.AndroidPhone
 import app.optijd.system.Languages
-import app.optijd.system.Ringer
-import app.optijd.system.Updater
-import java.io.File
+import app.optijd.system.AndroidRinger
+import app.optijd.system.AndroidUpdater
 
 /** App-wide singletons; small enough that no DI framework is needed. */
 class OptijdApp : Application() {
-    val store by lazy { Store(File(filesDir, "optijd.json")) }
+    val store by lazy { Store("$filesDir/optijd.json") }
     val version: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "dev" }
 
     /** One client for all servers. Transitous asks every app to say who it is and where to find it. */
     private val http by lazy { Http("optijd/$version (+https://github.com/tomdelange/optijd)") }
     val transitous by lazy { Transitous(http) }
     val car by lazy {
-        val works = Roadworks(File(cacheDir, "works.txt.gz"), { http.download(Roadworks.URL, it) {} })
-        Car(http, works, { assets.open("jams.bin") })
+        Car(http, Roadworks("$cacheDir/works.txt.gz", { http.load(Roadworks.URL) }), { Files.asset("jams.bin") })
     }
     val maker by lazy { Maker(transitous, car) }
 
     /** In the part of the storage that is open before you unlock the phone. */
+    val openFolder: String by lazy { createDeviceProtectedStorageContext().filesDir.path }
     val ringer by lazy {
-        Ringer(this, AlarmStore(File(createDeviceProtectedStorageContext().filesDir, "wekkers.json"))) {
+        AndroidRinger(this, AlarmStore("$openFolder/wekkers.json")) {
             // The settings can only be read once the phone is unlocked.
             getSystemService(UserManager::class.java).isUserUnlocked && store.data.value.settings.chime.on
         }
     }
-    val keeper by lazy { Keeper(this, store, transitous, maker, ringer) }
+    val keeper by lazy { AndroidKeeper(this, store, transitous, maker, ringer, AndroidPhone(this)) }
     val places by lazy { Places(http, transitous) }
-    val updater by lazy { Updater(this, Releases(http), version) }
+    val updater by lazy { AndroidUpdater(this, http, version) }
 
     override fun onCreate() {
         super.onCreate()
+        app.optijd.ui.look.assets = assets
+        Files.assets = { name -> assets.open(name).use { it.readBytes() } }
         Languages.refresh(this)
     }
 

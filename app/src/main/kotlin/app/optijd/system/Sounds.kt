@@ -8,6 +8,8 @@ import android.media.RingtoneManager
 import android.net.Uri
 import app.optijd.R
 import app.optijd.data.Tone
+import app.optijd.phone.Listen
+import app.optijd.phone.Sounding
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -16,10 +18,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What makes a sound: the alarm, or the reminder of a step. Each with its own list of sounds that come with the phone. */
-enum class Sounding(val type: Int, val usage: Int, private val file: String) {
-    ALARM(RingtoneManager.TYPE_ALARM, AudioAttributes.USAGE_ALARM, "wekker.geluid"),
-    REMINDER(RingtoneManager.TYPE_NOTIFICATION, AudioAttributes.USAGE_NOTIFICATION, "herinnering.geluid");
+/** The sounds of the phone for the alarm or for the reminder of a step. */
+class Sounds(private val what: Sounding) {
+    val type = if (what == Sounding.ALARM) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_NOTIFICATION
+    val usage = if (what == Sounding.ALARM) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION
+    private val file = if (what == Sounding.ALARM) "wekker.geluid" else "herinnering.geluid"
 
     /**
      * A copy of the chosen sound, or null for the standard one. In the storage that is open before you unlock the phone: when
@@ -55,7 +58,7 @@ enum class Sounding(val type: Int, val usage: Int, private val file: String) {
                         add(Tone(manager.getRingtoneUri(c.position).toString(), name))
                     }
                 }
-            }.distinctBy { it.name }.let { all -> if (this@Sounding == REMINDER) short(all.map { it to length(context, it) }) else all }.sortedBy { it.name.lowercase() }
+            }.distinctBy { it.name }.let { all -> if (what == Sounding.REMINDER) short(all.map { it to length(context, it) }) else all }.sortedBy { it.name.lowercase() }
         } catch (_: Exception) { // some phones have their own way of keeping sounds
             emptyList()
         }
@@ -86,19 +89,19 @@ internal fun short(all: List<Pair<Tone, Long>>): List<Tone> {
 }
 
 /** Lets you hear a sound once while you choose. */
-class Listen(private val context: Context, private val what: Sounding) {
+class AndroidListen(private val context: Context, private val what: Sounding) : Listen {
     private var player: MediaPlayer? = null
 
-    fun play(tone: Tone?) {
+    override fun play(tone: Tone?) {
         stop()
         val uri = when {
             tone != null -> Uri.parse(tone.uri)
-            what == Sounding.ALARM -> RingtoneManager.getActualDefaultRingtoneUri(context, what.type) ?: return
+            what == Sounding.ALARM -> RingtoneManager.getActualDefaultRingtoneUri(context, Sounds(what).type) ?: return
             else -> Uri.parse("android.resource://${context.packageName}/${R.raw.seintje}")
         }
         val p = MediaPlayer()
         try {
-            p.setAudioAttributes(AudioAttributes.Builder().setUsage(what.usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            p.setAudioAttributes(AudioAttributes.Builder().setUsage(Sounds(what).usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             p.setDataSource(context, uri)
             p.setOnPreparedListener { it.start() }
             p.prepareAsync()
@@ -108,7 +111,7 @@ class Listen(private val context: Context, private val what: Sounding) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         player?.release()
         player = null
     }

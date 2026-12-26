@@ -1,0 +1,4 @@
+"NSAlarmKitUsageDescription" = "optijd zet de wekkers van je planning, ook als de app dicht is.";
+"NSLocationWhenInUseUsageDescription" = "optijd plant je reis vanaf waar je bent. Je locatie gaat alleen naar de routeplanner.";
+"NSCalendarsFullAccessUsageDescription" = "optijd toont je afspraken als bestemming. Ze blijven op je iPhone.";
+"NSCalendarsUsageDescription" = "optijd toont je afspraken als bestemming. Ze blijven op je iPhone.";
