@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 430" font-family="system-ui, sans-serif" role="img" aria-label="Dagen dat optijd nog opent">
+<rect width="860" height="430" rx="16" fill="#FFFFFF"/>
+<text x="60" y="42" font-size="20" font-weight="700" fill="#1B1B1F">Dagen dat optijd nog opent</text>
+<text x="60" y="104" font-size="16" font-weight="600" fill="#1B1B1F">SideStore vernieuwt elke 5 dagen</text>
+<path d="M60 216 v-73 q0 -4 4 -4 h32 q4 0 4 4 v73 z" fill="#1F4FD1"/>
+<text x="80" y="134" font-size="13" text-anchor="middle" fill="#1B1B1F">7</text>
+<path d="M112 216 v-62 q0 -4 4 -4 h32 q4 0 4 4 v62 z" fill="#1F4FD1"/>
+<text x="132" y="145" font-size="13" text-anchor="middle" fill="#1B1B1F">6</text>
+<path d="M164 216 v-51 q0 -4 4 -4 h32 q4 0 4 4 v51 z" fill="#1F4FD1"/>
+<text x="184" y="156" font-size="13" text-anchor="middle" fill="#1B1B1F">5</text>
+<path d="M216 216 v-40 q0 -4 4 -4 h32 q4 0 4 4 v40 z" fill="#1F4FD1"/>
+<text x="236" y="167" font-size="13" text-anchor="middle" fill="#1B1B1F">4</text>
+<path d="M268 216 v-29 q0 -4 4 -4 h32 q4 0 4 4 v29 z" fill="#1F4FD1"/>
+<text x="288" y="178" font-size="13" text-anchor="middle" fill="#1B1B1F">3</text>
+<path d="M320 216 v-73 q0 -4 4 -4 h32 q4 0 4 4 v73 z" fill="#1F4FD1"/>
+<text x="340" y="134" font-size="13" text-anchor="middle" fill="#1B1B1F">7</text>
+<text x="340" y="234" font-size="12" text-anchor="middle" fill="#1F4FD1">↻ vernieuwd</text>
+<path d="M372 216 v-62 q0 -4 4 -4 h32 q4 0 4 4 v62 z" fill="#1F4FD1"/>
+<text x="392" y="145" font-size="13" text-anchor="middle" fill="#1B1B1F">6</text>
+<path d="M424 216 v-51 q0 -4 4 -4 h32 q4 0 4 4 v51 z" fill="#1F4FD1"/>
+<text x="444" y="156" font-size="13" text-anchor="middle" fill="#1B1B1F">5</text>
+<path d="M476 216 v-40 q0 -4 4 -4 h32 q4 0 4 4 v40 z" fill="#1F4FD1"/>
+<text x="496" y="167" font-size="13" text-anchor="middle" fill="#1B1B1F">4</text>
+<path d="M528 216 v-29 q0 -4 4 -4 h32 q4 0 4 4 v29 z" fill="#1F4FD1"/>
+<text x="548" y="178" font-size="13" text-anchor="middle" fill="#1B1B1F">3</text>
+<path d="M580 216 v-73 q0 -4 4 -4 h32 q4 0 4 4 v73 z" fill="#1F4FD1"/>
+<text x="600" y="134" font-size="13" text-anchor="middle" fill="#1B1B1F">7</text>
+<text x="600" y="234" font-size="12" text-anchor="middle" fill="#1F4FD1">↻ vernieuwd</text>
+<path d="M632 216 v-62 q0 -4 4 -4 h32 q4 0 4 4 v62 z" fill="#1F4FD1"/>
+<text x="652" y="145" font-size="13" text-anchor="middle" fill="#1B1B1F">6</text>
+<path d="M684 216 v-51 q0 -4 4 -4 h32 q4 0 4 4 v51 z" fill="#1F4FD1"/>
+<text x="704" y="156" font-size="13" text-anchor="middle" fill="#1B1B1F">5</text>
+<path d="M736 216 v-40 q0 -4 4 -4 h32 q4 0 4 4 v40 z" fill="#1F4FD1"/>
+<text x="756" y="167" font-size="13" text-anchor="middle" fill="#1B1B1F">4</text>
+<path d="M52 216 H788" stroke="#D9DAE0"/>
+<text x="60" y="272" font-size="16" font-weight="600" fill="#1B1B1F">Nooit vernieuwd</text>
+<path d="M60 384 v-73 q0 -4 4 -4 h32 q4 0 4 4 v73 z" fill="#8E9BC4"/>
+<text x="80" y="302" font-size="13" text-anchor="middle" fill="#1B1B1F">7</text>
+<path d="M112 384 v-62 q0 -4 4 -4 h32 q4 0 4 4 v62 z" fill="#8E9BC4"/>
+<text x="132" y="313" font-size="13" text-anchor="middle" fill="#1B1B1F">6</text>
+<path d="M164 384 v-51 q0 -4 4 -4 h32 q4 0 4 4 v51 z" fill="#8E9BC4"/>
+<text x="184" y="324" font-size="13" text-anchor="middle" fill="#1B1B1F">5</text>
+<path d="M216 384 v-40 q0 -4 4 -4 h32 q4 0 4 4 v40 z" fill="#8E9BC4"/>
+<text x="236" y="335" font-size="13" text-anchor="middle" fill="#1B1B1F">4</text>
+<path d="M268 384 v-29 q0 -4 4 -4 h32 q4 0 4 4 v29 z" fill="#8E9BC4"/>
+<text x="288" y="346" font-size="13" text-anchor="middle" fill="#1B1B1F">3</text>
+<path d="M320 384 v-18 q0 -4 4 -4 h32 q4 0 4 4 v18 z" fill="#8E9BC4"/>
+<text x="340" y="357" font-size="13" text-anchor="middle" fill="#1B1B1F">2</text>
+<path d="M372 384 v-7 q0 -4 4 -4 h32 q4 0 4 4 v7 z" fill="#8E9BC4"/>
+<text x="392" y="368" font-size="13" text-anchor="middle" fill="#1B1B1F">1</text>
+<path d="M437 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M489 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M541 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M593 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M645 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M697 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M749 364 l14 14 m0 -14 l-14 14" stroke="#B3261E" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M52 384 H788" stroke="#D9DAE0"/>
+<text x="600.0" y="344" font-size="14" text-anchor="middle" fill="#B3261E">optijd opent niet meer</text>
+<text x="80" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">dag 1</text>
+<text x="132" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">2</text>
+<text x="184" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">3</text>
+<text x="236" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">4</text>
+<text x="288" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">5</text>
+<text x="340" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">6</text>
+<text x="392" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">7</text>
+<text x="444" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">8</text>
+<text x="496" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">9</text>
+<text x="548" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">10</text>
+<text x="600" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">11</text>
+<text x="652" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">12</text>
+<text x="704" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">13</text>
+<text x="756" y="412" font-size="12" text-anchor="middle" fill="#5B5E66">14</text>
+</svg>

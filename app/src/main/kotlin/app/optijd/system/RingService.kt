@@ -26,8 +26,10 @@ import app.optijd.OptijdApp
 import app.optijd.R
 import app.optijd.RingActivity
 import app.optijd.lang.tr
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import app.optijd.phone.Ringing
+import app.optijd.phone.Sounding
+import app.optijd.phone.about
+import app.optijd.time.clock
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +42,6 @@ private const val CHANNEL = "wekker"
 
 /** Nobody there: it stops by itself after this long. The extra alarms still come. */
 private val MAX = 10.minutes
-
-internal val clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-/** "07:20 en 07:30" */
-fun List<LocalDateTime>.clocks() = tr.and(map { it.format(clock) }.distinct())
 
 /** Makes the sound, shakes and shows the alarm screen, until [Ringer.ringing] is null. A service, so Android lets it go on. */
 class RingService : Service() {
@@ -90,7 +87,7 @@ class RingService : Service() {
 
     /** The sound you chose, else the alarm sound of Android, or another one when that can't be read (say a file on a locked phone). */
     private fun sounds() = listOfNotNull(
-        Sounding.ALARM.chosen(this)?.let(Uri::fromFile),
+        Sounds(Sounding.ALARM).chosen(this)?.let(Uri::fromFile),
         RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM), Settings.System.DEFAULT_ALARM_ALERT_URI, Settings.System.DEFAULT_RINGTONE_URI,
     )
 
@@ -132,7 +129,7 @@ class RingService : Service() {
         val screen = PendingIntent.getActivity(
             this, 2, Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        b.setContentTitle("${r.ring.at.format(clock)} · ${r.ring.label}").setContentText(r.about())
+        b.setContentTitle("${r.ring.at.clock()} · ${r.ring.label}").setContentText(r.about())
             .setContentIntent(screen).setFullScreenIntent(screen, true)
             .setDeleteIntent(action(SHOW)) // swiped away by accident: it still rings, so it comes back
             .addAction(button(tr.stop, STOP))
@@ -163,6 +160,3 @@ class RingService : Service() {
         const val SHOW = "toon"
     }
 }
-
-/** "School · 09:00" */
-fun Ringing.about() = if (set.destId == Ringer.TEST) set.dest else "${set.dest} · ${set.arriveBy.format(clock)}"

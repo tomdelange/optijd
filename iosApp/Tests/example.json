@@ -1,0 +1,11 @@
+{
+  "templates": [{"id": 5, "name": "Ochtend", "steps": [
+    {"id": 1, "name": "Opstaan", "minutes": 20, "bell": true, "extra": [10, 20]},
+    {"id": 2, "name": "Aankleden", "minutes": 25},
+    {"id": 3, "name": "Tanden / WC", "minutes": 10}
+  ]}],
+  "places": [{"id": 1, "name": "Thuis", "lat": 52.0907, "lon": 5.1214, "locationLabel": "Domplein, Utrecht", "bike": true}],
+  "destinations": [{"id": 1, "name": "School", "lat": 52.3791, "lon": 4.9003, "locationLabel": "Amsterdam Centraal"}],
+  "settings": {"askedLocation": true, "askedNotify": true, "agenda": false},
+  "activeTemplate": 5, "bells": true
+}

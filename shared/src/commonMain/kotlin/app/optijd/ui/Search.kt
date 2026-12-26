@@ -1,0 +1,248 @@
+package app.optijd.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.optijd.engine.PlaceSearch
+import app.optijd.engine.distanceMeters
+import app.optijd.lang.tr
+import app.optijd.model.Hit
+import app.optijd.model.HitKind
+import app.optijd.phone.Fix
+import app.optijd.phone.LocalPhone
+import app.optijd.phone.Permit
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Search for the dialogs: the source (PDOK + Transitous), your recent picks, and how to remember a pick. AppRoot provides it. */
+class Searcher(val source: PlaceSearch, val recent: List<Hit> = emptyList(), val remember: (Hit) -> Unit = {})
+
+val LocalSearch = compositionLocalOf { Searcher(NoSearch) }
+
+private object NoSearch : PlaceSearch {
+    override suspend fun places(query: String) = emptyList<Hit>()
+    override suspend fun addressAt(lat: Double, lon: Double): Hit? = null
+}
+
+/**
+ * Full-screen search: the field on top and the results right under it, so the keyboard never covers them.
+ * Recent picks show straight away (filtered as you type); the rest comes from the internet.
+ * Tap a result, or the keyboard's search key for the first one. [start] = already typed in for you.
+ */
+@Composable
+fun SearchDialog(hint: String, onDismiss: () -> Unit, start: String = "", onPick: (Hit) -> Unit) =
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        val search = LocalSearch.current
+        var query by remember { mutableStateOf(start) }
+        var hits by remember { mutableStateOf(emptyList<Hit>()) }
+        var busy by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf<String?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        var retry by remember { mutableIntStateOf(0) }
+        val focus = remember { FocusRequester() }
+        val q = query.trim()
+        val recent = search.recent.filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) }
+        val shown = (recent + hits).distinctBy { it.label.lowercase() }
+        fun pick(hit: Hit) {
+            search.remember(hit)
+            onPick(hit)
+            onDismiss()
+        }
+
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        LaunchedEffect(q, retry) {
+            problem = null
+            failed = false
+            if (q.length < 2) {
+                hits = emptyList()
+                return@LaunchedEffect
+            }
+            delay(150) // wait until you stop typing
+            busy = true
+            try {
+                hits = search.source.places(q)
+                if (hits.isEmpty()) problem = tr.nothingFound(q)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                hits = emptyList()
+                failed = true
+                problem = e.message ?: tr.searchFailed
+            } finally {
+                busy = false
+            }
+        }
+
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconTap(onDismiss) { Icon(Ic.Back, tr.back) }
+                    OutlinedTextField(
+                        query, { query = it }, Modifier.weight(1f).focusRequester(focus),
+                        placeholder = { Text(hint) },
+                        leadingIcon = { Icon(Ic.Search, null) },
+                        trailingIcon = if (query.isNotEmpty()) { { IconTap({ query = "" }) { Icon(Ic.Close, tr.clear) } } } else null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { shown.firstOrNull()?.let(::pick) }),
+                    )
+                }
+                if (busy) Bar(Modifier.fillMaxWidth()) else HorizontalDivider()
+                problem?.takeIf { failed || shown.isEmpty() }?.let {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(it, Modifier.weight(1f), color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (failed) QuietButton({ retry++ }) { Text(tr.again) }
+                    }
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(shown) { hit -> HitRow(hit, recent = hit in recent) { pick(hit) } }
+                }
+            }
+        }
+    }
+
+@Composable
+private fun HitRow(hit: Hit, recent: Boolean, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val icon = when {
+        recent -> Ic.History
+        hit.kind == HitKind.TRAIN -> Ic.Train
+        hit.kind == HitKind.STOP -> Ic.Bus
+        hit.kind == HitKind.ADDRESS -> Ic.Home
+        else -> Ic.Place
+    }
+    Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.width(16.dp))
+    Column {
+        Text(hit.name, style = MaterialTheme.typography.bodyLarge)
+        if (hit.area.isNotEmpty() && !hit.name.contains(hit.area)) {
+            Text(hit.area, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A field you tap to choose something: label, the current value (or [empty]), ✓ once chosen. */
+@Composable
+fun PickRow(label: String, value: String?, empty: String, required: Boolean, onClick: () -> Unit) =
+    Field(onClick, Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val c = MaterialTheme.colorScheme
+                Text(value ?: empty, style = MaterialTheme.typography.bodyLarge, color = if (value != null) c.onSurface else if (required) c.error else c.onSurfaceVariant)
+            }
+            Icon(
+                if (value != null) Ic.Check else Ic.Right, null,
+                tint = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+/**
+ * Where a place or destination is: search an address, postcode or place (school, shop), or "Ik ben nu hier".
+ * The route planner then finds the best way there by itself.
+ */
+@Composable
+fun LocationRow(set: Boolean, label: String, here: String = tr.iAmHere, onChange: (lat: Double, lon: Double, label: String) -> Unit) {
+    val search = LocalSearch.current
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val locate = rememberLocation { loc ->
+        problem = if (loc == null) tr.locationNotFound else null
+        if (loc != null) scope.launch {
+            val address = try {
+                // PDOK always answers with the nearest Dutch address, however far away: only use one close by.
+                search.source.addressAt(loc.lat, loc.lon)
+                    ?.takeIf { distanceMeters(it.lat, it.lon, loc.lat, loc.lon) < 1000 }?.label
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            onChange(loc.lat, loc.lon, address ?: tr.myLocation(loc.accuracy.roundToInt()))
+        }
+    }
+    val value = label.ifEmpty { if (set) tr.isSet else "" }.ifEmpty { null }
+    PickRow(tr.location, value, tr.tapToSearch, required = true) { open = true }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EdgeButton(locate.start, enabled = !locate.busy) {
+            if (locate.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Ic.MyLocation, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(here, maxLines = 1)
+        }
+        EdgeButton({ open = true }) {
+            Icon(Ic.Search, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(tr.search, maxLines = 1)
+        }
+    }
+    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    if (open) SearchDialog(tr.addressOrPlace, { open = false }) { onChange(it.lat, it.lon, it.label) }
+}
+
+/** [start] asks for permission when needed and then gets one fix; [busy] while looking. */
+class Locate(val start: () -> Unit, val busy: Boolean)
+
+/** One location fix on request; [onResult] gets null when there is no permission or no fix. */
+@Composable
+fun rememberLocation(onResult: (Fix?) -> Unit): Locate {
+    val phone = LocalPhone.current
+    val scope = rememberCoroutineScope()
+    val result by rememberUpdatedState(onResult)
+    var busy by remember { mutableStateOf(false) }
+    fun fetch() {
+        scope.launch {
+            busy = true
+            val location = try {
+                phone.here()
+            } finally {
+                busy = false
+            }
+            result(location)
+        }
+    }
+    val ask = rememberAsk(Permit.LOCATION) { yes -> if (yes) fetch() else result(null) }
+    return Locate({ if (phone.may(Permit.LOCATION)) fetch() else ask() }, busy)
+}

@@ -1,6 +1,5 @@
 package app.optijd.system
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,14 +9,13 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import app.optijd.phone.Permit
+import app.optijd.ui.names
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Both, so Android 12+ lets you choose "precies" or "ongeveer". */
-val locationPermissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-
 fun hasLocation(context: Context) =
-    locationPermissions.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    Permit.LOCATION.names.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
 /** Minutes since this fix was made. */
 val Location.ageMinutes get() = (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 60_000_000_000L

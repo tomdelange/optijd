@@ -99,17 +99,28 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Licht/donker (v0.12) | alles volgt de telefoon, behalve Retro en Cyberpunk: die zijn altijd donker |
 | Batterij (v0.12) | meetlat: een uiterlijk dat stilstaat kost minder dan Standaard terwijl je scrolt. Standaard tekent stilstaand niets. Daarom: 12 beelden/s (Modern, Minimalistisch, Retro) of 20–24 (Cyberpunk, Natuur); zacht licht wordt klein getekend en uitgerekt (`Soft`); schaduwen zijn plaatjes die één keer gemaakt worden, dieren staan stil; wat beweegt heeft een eigen laag. Op de achtergrond beweegt er niets |
 
+| iPhone (v0.15) | **dezelfde app**, geen website: een website mag op een iPhone geen wekker zetten. Kotlin + Compose Multiplatform, dus één planner en één set schermen voor allebei; op Android zijn dat precies dezelfde onderdelen van Google als eerst |
+| Gratis op iPhone | via **SideStore**: niet in de App Store, want dat kost $ 99 per jaar. De handleiding staat in `docs/iphone.md`. Apple laat zo'n app 7 dagen werken; SideStore vernieuwt hem. Later alsnog in de App Store kan met dezelfde code |
+| Wekker op iPhone | **AlarmKit** (iOS 26): iOS laat hem zelf afgaan, ook op stil, met een focus aan of met optijd dicht. **Stop** en **Ik ben wakker** werken hetzelfde. Op een oudere iPhone, of zonder toestemming, laat optijd zien welke tijden je zelf in de app Klok zet |
+| Melding op iPhone | bij de eerste start, tot je op **Begrepen** tikt, en altijd terug te vinden in Instellingen: drie punten met ✓ of ✕ (via SideStore, iOS 26, wekkers toegestaan) en wat er gebeurt als je de handleiding niet volgt. optijd ziet zelf of SideStore of AltStore hem heeft geïnstalleerd |
+| Niet op iPhone | eigen geluid kiezen, trillen, scherm inschakelen en voorlezen: dat mag een app daar niet, dus die keuzes staan er niet. Vertraging bekijken met de app dicht doet iOS alleen als het uitkomt |
+
 ## Code-opbouw
 
 ```
-app/src/main/kotlin/app/optijd/
+shared/src/commonMain/kotlin/app/optijd/      — Android en iPhone samen
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
  ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda · Alarms: welke wekker en welke herinnering wanneer
  │                                             — puur Kotlin, getest met de 3 papieren lijstjes
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
  ├─ lang/     alle teksten, één bestand per taal
- ├─ system/   Ringer + RingService (wekker) + ChimeService + Voice (herinneringen), Sounds (geluid kiezen), Languages (taal), GPS, updater, Keeper (houdt het lijstje bij, ook op de achtergrond), meldingen, agenda lezen
+ ├─ phone/    wat een telefoon moet kunnen: Phone (toestemming, locatie, agenda), Ringer (wekkers), Keeper (houdt de planning bij), Updater
  └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`). `LocalStyle` = null is Standaard, gewoon Material
+shared/src/androidMain, iosMain               — hetzelfde, maar op de manier van die telefoon: bestanden, internet, tekenen, tijd
+           javaMain, skikoMain                — wat Android en de tests delen; wat iPhone en de tests delen
+shared/assets/                                — foto's, letters, symbolen, files
+app/src/main/kotlin/app/optijd/system/        — Android: RingService (wekker) + ChimeService + Voice (herinneringen), Sounds, GPS, meldingen, agenda
+iosApp/                                       — iPhone: start de app (App.swift) en zet de wekkers (Alarms.swift); project.yml = het Xcode-project
 ```
 
 Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim de helft foto's en letters), elk blok los uitbreidbaar.
@@ -133,8 +144,10 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim d
 - [x] **9. Uiterlijk, deel 2** (v0.13) — echte dieren die stilstaan, verdeeld over het scherm; kleuren voor Modern en een schuifbalk voor Minimalistisch; vegen tussen planning en Instellingen
 - [x] **10. Bus naar de trein** (v0.14) — derde keuze naast Fiets en Lopen; losse wekkers zekerder; namen en getallen typen vervangt wat er stond
 
+- [x] **11. iPhone** (v0.15) — gedeelde code, wekkers met AlarmKit, melding en handleiding voor SideStore
+
 ## Release maken
 
 ```sh
-git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet optijd-v0.10.0.apk bij Releases
+git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet de .apk (Android), de .ipa en optijd-iphone.json (iPhone, SideStore) bij Releases
 ```

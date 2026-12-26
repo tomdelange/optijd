@@ -1,4 +1,4 @@
-"""Usual traffic jams for the car times: a year of Rijkswaterstaat's jam reports -> app/src/main/assets/jams.bin.
+"""Usual traffic jams for the car times: a year of Rijkswaterstaat's jam reports -> shared/assets/jams.bin.
 
     python3 tools/jams.py <folder with 12 months of YYYY-MM_rws_filemaandbestand.csv>
     (download: https://downloads.rijkswaterstaatdata.nl/filedata/)
@@ -149,4 +149,4 @@ def main(folder, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "app/src/main/assets/jams.bin")
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "shared/assets/jams.bin")

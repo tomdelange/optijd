@@ -27,8 +27,9 @@ class RingActivity : ComponentActivity() {
         } else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
-        Looks.load(this)
-        val ringer = (application as OptijdApp).ringer
+        val app = application as OptijdApp
+        Looks.load(app.openFolder)
+        val ringer = app.ringer
         setContent { OptijdTheme { RingScreen(ringer) } }
         lifecycleScope.launch { ringer.ringing.collect { if (it == null) finish() } }
     }

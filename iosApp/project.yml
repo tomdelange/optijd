@@ -1,0 +1,64 @@
+# XcodeGen makes the Xcode project from this: `cd iosApp && xcodegen && open optijd.xcodeproj` (on a Mac; GitHub does it in iphone.yml).
+name: optijd
+options:
+  bundleIdPrefix: app
+  deploymentTarget: { iOS: "16.0" }
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  SWIFT_VERSION: "5"
+  MARKETING_VERSION: "0.0.0"
+  CURRENT_PROJECT_VERSION: "1"
+  ENABLE_USER_SCRIPT_SANDBOXING: NO # Gradle reads and writes outside this folder
+targets:
+  optijd:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+      - { path: ../shared/assets, type: folder, buildPhase: resources } # the same pictures and letters as on Android
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.optijd
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+      OTHER_LDFLAGS: $(inherited) -framework Shared
+      ARCHS: arm64
+      TARGETED_DEVICE_FAMILY: "1"
+    preBuildScripts:
+      - name: Kotlin
+        basedOnDependencyAnalysis: false
+        script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+    dependencies:
+      - { sdk: AlarmKit.framework, weak: true } # iOS 26 and newer
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: optijd
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [nl, en, de, fr, es, pl]
+        LSRequiresIPhoneOS: true
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: { UIColorName: Launch }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).look]
+        # In each language in Resources/*.lproj
+        NSAlarmKitUsageDescription: optijd sets the alarms of your schedule, even when the app is closed.
+        NSLocationWhenInUseUsageDescription: optijd plans your trip from where you are. Your location only goes to the route planner.
+        NSCalendarsFullAccessUsageDescription: optijd shows your events as destinations. They stay on your iPhone.
+        NSCalendarsUsageDescription: optijd shows your events as destinations. They stay on your iPhone.
+  Screens: # taps through the app in the simulator and keeps pictures
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: optijd }]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: app.optijd.screens
+schemes:
+  optijd:
+    build: { targets: { optijd: all, Screens: [test] } }
+    test: { targets: [Screens] }
