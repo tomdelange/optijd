@@ -48,6 +48,11 @@ final class Clock: AlarmClock {
 @available(iOS 26, *)
 private struct Nothing: AlarmMetadata {}
 
+private extension Color {
+    /// The blue of optijd, light enough to read on black and dark enough under white letters.
+    static let bell = Color(red: 0.36, green: 0.55, blue: 1)
+}
+
 @available(iOS 26, *)
 private extension IosAlarm {
     var configuration: AlarmManager.AlarmConfiguration<Nothing> {
@@ -61,7 +66,7 @@ private extension IosAlarm {
         }
         return .alarm(
             schedule: .fixed(Date(timeIntervalSince1970: at)),
-            attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), metadata: Nothing(), tintColor: Color(red: 0.12, green: 0.31, blue: 0.82)),
+            attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), metadata: Nothing(), tintColor: .bell),
             secondaryIntent: more == nil ? nil : Awake(id: id, step: step)
         )
     }

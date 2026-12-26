@@ -98,7 +98,7 @@ object French : Texts {
     override fun alarms(n: Int) = if (n == 1) "1 alarme" else "$n alarmes"
     override fun reminders(n: Int) = if (n == 1) "1 rappel" else "$n rappels"
     override val noAlarms = "Aucune alarme"
-    override val noAlarmsHint = "Touchez ✏︎ et activez l'alarme d'une étape"
+    override val noAlarmsHint = "Touchez $PENCIL et activez l'alarme d'une étape"
     override val alarmsPast = "Ces alarmes sont déjà passées"
     override fun planChanged(time: String) = "Votre planning a changé : la première alarme peut sonner à $time."
     override fun alarmsForOther(time: String) = "Vos alarmes sont encore réglées pour $time. Activez celles-ci pour désactiver les autres."
@@ -112,7 +112,7 @@ object French : Texts {
     override val settings = "Paramètres"
     override val routine = "Routine"
     override val noPlan = "Pas encore de planning"
-    override val startHint = "Choisissez ci-dessous où et à quelle heure vous devez être, puis touchez Créer le planning. Avec ✏︎, modifiez votre routine."
+    override val startHint = "Choisissez ci-dessous où et à quelle heure vous devez être, puis touchez Créer le planning. Avec $PENCIL, modifiez votre routine."
     override val editRoutine = "Modifier la routine"
     override val searchingMore = "Recherche d'autres trajets"
     override val noTripInTime = "Aucun trajet trouvé pour arriver à l'heure."
@@ -244,7 +244,7 @@ object French : Texts {
     override val weightZero = "Le vélo et la marche ne comptent pas : le trajet où vous partez le plus tard, même si vous pédalez loin."
     override fun weightInfo(one: String, fifteen: String) =
         "1 min de vélo ou de marche compte comme partir $one min plus tôt. Exemple : 2 min de vélo jusqu'à la gare l'emportent sur 17 min si vous partez au plus $fifteen min plus tôt."
-    override val alarmInfo = "Avec ✏︎ dans votre planning, choisissez les étapes qui ont une alarme. Elle sonne aussi en mode Ne pas déranger."
+    override val alarmInfo = "Avec $PENCIL dans votre planning, choisissez les étapes qui ont une alarme. Elle sonne aussi en mode Ne pas déranger."
     override val phoneSound = "Par défaut du téléphone"
     override val testAlarm = "Tester l'alarme"
     override val ringsSoon = "L'alarme va bientôt sonner. Vous pouvez verrouiller votre téléphone."
@@ -332,7 +332,7 @@ object French : Texts {
     override val useMyLocation = "Utiliser ma position"
     override val welcomeInfo =
         "Votre adresse reste sur votre téléphone. Une position est envoyée à PDOK, Transitous (transports en commun) ou Valhalla (voiture) uniquement pour chercher et planifier. " +
-            "Vous pourrez la modifier plus tard avec ✏︎ dans Départ."
+            "Vous pourrez la modifier plus tard avec $PENCIL dans Départ."
     override val home = "Maison"
     override val school = "École"
     override val morning = "Matin"

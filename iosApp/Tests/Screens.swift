@@ -44,6 +44,21 @@ final class Screens: XCTestCase {
         }
     }
 
+    /// The alarm rings: "Ik ben wakker", and then it is silent.
+    private func wake(_ name: String) {
+        picture(name)
+        let awake = phone.buttons.matching(NSPredicate(format: "label CONTAINS 'wakker'")).firstMatch
+        guard awake.waitForExistence(timeout: 5) else {
+            XCTFail("No alarm to stop")
+            phone.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.forEach { print("    t = \($0)") }
+            return
+        }
+        awake.tap()
+        XCTAssert(awake.waitForNonExistence(timeout: 5))
+    }
+
+    private var tryAgain: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Test over 10' AND enabled == true")).firstMatch }
+
     func testFirstTime() {
         continueAfterFailure = true
         app.launchArguments = ["-AppleLanguages", "(nl)"]
@@ -60,9 +75,11 @@ final class Screens: XCTestCase {
         tap("Begrepen")
 
         // A plan with its alarms
+        scroll(to: "Maak planning")
         tap("Maak planning")
         XCTAssert(text("Opstaan").waitForExistence(timeout: 40))
         sleep(8)
+        for _ in 0 ..< 3 { app.swipeDown() }
         picture("4-planning")
         let on = app.switches.firstMatch
         for _ in 0 ..< 5 where !on.isHittable { app.swipeUp(velocity: .slow) }
@@ -85,16 +102,18 @@ final class Screens: XCTestCase {
             picture("8-wekker-testen")
             XCUIDevice.shared.press(.home)
             sleep(12)
-            picture("9-wekker-gaat")
-            let awake = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wakker'")).firstMatch
-            XCTAssert(awake.waitForExistence(timeout: 5))
-            if awake.exists { awake.tap() }
-            sleep(2)
-            picture("10-wakker")
+            wake("9-wekker-gaat")
             app.activate()
-            sleep(2)
-            XCTAssert(text("Test over 10").exists) // the extra alarm a minute later is gone too
-            picture("11-terug")
+            XCTAssert(tryAgain.waitForExistence(timeout: 10)) // the extra alarm a minute later is gone too
+            picture("10-terug")
+
+            // The same with a locked screen
+            tap("Test over 10")
+            XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+            sleep(12)
+            wake("11-wekker-vergrendeld")
+            app.activate()
+            XCTAssert(tryAgain.waitForExistence(timeout: 10))
         } else {
             scroll(to: "Herinneringen")
             picture("8-wekker")

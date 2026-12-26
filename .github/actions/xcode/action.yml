@@ -12,7 +12,8 @@ runs:
     - uses: actions/cache@v6
       with:
         path: ~/.konan
-        key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        # One for each job: the simulator needs the libraries compiled in another way than the real iPhone, and that takes the longest.
+        key: konan-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml') }}
     - shell: bash
       run: |
         [ -z "${{ inputs.xcode }}" ] || echo "DEVELOPER_DIR=/Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer" >> "$GITHUB_ENV"

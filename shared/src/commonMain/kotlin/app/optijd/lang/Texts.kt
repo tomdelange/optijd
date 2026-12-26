@@ -380,3 +380,6 @@ private val HOME = setOf("thuis", "huis", "mijn huis", "home", "my home", "zuhau
 
 /** Home in any language: you may have named it before you changed the language. */
 fun isHome(place: String) = place.trim().lowercase() in HOME
+
+/** The button that changes a list, in a sentence. iOS only has ✏ as a coloured picture, so there it is the one next to it: ✎. */
+internal expect val PENCIL: String

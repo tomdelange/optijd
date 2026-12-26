@@ -101,7 +101,7 @@ object Polish : Texts {
     override fun alarms(n: Int) = count(n, "alarm", "alarmy", "alarmów")
     override fun reminders(n: Int) = count(n, "przypomnienie", "przypomnienia", "przypomnień")
     override val noAlarms = "Brak alarmów"
-    override val noAlarmsHint = "Dotknij ✏︎ i włącz alarm przy wybranym kroku"
+    override val noAlarmsHint = "Dotknij $PENCIL i włącz alarm przy wybranym kroku"
     override val alarmsPast = "Te alarmy już minęły"
     override fun planChanged(time: String) = "Plan się zmienił: pierwszy alarm może być o $time."
     override fun alarmsForOther(time: String) = "Alarmy są nadal ustawione na $time. Włącz te, a tamte się wyłączą."
@@ -115,7 +115,7 @@ object Polish : Texts {
     override val settings = "Ustawienia"
     override val routine = "Szablon"
     override val noPlan = "Nie ma jeszcze planu"
-    override val startHint = "Wybierz poniżej, gdzie i o której musisz być, i dotknij Utwórz plan. Przycisk ✏︎ zmienia szablon."
+    override val startHint = "Wybierz poniżej, gdzie i o której musisz być, i dotknij Utwórz plan. Przycisk $PENCIL zmienia szablon."
     override val editRoutine = "Zmień szablon"
     override val searchingMore = "Szukanie kolejnych połączeń"
     override val noTripInTime = "Nie znaleziono połączenia, z którym zdążysz na czas."
@@ -247,7 +247,7 @@ object Polish : Texts {
     override val weightZero = "Rower i chodzenie się nie liczą: połączenie, przy którym wychodzisz najpóźniej, bez względu na odległość."
     override fun weightInfo(one: String, fifteen: String) =
         "1 min jazdy rowerem lub chodzenia liczy się jak wyjście $one min wcześniej. Przykład: 2 min do stacji wygrywa z 17 min, jeśli wychodzisz najwyżej $fifteen min wcześniej."
-    override val alarmInfo = "Przyciskiem ✏︎ w planie wybierasz, przy których krokach dzwoni alarm. Dzwoni też w trybie Nie przeszkadzać."
+    override val alarmInfo = "Przyciskiem $PENCIL w planie wybierasz, przy których krokach dzwoni alarm. Dzwoni też w trybie Nie przeszkadzać."
     override val phoneSound = "Domyślny telefonu"
     override val testAlarm = "Przetestuj alarm"
     override val ringsSoon = "Alarm zaraz zadzwoni. Możesz teraz zablokować telefon."
@@ -334,7 +334,7 @@ object Polish : Texts {
     override val whereHome = "Gdzie mieszkasz? Wtedy optijd obliczy podróże od domu."
     override val useMyLocation = "Użyj mojej lokalizacji"
     override val welcomeInfo =
-        "Twój adres pozostaje w telefonie. Tylko do wyszukiwania i planowania lokalizacja trafia do PDOK, Transitous (transport publiczny) lub Valhalla (samochód). Możesz to później zmienić przyciskiem ✏︎ w polu Skąd."
+        "Twój adres pozostaje w telefonie. Tylko do wyszukiwania i planowania lokalizacja trafia do PDOK, Transitous (transport publiczny) lub Valhalla (samochód). Możesz to później zmienić przyciskiem $PENCIL w polu Skąd."
     override val home = "Dom"
     override val school = "Szkoła"
     override val morning = "Poranek"

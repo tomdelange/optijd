@@ -1,4 +1,4 @@
-# XcodeGen makes the Xcode project from this: `cd iosApp && xcodegen && open optijd.xcodeproj` (on a Mac; GitHub does it in ios.yml).
+# XcodeGen makes the Xcode project from this: `cd iosApp && xcodegen && open optijd.xcodeproj` (on a Mac; GitHub does it in iphone.yml).
 name: optijd
 options:
   bundleIdPrefix: app
