@@ -25,9 +25,6 @@ targets:
       OTHER_LDFLAGS: $(inherited) -framework Shared
       ARCHS: arm64
       TARGETED_DEVICE_FAMILY: "1"
-      # iOS runs what is behind the button of an alarm only in an app that somebody signed: on a real iPhone your Apple Account in SideStore
-      # does that. In the simulator nobody does, so there it gets a made-up team.
-      CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: Tests/Team.entitlements
     preBuildScripts:
       - name: Kotlin
         basedOnDependencyAnalysis: false
@@ -56,7 +53,7 @@ targets:
   Screens: # taps through the app in the simulator and keeps pictures
     type: bundle.ui-testing
     platform: iOS
-    sources: [{ path: Tests, includes: ['*.swift'] }]
+    sources: [Tests]
     dependencies: [{ target: optijd }]
     settings:
       GENERATE_INFOPLIST_FILE: YES

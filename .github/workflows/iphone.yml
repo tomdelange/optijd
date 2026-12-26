@@ -59,7 +59,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, phone: iPhone 17, ios: '26.5' }
+          # Not newer: from about iOS 26.5 the button on an alarm only works in an app that somebody signed. SideStore does that, a simulator doesn't.
+          - { os: macos-15, phone: iPhone 17, ios: '26.2', xcode: '26.3' }
           - { os: macos-15, phone: iPhone SE (3rd generation), ios: '18.5', xcode: '26.3' } # small, and too old to set alarms
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

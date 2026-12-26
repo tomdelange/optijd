@@ -158,7 +158,7 @@ fun PlanList(
                                 Modifier.weight(1f).leader { end.takeIf { item.minutes != null } }.then(
                                     if (den == null) Modifier
                                     else Modifier.guest(den) { Rect(end + 18.dp.toPx(), 2.dp.toPx() - high.toPx(), size.width - 8.dp.toPx(), size.height + 8.dp.toPx()) },
-                                ),
+                                ).padding(end = 6.dp), // a long name never touches its minutes
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val ends = Modifier.onPlaced { end = it.positionInParent().x + it.size.width }
