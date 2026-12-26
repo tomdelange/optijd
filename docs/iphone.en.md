@@ -61,6 +61,11 @@ If it says **7 DAYS** again, it works. There is more detail in
 3. Open optijd and tap **Allow** next to *Alarms allowed*.
 4. Test it: **⚙ → Alarm → Test in 10 sec**. Lock your iPhone; the alarm rings after 10 seconds.
 
+![Left the notice with Allow, in the middle a schedule with three alarms on, right the alarm on a locked iPhone.](iphone-app.webp)
+
+*Left: tap Allow ("Toestaan"). Middle: turn on the alarms of your schedule. Right: this is how the alarm rings. The pictures are
+in Dutch; optijd also speaks English.*
+
 New versions show up in SideStore under **My Apps**, and in optijd under **⚙ → Updates**.
 
 ## Step 3. Refresh automatically every week

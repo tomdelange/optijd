@@ -61,6 +61,10 @@ Staat er weer **7 DAYS**, dan werkt het. Uitgebreider staat het in de
 3. Open optijd en tik bij *Wekkers toegestaan* op **Toestaan**.
 4. Test het: **⚙ → Wekker → Test over 10 sec**. Vergrendel je iPhone; na 10 seconden gaat de wekker af.
 
+![Links de melding met Toestaan, in het midden een planning met drie wekkers aan, rechts de wekker op een vergrendelde iPhone.](iphone-app.webp)
+
+*Links: tik op Toestaan. Midden: zet de wekkers van je planning aan. Rechts: zo gaat de wekker af.*
+
 Nieuwe versies zie je in SideStore bij **My Apps**, en in optijd bij **⚙ → Updates**.
 
 ## Stap 3. Elke week automatisch vernieuwen
