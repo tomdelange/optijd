@@ -32,6 +32,8 @@ De makers van de foto's, dieren, symbolen en letters staan in [CREDITS.md](CREDI
 
 ## Installeren op een iPhone
 
+> De iPhone-versie is nieuw en nog een test: getest in de simulator, nog niet op een echte iPhone.
+
 Gratis, maar niet via de App Store: je installeert optijd met **SideStore**. Volg de **[handleiding voor iPhone](docs/iphone.md)**
 ([English](docs/iphone.en.md)). SideStore heb je ook daarna nodig: die vernieuwt optijd elke week, en dat kan automatisch.
 

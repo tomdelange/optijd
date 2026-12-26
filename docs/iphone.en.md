@@ -5,6 +5,9 @@
 optijd is not in the App Store. You install it for free with **SideStore**. For the best experience you keep using
 SideStore after that: it keeps optijd working, and only then can optijd set your alarms automatically.
 
+> **The iPhone version is new and still a test.** It has been tested in the iPhone simulator, not yet on a real iPhone. For the
+> first while, also set an alarm in the Clock app. Something not working? [Report it here](https://github.com/tomdelange/optijd/issues).
+
 | | With this guide | Without |
 |---|---|---|
 | Alarms of your schedule | optijd sets them | You set them yourself in the Clock app |

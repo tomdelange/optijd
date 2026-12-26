@@ -5,6 +5,9 @@
 optijd staat niet in de App Store. Je installeert de app gratis met **SideStore**. Voor de beste ervaring heb je
 SideStore ook daarna nodig: die houdt optijd werkend, en alleen dan zet optijd je wekkers automatisch.
 
+> **De iPhone-versie is nieuw en nog een test.** Hij is getest in de iPhone-simulator, nog niet op een echte iPhone. Zet er de
+> eerste tijd ook een wekker in de app Klok naast. Werkt er iets niet? [Meld het hier](https://github.com/tomdelange/optijd/issues).
+
 | | Met deze handleiding | Zonder |
 |---|---|---|
 | Wekkers van je planning | optijd zet ze zelf | Je zet ze zelf in de app Klok |
