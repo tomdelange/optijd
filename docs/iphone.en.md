@@ -113,5 +113,7 @@ In AltStore you use the same address as in step 2.
   [with iloader](https://docs.sidestore.io/docs/advanced/pairing-file).
 - **Sound:** the alarm also rings when your iPhone is on silent or in a Focus. It uses the sound of iOS. A reminder for a step
   is an ordinary notification, and you don't hear it when your iPhone is on silent.
+- **Don't hide or lock optijd** with Face ID or a passcode. iOS doesn't let an app that is hidden or locked set alarms, and
+  [you don't get to see that](https://developer.apple.com/forums/thread/797158).
 - **Delays:** when optijd is closed, your iPhone decides how often optijd may check whether your train is on time. Open optijd
   before you leave to be sure.

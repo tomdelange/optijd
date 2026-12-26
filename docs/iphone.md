@@ -113,5 +113,7 @@ Bij AltStore gebruik je hetzelfde adres als in stap 2.
   [met iloader](https://docs.sidestore.io/docs/advanced/pairing-file).
 - **Geluid:** de wekker gaat ook af als je iPhone op stil staat of een focus aan heeft. Het geluid is dat van iOS. Een
   herinnering per stap is een gewone melding, en die hoor je niet als je iPhone op stil staat.
+- **Verberg of vergrendel optijd niet** met Face ID of een code. Een app die verborgen of vergrendeld is, mag van iOS geen
+  wekkers zetten, en daar [zie je niets van](https://developer.apple.com/forums/thread/797158).
 - **Vertraging:** is optijd dicht, dan bepaalt je iPhone hoe vaak optijd mag kijken of je trein op tijd rijdt. Open optijd
   voor je vertrekt om zeker te zijn.

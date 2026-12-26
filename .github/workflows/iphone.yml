@@ -91,7 +91,7 @@ jobs:
         run: |
           APP=build/xcode/Build/Products/Debug-iphonesimulator/optijd.app
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes": ["sidestore-app.optijd"]}]' "$APP/Info.plist"
-          codesign -f -s - --entitlements iosApp/Tests/Team.entitlements "$APP"
+          codesign -f -s - "$APP"
           xcrun simctl bootstatus booted
           xcrun simctl install booted "$APP"
           DATA="$(xcrun simctl get_app_container booted app.optijd data)/Library/Application Support"
