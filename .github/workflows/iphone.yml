@@ -64,10 +64,10 @@ jobs:
 
       - name: Build
         run: |
-          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, a in json.load(sys.stdin)["devices"].items() if r.endswith("${{ matrix.ios }}".replace(".", "-")) for d in a if d["name"] == "${{ matrix.phone }}"))')" &
+          # In turn, not side by side: another Xcode than the default finds no simulator until this has started one.
+          xcrun simctl boot "$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, a in json.load(sys.stdin)["devices"].items() if r.endswith("${{ matrix.ios }}".replace(".", "-")) for d in a if d["name"] == "${{ matrix.phone }}"))')"
           xcodebuild build-for-testing -quiet -project iosApp/optijd.xcodeproj -scheme optijd -configuration Debug -destination "$TO" \
             -derivedDataPath build/xcode MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-          wait
 
       - name: Example plan for tomorrow, in an app as SideStore leaves it
         run: |
