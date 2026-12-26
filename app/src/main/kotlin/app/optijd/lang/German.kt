@@ -118,6 +118,7 @@ object German : Texts {
     override val searchingMore = "Weitere Verbindungen suchen"
     override val noTripInTime = "Keine Verbindung gefunden, mit der du rechtzeitig da bist."
     override val mapsFailed = "Google Maps konnte nicht geöffnet werden"
+    override val noBus = "Kein Bus gefunden, mit dem du rechtzeitig da bist. Diese Verbindung beginnt zu Fuß."
     override val skipped = "Übersprungen:"
     override val skip = "Überspringen"
     override val putBack = "Zurückholen"

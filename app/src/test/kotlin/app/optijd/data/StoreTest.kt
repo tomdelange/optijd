@@ -1,5 +1,6 @@
 package app.optijd.data
 
+import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.PlanInput
@@ -132,18 +133,33 @@ class StoreTest {
         assertEquals(trip(8), d.last.trips[d.last.pick!!])
         assertEquals(setOf(3L), d.last.skipped)
         assertNull(withList.copy(last = first).withMoreTrips(first, listOf(trip(6))).last!!.pick)
+        // Intussen een andere bus gekozen: die reis is nieuw, en blijft ook staan.
+        val bus = withList.copy(last = first.withBus(trip(8), trip(5))).withMoreTrips(first, listOf(trip(6), trip(7), trip(8), trip(9))).last!!
+        assertEquals(listOf(trip(5), trip(8)), listOf(bus.trips[bus.pick!!], bus.trips[bus.held!!]))
+        assertEquals(5, bus.trips.size)
+        assertNull(bus.unpicked().held)
         val other = withList.copy(last = first.copy(arriveBy = first.arriveBy.plusDays(1))) // intussen een ander lijstje gemaakt
         assertEquals(other, other.withMoreTrips(first, listOf(trip(6))))
     }
 
     @Test fun `welkomscherm zet de locatie in Thuis`() {
         assertTrue(AppData.seed.needsHome)
-        val d = AppData.seed.withHome(52.087, 5.177, "Voorbeeldstraat 1, Utrecht", bike = false)
+        val d = AppData.seed.withHome(52.087, 5.177, "Voorbeeldstraat 1, Utrecht", By.WALK)
         val thuis = d.places.single()
         assertEquals("Thuis", thuis.name)
         assertEquals("Voorbeeldstraat 1, Utrecht", thuis.locationLabel)
-        assertFalse(thuis.bike)
+        assertEquals(By.WALK, thuis.by)
         assertFalse(d.needsHome)
+    }
+
+    @Test fun `fiets, lopen of bus - ook uit een bestand van voor v0_14`() {
+        fun by(field: String) = load("""{"places":[{"id":1,"name":"Thuis"$field}]}""").places.single().by
+        assertEquals(listOf(By.BIKE, By.BIKE, By.WALK, By.BUS), listOf("", ""","bike":true""", ""","bike":false""", ""","bike":"bus"""").map(::by))
+        for (way in By.entries) {
+            val file = tmp.root.resolve("$way.json")
+            Store(file).update { it.withHome(52.0, 5.0, "Adres", way).copy(settings = Settings(hereBy = way)) }
+            assertEquals(way to way, Store(file).data.value.run { places.single().by to settings.hereBy })
+        }
     }
 
     @Test fun `kapot bestand valt terug op standaard`() {

@@ -56,7 +56,7 @@ class RingService : Service() {
     private var watch: Job? = null
     private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(sound).build() // music pauses
-    private val awake by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "optijd:wekker") }
+    private val awake by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "optijd:wekker").apply { setReferenceCounted(false) } }
 
     override fun onBind(intent: Intent?) = null
 
@@ -69,17 +69,17 @@ class RingService : Service() {
         val note = notification(r)
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED) else startForeground(ID, note)
         if (watch == null) watch = scope.launch { ringer.ringing.collect { if (it == null) stopSelf() } } // only now: first in the foreground
-        if (r != null && intent?.action == null) start()
+        if (r != null && intent?.action == null) start(r)
         return START_NOT_STICKY
     }
 
     /** Also when the next alarm goes off while this one still rings: then the 10 minutes start again. */
-    private fun start() {
+    private fun start(r: Ringing) {
         awake.acquire(MAX.inWholeMilliseconds + 60_000)
         limit?.cancel()
         limit = scope.launch {
             delay(MAX)
-            ringer.stop()
+            ringer.timeUp(r)
         }
         if (player != null || tone != null) return
         getSystemService(AudioManager::class.java).requestAudioFocus(focus)

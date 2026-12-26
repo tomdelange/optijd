@@ -2,10 +2,13 @@ package app.optijd.engine
 
 import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
+import app.optijd.model.Basis
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
+import app.optijd.model.PlanItem
 import app.optijd.model.Ring
+import app.optijd.model.Template
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -42,7 +45,12 @@ fun AlarmSet.replacedBy(list: PlanInput) = destId == list.dest.id && arriveBy !=
 fun alarmsFor(list: PlanInput, plan: Plan, now: LocalDateTime): AlarmSet? =
     AlarmSet(
         list.dest.id, list.dest.name, list.arriveBy, plan.rings().filter { it.at.isAfter(now) }, chimes = plan.chimes().filter { it.at.isAfter(now) },
+        basis = list.basis(plan),
     ).takeIf { it.rings.isNotEmpty() || it.chimes.isNotEmpty() }
+
+private val Plan.leave get() = items.first { it.kind == Kind.LEAVE }.time
+
+private fun PlanInput.basis(plan: Plan) = Basis(templateId, plan.leave, skipped, minutes)
 
 /** Something still to come? Chimes only count when they are switched on. */
 fun AlarmSet.active(chimes: Boolean) = rings.isNotEmpty() || chimes && this.chimes.isNotEmpty()
@@ -64,6 +72,18 @@ fun AlarmSet.follow(plan: Plan, now: LocalDateTime): AlarmSet = copy(
     rings = plan.rings().filter { it.at.isAfter(now) && !hadIt(it) }, chimes = chimesOf(plan, now),
 )
 
+/** The same, and it remembers what the list is made from now. */
+fun AlarmSet.follow(list: PlanInput, plan: Plan, now: LocalDateTime) = follow(plan, now).copy(basis = list.basis(plan))
+
+/** The routine of these alarms changed from [old] to [new] while another list is on the screen: they follow that too. */
+fun AlarmSet.follow(old: Template, new: Template, now: LocalDateTime): AlarmSet {
+    val b = basis?.takeIf { it.template == new.id } ?: return this
+    val minutes = new.keep(old, b.minutes)
+    val leaving = chimes.find { it.step == LEAVING }?.label.orEmpty()
+    val plan = Plan(Planner.before(b.leave, Planner.effectiveSteps(new.steps, b.skipped, minutes)) + PlanItem(b.leave, leaving, null, Kind.LEAVE))
+    return follow(plan, now).copy(basis = b.copy(minutes = minutes))
+}
+
 /**
  * The train changed, maybe while you sleep: alarms only get earlier, never later (a delay can shrink again). Should you have
  * been up already, then it rings within a minute, and the extra ones keep their distance to that.
@@ -77,6 +97,7 @@ fun AlarmSet.earlier(plan: Plan, now: LocalDateTime): AlarmSet {
             if (r.at.isAfter(now) && at.isBefore(r.at)) r.copy(at = at) else r
         }.sortedBy { it.at },
         chimes = chimesOf(plan, now),
+        basis = basis?.run { copy(leave = minOf(leave, plan.leave)) },
     )
 }
 
@@ -91,8 +112,8 @@ fun alarmNews(old: AlarmSet, new: AlarmSet, plan: Plan, now: LocalDateTime): Str
     }
 }
 
-/** The next moment to ring, over all lists. */
-fun List<AlarmSet>.next(now: LocalDateTime): Ring? = flatMap { it.rings }.filter { it.at.isAfter(now.minusMinutes(LATE)) }.minByOrNull { it.at }
+/** The moments to ring that are still to come, over all lists; one that was missed just now is the first. */
+fun List<AlarmSet>.next(now: LocalDateTime): List<LocalDateTime> = flatMap { it.rings }.map { it.at }.filter { it.isAfter(now.minusMinutes(LATE)) }.distinct().sorted()
 
 /** What rings now: the last one due, with its list. Two on the same minute ring once. */
 fun List<AlarmSet>.due(now: LocalDateTime): Pair<AlarmSet, Ring>? =
@@ -106,8 +127,8 @@ private fun AlarmSet.drop(gone: (Ring) -> Boolean): AlarmSet {
 /** Everything due by [now] has rung (or was missed). */
 fun List<AlarmSet>.rang(now: LocalDateTime) = map { s -> s.drop { !it.at.isAfter(now) } }
 
-/** The next chime. */
-fun List<AlarmSet>.nextChime(now: LocalDateTime): Ring? = flatMap { it.chimes }.filter { it.at.isAfter(now.minusMinutes(1)) }.minByOrNull { it.at }
+/** The moments for a chime that are still to come. */
+fun List<AlarmSet>.nextChimes(now: LocalDateTime): List<LocalDateTime> = flatMap { it.chimes }.map { it.at }.filter { it.isAfter(now.minusMinutes(1)) }.distinct().sorted()
 
 /** The chime to give now. Null when it is too late for it, or when an alarm rings on the same minute. */
 fun List<AlarmSet>.dueChime(now: LocalDateTime): Pair<AlarmSet, Ring>? =

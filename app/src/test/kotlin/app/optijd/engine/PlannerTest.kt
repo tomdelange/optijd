@@ -2,6 +2,7 @@ package app.optijd.engine
 
 import app.optijd.model.CarInfo
 import app.optijd.model.Arrival
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Kind
 import app.optijd.model.Place
@@ -31,6 +32,92 @@ class PlannerTest {
         listOf(Ride("REGIONAL_RAIL", "IC", from = from, to = "Utrecht", depart = at(dep), arrive = at(rideEnd))),
         access, egress,
     )
+
+    @Test fun `met de bus naar de trein - lopen naar de halte, en de trein op een eigen regel`() {
+        fun ride(mode: String, name: String, from: String, to: String, dep: String, arr: String, delay: Int = 0) =
+            Ride(mode, name, from = from, to = to, depart = at(dep), arrive = at(arr), delay = delay, arriveDelay = delay)
+        val bus = ride("BUS", "4", "Kerkplein", "Station Noord", "07:16", "07:19")
+        val train = ride("REGIONAL_RAIL", "IC27", "Alkmaar Noord", "Amsterdam Centraal", "07:26", "08:08")
+        fun list(vararg rides: Ride, by: By = By.BUS) = Planner.plan(
+            emptyList(), school, at("09:00"), listOf(Trip(rides[0].leaves, at("08:18"), rides.size - 1, rides.toList(), 5, 10)), by = by, rules = Rules(extra = 3),
+        )!!
+        fun Plan.rows() = items.map { i -> "${i.time.toLocalTime()} ${i.label}" + (i.until?.let { " → ${it.toLocalTime()}" } ?: "") + (i.minutes?.let { " $it" } ?: "") }
+        assertEquals(
+            listOf("07:08 Lopen naar Kerkplein 8", "07:16 Bus → 07:19 3", "07:26 Trein → 08:08 42", "08:08 Lopen naar School 10", "09:00 School"),
+            list(bus, train).rows(),
+        )
+        assertEquals(listOf("BUS", "REGIONAL_RAIL"), list(bus, train).items.mapNotNull { it.mode })
+        // Bus te laat: vertrek blijft op de dienstregeling, aankomst schuift mee.
+        assertEquals("07:16 Bus → 07:22 6", list(bus.copy(delay = 3, arriveDelay = 3), train).rows()[1])
+        // Met de bus helemaal: een regel. En wie fietst of loopt houdt zijn lijstje zoals het was.
+        assertEquals("07:16 Bus → 08:08 52", list(bus.copy(arrive = at("08:08"))).rows()[1])
+        assertEquals(listOf("07:16 Bus → 08:08 52"), list(bus, train, by = By.WALK).rows().filter { "→" in it })
+    }
+
+    private fun bus(dep: String, line: String = "4") = Ride("BUS", line, from = "Kerkplein", to = "Station Noord", depart = at(dep), arrive = at(dep).plusMinutes(5))
+    private fun train(dep: String) = Ride("REGIONAL_RAIL", "IC", from = "Alkmaar Noord", to = "Amsterdam", depart = at(dep), arrive = at(dep).plusMinutes(60), walk = 2)
+
+    /** 5 min to the bus, 5 min by bus, 2 to the train, an hour by train and 10 min walking. */
+    private fun byBus(bus: String, train: String, line: String = "4") = Trip(at(bus), at(train).plusMinutes(70), 1, listOf(bus(bus, line), train(train)), 5, 10)
+
+    /** The list as you see it: when you leave, bus, train, and when you are there. */
+    private fun PlanInput.short() = compute()!!.let { p -> trips[p.tripIndex!!].let { t -> "${t.start.toLocalTime()} ${t.rides.joinToString(" ") { "${it.depart.toLocalTime()}" }} ${t.due.toLocalTime()}" + if (p.late) " te laat" else "" } }
+
+    /** ‹ or › at the bus. */
+    private fun PlanInput.bus(by: Int): PlanInput? {
+        val i = compute()!!.tripIndex!!
+        return Planner.otherBus(trips, i, by, held ?: i)?.let { withBus(trips[i], it) }
+    }
+
+    /** ‹ or › at the train. */
+    private fun PlanInput.train(by: Int) = Planner.shift(trips, compute()!!.tripIndex!!, by, at("09:00"))?.let { copy(pick = it, held = null) }
+
+    @Test fun `andere bus - de trein blijft, tot je hem mist`() {
+        // Elk half uur een trein. De reisplanner geeft bij elke trein de laatste bus, en bij 07:37 ook een eerdere (07:14).
+        val list = PlanInput(1, ochtend, thuis, school, at("09:00"), listOf(byBus("06:54", "07:07"), byBus("07:14", "07:37"), byBus("07:24", "07:37"), byBus("07:54", "08:07")), by = By.BUS)
+        assertEquals("07:19 07:24 07:37 08:47", list.short())
+        val once = list.bus(-1)!!
+        assertEquals("07:09 07:14 07:37 08:47", once.short()) // 10 min eerder weg, zelfde trein, even laat er
+        assertEquals(at("06:09"), once.compute()!!.wakeUp)
+        val twice = once.bus(-1)!!
+        assertEquals("06:49 06:54 07:37 08:47", twice.short()) // deze bus hoorde bij de trein van 07:07
+        assertEquals(2, twice.trips.last().rides[1].walk)
+        assertNull(twice.bus(-1))
+        // En weer terug: precies zoals het was.
+        assertEquals(once.short(), twice.bus(1)!!.short())
+        assertEquals(list.short(), twice.bus(1)!!.bus(1)!!.short())
+        // Een latere bus mist de trein: dan de volgende, en je bent te laat. Terug geeft weer je oude trein.
+        val later = list.bus(1)!!
+        assertEquals("07:49 07:54 08:07 09:17 te laat", later.short())
+        assertNull(later.bus(1))
+        assertEquals(list.short(), later.bus(-1)!!.short())
+    }
+
+    @Test fun `andere bus - de pijltjes van de trein kiezen een andere trein, met de bus die daar bij hoort`() {
+        val list = PlanInput(1, ochtend, thuis, school, at("09:00"), listOf(byBus("06:54", "07:07"), byBus("07:14", "07:37"), byBus("07:24", "07:37"), byBus("07:54", "08:07")), by = By.BUS)
+        val once = list.bus(-1)!!
+        assertEquals("06:49 06:54 07:07 08:17", once.train(-1)!!.short())
+        assertEquals("07:49 07:54 08:07 09:17 te laat", once.train(1)!!.short()) // niet eerst dezelfde trein nog een keer
+        // Zelf een latere trein gekozen: dan blijft díe staan.
+        assertEquals("07:19 07:24 08:07 09:17 te laat", list.train(1)!!.bus(-1)!!.short())
+        assertEquals(list.trips.size, list.train(-1)!!.trips.size)
+    }
+
+    @Test fun `andere bus - niet uren wachten, niet omrijden, en alleen als er een bus is`() {
+        fun list(vararg trips: Trip) = PlanInput(1, ochtend, thuis, school, at("09:00"), trips.toList(), by = By.BUS)
+        assertEquals("05:49 05:54 06:07 07:17", list(byBus("05:54", "06:07"), byBus("07:24", "07:37")).bus(-1)!!.short()) // 98 min wachten: dan de trein van toen
+        // Eerder weg en toch later er: geen keuze.
+        assertNull(list(byBus("07:10", "08:37", "9").copy(rides = listOf(bus("07:10", "9"), train("08:37").copy(from = "Heiloo"))), byBus("07:24", "07:37")).bus(-1))
+        assertNull(list(trip("07:20", "08:28"), trip("06:50", "07:58")).bus(-1))
+        // Een halte 6 min verder lopen om 1 min later weg te kunnen: ook niet. Voor 10 min later wel.
+        fun far(bus: String) = byBus(bus, "08:07", "9").run { copy(access = 11, rides = listOf(rides[0].copy(from = "Verderop"), rides[1])) }
+        val near = byBus("07:44", "08:07")
+        assertEquals("07:39 07:44 08:07 09:17 te laat", list(byBus("07:24", "07:37"), near, far("07:51")).bus(1)!!.short())
+        assertNull(list(byBus("07:24", "07:37"), near, far("07:51")).bus(1)!!.bus(1))
+        assertEquals("07:49 08:00 08:07 09:17 te laat", list(byBus("07:24", "07:37"), near, far("08:00")).bus(1)!!.bus(1)!!.short())
+        val gone = byBus("07:14", "07:37").run { copy(rides = listOf(rides[0].copy(cancelled = true), rides[1])) }
+        assertEquals("06:49 06:54 07:37 08:47", list(byBus("06:54", "07:07"), gone, byBus("07:24", "07:37")).bus(-1)!!.short()) // 07:14 rijdt niet
+    }
 
     /** Only cycling or walking, door to door. */
     private fun direct(from: LocalDateTime, to: LocalDateTime) = Trip(from, to)
@@ -81,7 +168,7 @@ class PlannerTest {
     }
 
     @Test fun `extra minuten op het station komen bij het fietsen`() {
-        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(trip("07:20", "08:28")), bike = false, rules = Rules(extra = 3))!!
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(trip("07:20", "08:28")), by = By.WALK, rules = Rules(extra = 3))!!
         val leave = plan.items.single { it.kind == Kind.LEAVE }
         assertEquals("07:07 Lopen naar Amersfoort", "${leave.time.toLocalTime()} ${leave.label}")
         assertEquals(13, leave.minutes)

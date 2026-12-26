@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -57,7 +58,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -188,28 +191,31 @@ fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = tr.minute
 fun NumberDialog(title: String, initial: Int, onDismiss: () -> Unit, onDone: (Int) -> Unit) =
     InputDialog(title, initial.toString(), onDismiss, number = true) { it.toIntOrNull()?.let(onDone) }
 
+/** Asks for a text. [example] is only shown, in grey, as long as you type nothing; it is the answer when you leave it at that. */
 @Composable
-fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) =
-    InputDialog(title, initial, onDismiss) { it.trim().takeIf(String::isNotEmpty)?.let(onDone) }
+fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, example: String = "", onDone: (String) -> Unit) =
+    InputDialog(title, initial, onDismiss, example = example) { it.trim().ifEmpty { example }.takeIf(String::isNotEmpty)?.let(onDone) }
 
 @Composable
-private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, number: Boolean = false, onDone: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
+private fun InputDialog(title: String, initial: String, onDismiss: () -> Unit, number: Boolean = false, example: String = "", onDone: (String) -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) } // all selected: what you type takes its place
     val focus = remember { FocusRequester() }
     Popup(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
+            val same = LocalTextStyle.current // the example as big as what you type
             OutlinedTextField(
                 text,
-                { text = if (number) it.filter(Char::isDigit).take(3) else it },
+                { text = if (number) it.copy(it.text.filter(Char::isDigit).take(3)) else it },
                 Modifier.focusRequester(focus),
+                placeholder = example.ifEmpty { null }?.let { { Text(it, style = same) } },
                 singleLine = true,
                 suffix = if (number) ({ Text("min") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
             )
         },
-        confirmButton = { QuietButton({ onDone(text) }) { Text("OK") } },
+        confirmButton = { QuietButton({ onDone(text.text) }) { Text("OK") } },
         dismissButton = { QuietButton(onDismiss) { Text(tr.cancel) } },
     )
     LaunchedEffect(Unit) { focus.requestFocus() }

@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.Place
 import app.optijd.model.Rules
@@ -15,13 +16,13 @@ import kotlin.math.sqrt
 /** Where trips come from (Transitous); the rest of the app only knows this. */
 interface TrainSource {
     /**
-     * Door-to-door trips [from] → [to] that arrive around [arriveBy], cycling ([bike]) or walking to the first stop:
+     * Door-to-door trips [from] → [to] that arrive around [arriveBy], getting to the train as [by] says (when no bus is in time, then on foot):
      * some in time, a few later (to pick with ‹ ›), sorted by when you leave. [rules] decide which ones are worth
      * an extra search with less cycling or walking. As soon as the best trip is known, [early] gets what is there: enough
      * for the list. The rest (more choices for ‹ ›) can take seconds longer.
      */
     suspend fun trips(
-        from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit = {},
+        from: Spot, to: Spot, arriveBy: LocalDateTime, by: By, rules: Rules, early: suspend (List<Trip>) -> Unit = {},
     ): List<Trip>
 
     /** Live info about this very [trip]: delays, tracks, cancelled. Null when there is none (yet); what is unknown stays as it was. */

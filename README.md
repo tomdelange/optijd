@@ -1,7 +1,7 @@
 # optijd
 
 Android-app die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
-sjabloon en de beste reis van deur tot deur (fiets/lopen + trein, bus, tram, of helemaal met de auto). Heeft je trein
+sjabloon en de beste reis van deur tot deur (fiets, lopen of de bus naar de trein, of helemaal met de auto). Heeft je trein
 vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 In het Nederlands, Engels, Duits, Frans, Spaans en Pools: optijd volgt de taal van je telefoon, of je kiest zelf

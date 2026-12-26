@@ -117,6 +117,7 @@ object Spanish : Texts {
     override val searchingMore = "Buscando más viajes"
     override val noTripInTime = "No se ha encontrado ningún viaje para llegar a tiempo."
     override val mapsFailed = "No se puede abrir Google Maps"
+    override val noBus = "No se ha encontrado ningún autobús para llegar a tiempo. Este viaje empieza a pie."
     override val skipped = "Omitidos:"
     override val skip = "Omitir"
     override val putBack = "Restablecer"

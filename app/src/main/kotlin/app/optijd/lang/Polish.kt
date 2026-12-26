@@ -121,6 +121,7 @@ object Polish : Texts {
     override val searchingMore = "Szukanie kolejnych połączeń"
     override val noTripInTime = "Nie znaleziono połączenia, z którym zdążysz na czas."
     override val mapsFailed = "Nie można otworzyć Map Google"
+    override val noBus = "Nie znaleziono autobusu, z którym zdążysz na czas. Ta podróż zaczyna się pieszo."
     override val skipped = "Pominięte:"
     override val skip = "Pomiń"
     override val putBack = "Przywróć"

@@ -14,7 +14,7 @@ class Maker(private val trains: TrainSource, private val car: CarSource) {
         val to = requireNotNull(list.dest.spot)
         val deadline = Planner.deadline(list.dest, list.arriveBy)
         val trips = if (byCar) listOfNotNull(car.trip(from, to, deadline))
-        else trains.trips(from, to, deadline, list.bike, list.rules) { early(list.copy(trips = it)) }
+        else trains.trips(from, to, deadline, list.by, list.rules) { early(list.copy(trips = it)) }
         return list.copy(trips = trips)
     }
 
@@ -22,6 +22,6 @@ class Maker(private val trains: TrainSource, private val car: CarSource) {
     suspend fun others(list: PlanInput, until: LocalDateTime): PlanInput {
         val from = requireNotNull(list.from.spot)
         val to = requireNotNull(list.dest.spot)
-        return list.copy(trips = trains.trips(from, to, until, list.bike, list.rules), pick = null, kept = null)
+        return list.copy(trips = trains.trips(from, to, until, list.by, list.rules)).unpicked()
     }
 }

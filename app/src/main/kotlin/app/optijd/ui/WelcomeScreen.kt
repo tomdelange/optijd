@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.optijd.lang.tr
+import app.optijd.model.By
 import app.optijd.ui.look.LocalStyle
 
 /** First start (no place with a location yet): where do you live? After "Later" it asks again the next time. */
@@ -23,7 +24,7 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
     var lat by rememberSaveable { mutableStateOf<Double?>(null) }
     var lon by rememberSaveable { mutableStateOf(0.0) }
     var label by rememberSaveable { mutableStateOf("") }
-    var bike by rememberSaveable { mutableStateOf(true) }
+    var way by rememberSaveable { mutableStateOf(By.BIKE) }
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     val loose = LocalStyle.current?.loose ?: Modifier
 
@@ -33,7 +34,7 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LocationRow(lat != null, label, here = tr.useMyLocation) { a, o, l -> lat = a; lon = o; label = l }
                 Text(tr.toFirstStop, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
-                WayChips(bike) { bike = it }
+                WayChips(way) { way = it }
             }
         }
         Text(
@@ -41,7 +42,7 @@ fun WelcomeScreen(edit: Edit, onLater: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = faint,
         )
         Row(loose, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SolidButton({ lat?.let { a -> edit { it.withHome(a, lon, label, bike) } } }, enabled = lat != null) { Text(tr.done) }
+            SolidButton({ lat?.let { a -> edit { it.withHome(a, lon, label, way) } } }, enabled = lat != null) { Text(tr.done) }
             QuietButton(onLater) { Text(tr.later) }
         }
     }

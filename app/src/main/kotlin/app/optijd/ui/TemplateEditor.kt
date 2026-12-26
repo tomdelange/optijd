@@ -103,7 +103,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
 
     val close = { dialog = null }
     when (dialog) {
-        "new" -> TextDialog(tr.newRoutineName, data.copyName(t?.name ?: tr.morning), close) { name -> edit { it.copyTemplate(name) }; close() }
+        "new" -> TextDialog(tr.newRoutineName, "", close, example = data.copyName(t?.name ?: tr.morning)) { name -> edit { it.copyTemplate(name) }; close() }
         "rename" -> if (t != null) TextDialog(tr.routineName, t.name, close) { name -> change { it.copy(name = name) }; close() }
         "delete" -> if (t != null) ConfirmDialog(tr.deleteAsk(t.name), close) { edit { it.withoutTemplate(t.id) } }
         "alarm" -> if (t != null) AlarmDialog(t.steps, close) { id, after ->

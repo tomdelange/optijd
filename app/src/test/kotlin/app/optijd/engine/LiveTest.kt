@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
@@ -41,6 +42,20 @@ class LiveTest {
         assertEquals(at("09:05"), after.compute()!!.expected)
         assertEquals(at("08:13"), late.depart) // de vertraging kan inlopen
         assertEquals("Trein van 08:13 rijdt +10 min. Je bent er om 09:05, te laat.", list.delayNews(null, usual, late)!!.text)
+    }
+
+    @Test fun `zelfde trein met een andere bus - het nieuws geldt daar ook`() {
+        fun bus(at: String, to: String) = ride("Thuis", at, "Alkmaar", to).copy(mode = "BUS")
+        val train = ride("Alkmaar", "08:13", "Utrecht", "08:50", walk = 2)
+        val a = trip(bus("07:55", "08:05"), train)
+        val b = trip(bus("07:25", "07:35"), train.copy(walk = 6))
+        val l = list.copy(trips = listOf(a, b, next))
+        val after = l.withLive(a, a.late(1, 10, 10))
+        assertEquals(listOf(10, 10, 0), after.trips.map { it.delay })
+        assertEquals(6, after.trips[1].rides[1].walk)
+        assertEquals(at("09:05"), after.trips[1].arrive)
+        assertTrue(l.withLive(a, a.cancelled(1)).trips[1].broken) // en rijdt hij niet, dan met geen enkele bus
+        assertFalse(l.withLive(a, a.cancelled(0)).trips[1].broken)
     }
 
     @Test fun `alleen een bericht als er echt iets verandert`() {
@@ -95,7 +110,7 @@ class LiveTest {
         assertEquals(0, list.copy(trips = trips, pick = 1).compute()!!.tripIndex)
     }
 
-    private fun weekly(time: String, vararg days: Int, id: Long = 1) = Repeat(id, school, Place(1, "Thuis"), time, days.toSet(), 1, bike = true, car = false)
+    private fun weekly(time: String, vararg days: Int, id: Long = 1) = Repeat(id, school, Place(1, "Thuis"), time, days.toSet(), 1, By.BIKE, car = false)
 
     @Test fun `weeklijstje - de avond ervoor, en nooit over je eigen lijstje heen`() {
         val r = weekly("09:00", 1, 3)

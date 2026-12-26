@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.optijd.data.Store
+import app.optijd.lang.Vehicle
 import app.optijd.lang.tr
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Place
 
@@ -73,7 +75,7 @@ fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onDelete: (() -> Unit)? 
         NameField(p.name, tr.nameOfPlace, p.locationLabel) { p = p.copy(name = it) }
         LocationRow(p.spot != null, p.locationLabel) { lat, lon, label -> p = p.copy(lat = lat, lon = lon, locationLabel = label) }
         Text(tr.toFirstStop, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
-        WayChips(p.bike) { p = p.copy(bike = it) }
+        WayChips(p.by) { p = p.copy(by = it) }
     }
 }
 
@@ -88,7 +90,10 @@ fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: ((
     }
 }
 
-/** Fiets or Lopen: how you get to the first stop or station (or all the way, when that is quicker). */
+/** Fiets, Lopen or Bus: how you get to the train (or all the way, when that is quicker). With Bus you walk to the bus stop. */
 @Composable
-fun WayChips(bike: Boolean, onChange: (Boolean) -> Unit) =
-    SlideSwitch(listOf(true, false), bike, onChange, { if (it) tr.bike else tr.walk }, { if (it) Ic.Bike else Ic.Walk })
+fun WayChips(way: By, onChange: (By) -> Unit) = SlideSwitch(
+    By.entries, way, onChange,
+    { when (it) { By.BIKE -> tr.bike; By.WALK -> tr.walk; By.BUS -> tr.vehicle(Vehicle.BUS) } },
+    { when (it) { By.BIKE -> Ic.Bike; By.WALK -> Ic.Walk; By.BUS -> Ic.Bus } },
+)

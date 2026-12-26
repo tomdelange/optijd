@@ -117,6 +117,7 @@ object English : Texts {
     override val searchingMore = "Looking for more trips"
     override val noTripInTime = "No trip found that gets you there on time."
     override val mapsFailed = "Could not open Google Maps"
+    override val noBus = "No bus found that gets you there on time. This trip starts on foot."
     override val skipped = "Skipped:"
     override val skip = "Skip"
     override val putBack = "Put back"

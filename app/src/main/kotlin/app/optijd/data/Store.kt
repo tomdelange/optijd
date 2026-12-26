@@ -3,6 +3,7 @@ package app.optijd.data
 import app.optijd.lang.isHome
 import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -21,6 +22,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -37,7 +39,7 @@ data class Chime(
 
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
- * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBike] cycle or walk.
+ * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBy], how you get to the train.
  * [car]: the last choice between public transport and driving. [notify]: tell about delays, also when the app is closed
  * ([askedNotify]: Android's question was shown). [agenda]: show appointments, null = not asked yet. [alarmTone]: null = the alarm sound of the phone. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
@@ -45,7 +47,7 @@ data class Chime(
 data class Settings(
     val preferDirect: Boolean = false,
     val preferDirectMinutes: Int = 15,
-    val hereBike: Boolean = true,
+    @SerialName("hereBike") val hereBy: By = By.BIKE,
     val extraMinutes: Int = 3,
     val askedLocation: Boolean = false,
     val lastUpdateCheck: Long = 0,
@@ -100,11 +102,11 @@ data class AppData(
     fun place(id: Long?) = places.find { it.id == id } ?: looseFrom?.takeIf { it.id == id }
 
     /** A new list without trips yet, with the current settings. Null without a routine. */
-    fun newList(from: Place, dest: Destination, arriveBy: LocalDateTime, bike: Boolean, templateId: Long? = null): PlanInput? {
+    fun newList(from: Place, dest: Destination, arriveBy: LocalDateTime, by: By, templateId: Long? = null): PlanInput? {
         val t = templates.find { it.id == templateId } ?: template ?: return null
         return PlanInput(
-            t.id, t.steps, from.copy(bike = bike), dest, arriveBy,
-            preferDirect = settings.directWithin, bike = bike, extra = settings.extraMinutes, weight = settings.ownWeight,
+            t.id, t.steps, from.copy(by = by), dest, arriveBy,
+            preferDirect = settings.directWithin, by = by, extra = settings.extraMinutes, weight = settings.ownWeight,
         )
     }
 
@@ -118,7 +120,7 @@ data class AppData(
         if (days.isEmpty()) return copy(repeats = rest)
         // "Hier" stays "Hier": the GPS says where that is each time.
         val from = if (list.from.here) Place(Place.HERE, list.from.name) else list.from
-        val new = Repeat(old?.id ?: Store.newId(), list.dest, from, list.arriveBy.toLocalTime().toString(), days, list.templateId, list.bike, list.car)
+        val new = Repeat(old?.id ?: Store.newId(), list.dest, from, list.arriveBy.toLocalTime().toString(), days, list.templateId, list.by, list.car)
         return copy(repeats = (rest + new).sortedBy { it.time })
     }
     fun withoutRepeat(id: Long) = copy(repeats = repeats.filterNot { it.id == id })
@@ -137,8 +139,7 @@ data class AppData(
         val new = change(old)
         val list = last?.takeIf { it.templateId == id }?.let { p ->
             val ids = new.steps.map(Step::id).toSet()
-            val changed = new.steps.filter { s -> old.steps.find { it.id == s.id }?.minutes != s.minutes }.map(Step::id).toSet()
-            p.copy(steps = new.steps, minutes = p.minutes.filterKeys { it in ids && it !in changed }, skipped = p.skipped intersect ids)
+            p.copy(steps = new.steps, minutes = new.keep(old, p.minutes), skipped = p.skipped intersect ids)
         }
         return copy(templates = templates.upsert(new, Template::id), last = list ?: last)
     }
@@ -165,9 +166,9 @@ data class AppData(
     val needsHome get() = places.none { it.spot != null }
 
     /** Welcome screen: home goes in "Thuis" (or the first place without a location, or a new one). */
-    fun withHome(lat: Double, lon: Double, label: String, bike: Boolean): AppData {
+    fun withHome(lat: Double, lon: Double, label: String, by: By): AppData {
         val home = places.find { isHome(it.name) } ?: places.find { it.spot == null } ?: Place(Store.newId(), tr.home)
-        return withPlace(home.copy(lat = lat, lon = lon, locationLabel = label, bike = bike))
+        return withPlace(home.copy(lat = lat, lon = lon, locationLabel = label, by = by))
     }
     fun withoutPlace(id: Long) = copy(places = places.filterNot { it.id == id })
     fun withoutDestination(id: Long) = copy(destinations = destinations.filterNot { it.id == id })
@@ -178,11 +179,10 @@ data class AppData(
      * Nothing happens when you made another list in the meantime.
      */
     fun withMoreTrips(list: PlanInput, trips: List<Trip>): AppData {
-        val now = last?.takeIf { it.trips == list.trips && it.arriveBy == list.arriveBy && it.dest.id == list.dest.id } ?: return this
-        val picked = now.pick?.let(now.trips::getOrNull)
-        val kept = now.kept?.let(now.trips::getOrNull)
-        val all = (trips + listOfNotNull(picked, kept)).distinct()
-        return copy(last = now.copy(trips = all, pick = picked?.let(all::indexOf), kept = kept?.let(all::indexOf)))
+        val now = last?.takeIf { it.trips.take(list.trips.size) == list.trips && it.arriveBy == list.arriveBy && it.dest.id == list.dest.id } ?: return this
+        val (picked, kept, held) = listOf(now.pick, now.kept, now.held).map { it?.let(now.trips::getOrNull) }
+        val all = (trips + listOfNotNull(picked, kept, held)).distinct()
+        return copy(last = now.copy(trips = all, pick = picked?.let(all::indexOf), kept = kept?.let(all::indexOf), held = held?.let(all::indexOf)))
     }
 
     /**
@@ -192,7 +192,7 @@ data class AppData(
     fun withSettings(s: Settings): AppData {
         val list = last?.let { p ->
             val new = p.copy(preferDirect = s.directWithin, extra = s.extraMinutes, weight = s.ownWeight)
-            if (new == p) p else new.copy(pick = null, kept = null)
+            if (new == p) p else new.unpicked()
         }
         return copy(settings = s, last = list)
     }

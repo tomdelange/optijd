@@ -8,12 +8,15 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One step of your routine; [minutes] = time until the next step starts. [bell]: an alarm when it starts;
@@ -24,7 +27,10 @@ data class Step(val id: Long, val name: String, val minutes: Int, val bell: Bool
 
 /** A routine, e.g. "Ochtend": only your own steps, no travel. */
 @Serializable
-data class Template(val id: Long, val name: String, val steps: List<Step>)
+data class Template(val id: Long, val name: String, val steps: List<Step>) {
+    /** Your own [minutes] for one time, after this routine was [old]: they stay, except for steps that are gone or whose minutes you just changed here. */
+    fun keep(old: Template, minutes: Map<Long, Int>) = minutes.filterKeys { id -> steps.any { s -> s.id == id && s.minutes == old.steps.find { it.id == id }?.minutes } }
+}
 
 /** A point on the map, e.g. Padualaan 99 in Utrecht. */
 data class Spot(val lat: Double, val lon: Double)
@@ -33,9 +39,24 @@ data class Spot(val lat: Double, val lon: Double)
 @Serializable
 data class Station(val code: String, val name: String, val lat: Double? = null, val lon: Double? = null)
 
+/** How you get to the train: cycle or walk to the first stop, or walk to a bus stop and take the [BUS] (or tram or metro) from there. */
+@Serializable(ByAsBike::class)
+enum class By { BIKE, WALK, BUS }
+
+/** Up to v0.13 it was "bike": true or false. It is still written like that, with "bus" as the third. */
+object ByAsBike : KSerializer<By> {
+    override val descriptor = PrimitiveSerialDescriptor("By", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: By) = if (value == By.BUS) encoder.encodeString("bus") else encoder.encodeBoolean(value == By.BIKE)
+    override fun deserialize(decoder: Decoder) = when ((decoder as JsonDecoder).decodeJsonElement().jsonPrimitive.content) {
+        "true" -> By.BIKE
+        "bus" -> By.BUS
+        else -> By.WALK
+    }
+}
+
 /**
- * Where you leave from, e.g. "Thuis": a location ([lat]/[lon], shown as [locationLabel]) and whether you
- * usually cycle or walk to the first stop. The route planner picks the stop, train or bus itself.
+ * Where you leave from, e.g. "Thuis": a location ([lat]/[lon], shown as [locationLabel]) and how you
+ * usually get to the train. The route planner picks the stop, train or bus itself.
  * The special place [HERE] is your GPS position.
  */
 @Serializable
@@ -45,7 +66,7 @@ data class Place(
     val lat: Double? = null,
     val lon: Double? = null,
     val locationLabel: String = "",
-    val bike: Boolean = true,
+    @SerialName("bike") val by: By = By.BIKE,
     val station: Station? = null,
 ) {
     val here get() = id == HERE
@@ -105,6 +126,10 @@ data class Ride(
     val departLive: LocalDateTime get() = depart.plusMinutes(delay.toLong())
     val arriveLive: LocalDateTime get() = arrive.plusMinutes(arriveDelay.toLong())
 
+    /** On the safe side: be there by [leaves], and off again by [there]. */
+    val leaves: LocalDateTime get() = minOf(depart, departLive)
+    val there: LocalDateTime get() = maxOf(arrive, arriveLive)
+
     val vehicle
         get() = when (mode) {
             "BUS", "COACH" -> Vehicle.BUS
@@ -113,6 +138,9 @@ data class Ride(
             "FERRY" -> Vehicle.FERRY
             else -> Vehicle.TRAIN
         }
+
+    /** The same vehicle; you can get on somewhere else. */
+    fun same(o: Ride) = if (tripId.isNotEmpty() && o.tripId.isNotEmpty()) tripId == o.tripId else name == o.name && from == o.from && depart == o.depart
 
     /** "Trein", "Bus", ... for the list. */
     val kind get() = tr.vehicle(vehicle)
@@ -152,8 +180,13 @@ data class Trip(
 
     /** Minutes you cycle or walk yourself: to the first stop and from the last, or the whole way. */
     val ownMinutes get() = if (rides.isEmpty()) doorMinutes else access + egress
-    val label get() = rides.firstOrNull()?.kind ?: tr.train
     val live get() = rides.any { it.live }
+
+    /** The first vehicle is a bus, tram, metro or ferry. */
+    val busFirst get() = rides.isNotEmpty() && rides[0].vehicle != Vehicle.TRAIN
+
+    /** The first train in [rides]; what is before it brings you there. 0 when it starts with a train, or when there is none. */
+    val main get() = rides.indexOfFirst { it.vehicle == Vehicle.TRAIN }.coerceAtLeast(0)
 
     /** Largest live delay of any ride, in minutes. */
     val delay get() = rides.maxOfOrNull { maxOf(it.delay, it.arriveDelay) } ?: 0
@@ -169,8 +202,8 @@ data class Trip(
 
     /** The same trip with new live info in its [rides]; on the safe side: earliest departure, latest arrival. */
     fun withRides(rides: List<Ride>) = if (rides.isEmpty()) this else copy(
-        depart = minOf(rides.first().depart, rides.first().departLive),
-        arrive = maxOf(rides.last().arrive, rides.last().arriveLive).plusMinutes(egress.toLong()),
+        depart = rides.first().leaves,
+        arrive = rides.last().there.plusMinutes(egress.toLong()),
         rides = rides,
     )
 }
@@ -179,8 +212,9 @@ data class Trip(
  * Everything needed to (re)compute one list: snapshots of template/place/destination, the trains
  * that were found, and this plan's own tweaks (skipped steps, changed minutes, chosen train).
  * [kept] = the trip this list stays with once there is live info about it: a delay shows, but never quietly picks another train.
+ * [held] = the trip you had when you started to look for another bus to the train: its train stays when it can.
  * Settings (kept in step with Instellingen): [preferDirect] = take a trip without transfers if it leaves at most this
- * many minutes earlier; [bike] = cycle (or walk) to the first stop; [extra] = minutes on the station to park and reach
+ * many minutes earlier; [by] = how you get to the train; [extra] = minutes on the station to park and reach
  * the platform; [weight] = how much each minute of cycling or walking counts, in percent (200 = as 2 minutes).
  */
 @Serializable
@@ -195,15 +229,25 @@ data class PlanInput(
     val skipped: Set<Long> = emptySet(),
     val minutes: Map<Long, Int> = emptyMap(),
     val preferDirect: Int? = null,
-    val bike: Boolean = true,
+    @SerialName("bike") val by: By = By.BIKE,
     val extra: Int = 0,
     val weight: Int = 100,
     val kept: Int? = null,
+    val held: Int? = null,
 ) {
     /** Which list this is: same destination, same moment. */
     val key get() = "${dest.id} $arriveBy"
     val car get() = trips.any { it.car != null }
     val rules get() = Rules(preferDirect, extra, weight / 100.0)
+
+    /** Back to the trip optijd suggests, or to stay with [kept]. */
+    fun unpicked(kept: Int? = null) = copy(pick = null, held = null, kept = kept)
+
+    /** Another bus to the train: [new] instead of [old]. */
+    fun withBus(old: Trip, new: Trip): PlanInput {
+        val all = if (new in trips) trips else trips + new
+        return copy(trips = all, pick = all.indexOf(new), held = held ?: trips.indexOf(old).takeIf { it >= 0 })
+    }
 }
 
 /**
@@ -212,7 +256,8 @@ data class PlanInput(
  */
 @Serializable
 data class Repeat(
-    val id: Long, val dest: Destination, val from: Place, val time: String, val days: Set<Int>, val templateId: Long, val bike: Boolean, val car: Boolean,
+    val id: Long, val dest: Destination, val from: Place, val time: String, val days: Set<Int>, val templateId: Long,
+    @SerialName("bike") val by: By, val car: Boolean,
 ) {
     /** The first time from [now] on, or null without days. */
     fun next(now: LocalDateTime): LocalDateTime? =
@@ -236,13 +281,20 @@ data class Ring(val at: LocalDateTime, val label: String, val step: Long, val af
 /**
  * The alarms you switched on for one list: being at [dest] by [arriveBy]. [rings] still have to go off; [done] = the ones
  * that rang or that you don't need because you are awake, with the time they were meant for. [chimes]: a short signal when a
- * next step starts; they rang or not in [done] too.
+ * next step starts; they rang or not in [done] too. [basis] = where they come from (not known for alarms from before v0.14).
  */
 @Serializable
 data class AlarmSet(
     val destId: Long, val dest: String, val arriveBy: LocalDateTime, val rings: List<Ring>, val done: Map<String, LocalDateTime> = emptyMap(),
-    val chimes: List<Ring> = emptyList(),
+    val chimes: List<Ring> = emptyList(), val basis: Basis? = null,
 )
+
+/**
+ * What the alarms of a list were made from: the routine, when you leave, and what you changed for this time. Enough to make them
+ * again when you change that routine while another list is on the screen.
+ */
+@Serializable
+data class Basis(val template: Long, val leave: LocalDateTime, val skipped: Set<Long> = emptySet(), val minutes: Map<Long, Int> = emptyMap())
 
 /**
  * How to pick a trip. [preferDirect]: a trip without transfers wins if you leave for it at most N min earlier.
@@ -250,15 +302,19 @@ data class AlarmSet(
  */
 data class Rules(val preferDirect: Int? = null, val extra: Int = 0, val weight: Double = 1.0)
 
-enum class Kind { STEP, LEAVE, TRAIN, LEG, ARRIVE }
+enum class Kind { STEP, LEAVE, BUS, TRAIN, LEG, ARRIVE }
 
-/** One line of the computed list. [until] = train arrival, [trip] its details; [stepId] links back to the template step. */
+/**
+ * One line of the computed list. [until] = when you get off, [mode] = the vehicle ([Ride.mode]), [trip] its details; [stepId] links back
+ * to the template step.
+ */
 data class PlanItem(
     val time: LocalDateTime,
     val label: String,
     val minutes: Int?,
     val kind: Kind,
     val until: LocalDateTime? = null,
+    val mode: String? = null,
     val stepId: Long? = null,
     val trip: Trip? = null,
     val bell: Boolean = false,

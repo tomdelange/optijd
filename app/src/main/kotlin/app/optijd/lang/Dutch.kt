@@ -117,6 +117,7 @@ object Dutch : Texts {
     override val searchingMore = "Meer reizen zoeken"
     override val noTripInTime = "Geen reis gevonden waarmee je op tijd bent."
     override val mapsFailed = "Google Maps openen lukt niet"
+    override val noBus = "Geen bus gevonden waarmee je op tijd bent. Deze reis begint met lopen."
     override val skipped = "Overgeslagen:"
     override val skip = "Overslaan"
     override val putBack = "Terugzetten"

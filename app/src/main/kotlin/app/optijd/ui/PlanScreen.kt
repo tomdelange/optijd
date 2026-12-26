@@ -83,6 +83,7 @@ import app.optijd.engine.nearestPlace
 import app.optijd.engine.query
 import app.optijd.engine.saved
 import app.optijd.lang.tr
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -90,6 +91,7 @@ import app.optijd.model.Plan
 import app.optijd.model.PlanInput
 import app.optijd.model.Spot
 import app.optijd.model.Template
+import app.optijd.model.Trip
 import app.optijd.system.AGENDA_PERMISSION
 import app.optijd.system.Ringer
 import app.optijd.system.ageMinutes
@@ -210,12 +212,22 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
         fun step(by: Int) = Planner.shift(input.trips, from, by, Planner.deadline(input.dest, input.arriveBy), input.rules, more)
         step(-1) to step(1)
     }
+    val now = plan.tripIndex?.let(input.trips::getOrNull)
+    val (earlierBus, laterBus) = remember(input, plan) {
+        fun bus(by: Int) = plan.tripIndex?.takeIf { input.by == By.BUS }?.let { Planner.otherBus(input.trips, it, by, input.held ?: it) }
+        bus(-1) to bus(1)
+    }
+    fun take(bus: Trip) = tweak { if (now == null) it else it.withBus(now, bus) }
+    val noBus = input.by == By.BUS && !input.car && now?.busFirst == false
+    Unfold(tr.noBus.takeIf { noBus }) { Notice(Ic.Bus, it) }
     PlanList(
         plan,
         onMinutes = { id, m -> tweak { it.copy(minutes = it.minutes + (id to m)) } },
         onSkip = { id -> tweak { it.copy(skipped = it.skipped + id) } },
-        onEarlier = earlier?.let { i -> { tweak { it.copy(pick = i) } } },
-        onLater = later?.let { i -> { tweak { it.copy(pick = i) } } },
+        onEarlier = earlier?.let { i -> { tweak { it.copy(pick = i, held = null) } } },
+        onLater = later?.let { i -> { tweak { it.copy(pick = i, held = null) } } },
+        onEarlierBus = earlierBus?.let { { take(it) } },
+        onLaterBus = laterBus?.let { { take(it) } },
         onMaps = {
             val drive = input.trips.firstNotNullOfOrNull { it.car }
             val to = input.dest.spot
@@ -232,7 +244,7 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
     }
 
     Fade(input.skipped.isNotEmpty() || input.minutes.isNotEmpty() || input.pick != null) {
-        QuietButton({ tweak { it.copy(skipped = emptySet(), minutes = emptyMap(), pick = null, kept = null) } }) { Text(tr.backToRoutine) }
+        QuietButton({ tweak { it.unpicked().copy(skipped = emptySet(), minutes = emptyMap()) } }) { Text(tr.backToRoutine) }
     }
     AlarmBlock(input, plan, ringer, snack, data.settings.chime.on)
 }
@@ -302,12 +314,12 @@ private fun PlanForm(
     }
     val settings = data.settings
 
-    val herePlace = Place(Place.HERE, tr.here, bike = settings.hereBike)
+    val herePlace = Place(Place.HERE, tr.here, by = settings.hereBy)
     val fromChoices = listOf(herePlace) + data.places
     val dest = data.destination(destId) ?: data.destinations.firstOrNull() ?: data.loose
     val template = data.template
     val place = fromChoices.find { it.id == placeId } ?: data.place(placeId) ?: data.places.firstOrNull() ?: herePlace
-    var bike by rememberSaveable(place.id) { mutableStateOf(place.bike) } // this time only; the place keeps its own
+    var way by rememberSaveable(place.id) { mutableStateOf(place.by) } // this time only; the place keeps its own
     val today = LocalDate.now()
 
     // Suggest where you leave from: the saved place you are at (within 300 m), otherwise "Hier".
@@ -388,7 +400,7 @@ private fun PlanForm(
             from = place.copy(lat = loc.latitude, lon = loc.longitude)
         }
         val start = from.spot ?: return tr.chooseWhere(place.name)
-        val blank = data.newList(from, dest, arriveBy, bike, template.id) ?: return null
+        val blank = data.newList(from, dest, arriveBy, way, template.id) ?: return null
         fun save(input: PlanInput) {
             stage.arrive()
             edit { it.copy(last = input, recentTimes = (listOf(time.format(hhmm)) + it.recentTimes).distinct().take(4)) }
@@ -505,9 +517,9 @@ private fun PlanForm(
                     if (car) Text(
                         tr.jamsIncluded,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) else WayChips(bike) { on ->
-                        bike = on
-                        if (place.here) edit { it.copy(settings = it.settings.copy(hereBike = on)) }
+                    ) else WayChips(way) { on ->
+                        way = on
+                        if (place.here) edit { it.copy(settings = it.settings.copy(hereBy = on)) }
                     }
                 }
             }
@@ -520,7 +532,7 @@ private fun PlanForm(
     when (dialog) {
         "find" -> SearchDialog(tr.addressOrPlace, close) { goLoose(it) }
         "findFrom" -> SearchDialog(tr.addressOrPlace, close) { hit ->
-            val p = Place(Store.looseId(hit.lat, hit.lon), shortName(hit.label), hit.lat, hit.lon, hit.label, bike)
+            val p = Place(Store.looseId(hit.lat, hit.lon), shortName(hit.label), hit.lat, hit.lon, hit.label, way)
             edit { it.copy(looseFrom = p) }
             placeId = p.id
             auto = false
@@ -539,7 +551,7 @@ private fun PlanForm(
     editPlace?.let { p ->
         PlaceDialog(p, { editPlace = null }, onDelete = { edit { it.withoutPlace(p.id) } }.takeIf { data.places.any { it.id == p.id } }) { new ->
             edit { it.withPlace(new) }
-            if (new.id == place.id) bike = new.bike
+            if (new.id == place.id) way = new.by
         }
     }
 }

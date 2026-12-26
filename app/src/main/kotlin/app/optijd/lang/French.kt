@@ -118,6 +118,7 @@ object French : Texts {
     override val searchingMore = "Recherche d'autres trajets"
     override val noTripInTime = "Aucun trajet trouvé pour arriver à l'heure."
     override val mapsFailed = "Impossible d'ouvrir Google Maps"
+    override val noBus = "Aucun bus trouvé pour arriver à l'heure. Ce trajet commence à pied."
     override val skipped = "Ignorées :"
     override val skip = "Ignorer"
     override val putBack = "Remettre"

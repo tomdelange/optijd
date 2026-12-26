@@ -64,6 +64,7 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
             store.update(change)
             val after = store.data.value
             ringer.listChanged(before.last, after.last)
+            ringer.routinesChanged(before.templates, after.templates, after.last)
             if (before.settings.chime != after.settings.chime) ringer.schedule()
         }
     }

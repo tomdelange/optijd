@@ -40,7 +40,13 @@ fun Trip.watchable(now: LocalDateTime) = rides.any { it.tripId.isNotEmpty() } &&
 fun PlanInput.withLive(old: Trip, new: Trip): PlanInput {
     val i = trips.indexOf(old)
     if (i < 0 || old == new) return this
-    return copy(trips = trips.toMutableList().apply { set(i, new) }, kept = if (pick == null && compute()?.tripIndex == i) i else kept)
+    return copy(trips = trips.mapIndexed { n, t -> if (n == i) new else t.withNews(new.rides) }, kept = if (pick == null && compute()?.tripIndex == i) i else kept)
+}
+
+/** Another trip with some of the same [rides] (say the same train, another bus): then the news about those counts here too. */
+private fun Trip.withNews(news: List<Ride>): Trip {
+    val all = rides.map { r -> news.find { it.tripId.isNotEmpty() && it.same(r) && it.from == r.from && it.to == r.to && it.depart == r.depart }?.copy(walk = r.walk) ?: r }
+    return if (all == rides) this else withRides(all)
 }
 
 /**
@@ -68,7 +74,7 @@ fun PlanInput.rescued(broken: Trip, now: LocalDateTime): PlanInput? {
     val catch = after(ready).ifEmpty { after(now) }
     val best = Planner.bestTrip(catch, Planner.deadline(dest, arriveBy), rules)?.let(catch::get)
         ?: catch.minWithOrNull(compareBy({ it.due }, { it.ownMinutes })) ?: return null
-    return copy(pick = null, kept = trips.indexOf(best))
+    return unpicked(kept = trips.indexOf(best))
 }
 
 /** "Trein van 08:13" */

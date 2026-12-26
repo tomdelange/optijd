@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,12 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +66,7 @@ internal val dayFmt: DateTimeFormatter get() = DateTimeFormatter.ofPattern(tr.da
 /**
  * The computed list, paper style: start time · step · duration. The time at the destination is blue, yellow when
  * tight and red when late. Tap a step to change its minutes or skip it (this plan only); ‹ › picks an earlier or
- * later trip (greyed out at the end), ⌄ shows its rides. A 🔔 = an alarm; extra ones are on a small line under their step.
+ * later trip (greyed out at the end), or another bus to the train; ⌄ shows its rides. A 🔔 = an alarm; extra ones are on a small line under their step.
  */
 @Composable
 fun PlanList(
@@ -72,9 +75,12 @@ fun PlanList(
     onSkip: (stepId: Long) -> Unit = {},
     onEarlier: (() -> Unit)? = null,
     onLater: (() -> Unit)? = null,
+    onEarlierBus: (() -> Unit)? = null,
+    onLaterBus: (() -> Unit)? = null,
     onMaps: () -> Unit = {},
 ) {
-    val arrows = onEarlier != null || onLater != null
+    val bus = plan.items.indexOfFirst { it.kind == Kind.BUS } // of more than one, the first: that is when you leave
+    val widest = if (bus < 0) null else plan.items.filter { it.kind == Kind.BUS || it.kind == Kind.TRAIN }.mapNotNull { it.minutes }.maxOrNull()
     val c = MaterialTheme.colorScheme
     val s = LocalStyle.current
     val timeWidth = timeWidth()
@@ -85,12 +91,14 @@ fun PlanList(
         plan.items.forEachIndexed { i, item ->
             val accent = i == 0 || item.kind == Kind.ARRIVE
             val id = item.stepId
+            val (before, after) = if (item.kind == Kind.TRAIN) onEarlier to onLater else if (i == bus) onEarlierBus to onLaterBus else null to null
+            val arrows = before != null || after != null
             key(id ?: "${item.kind} $i") {
                 Column(Modifier.fluid().arrive(i)) {
                     Row(
                         Modifier.fillMaxWidth()
                             .then(if (id != null) Modifier.clickable { open = if (open == id) null else id } else Modifier)
-                            .padding(vertical = if (item.kind == Kind.TRAIN && arrows) 0.dp else 10.dp)
+                            .padding(vertical = if (arrows) 0.dp else 10.dp)
                             .padding(top = if (item.kind == Kind.ARRIVE) space(Den.GOAL) else 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -116,16 +124,17 @@ fun PlanList(
                                 fontWeight = if (accent) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
-                        if (item.kind == Kind.TRAIN) {
-                            Icon(modeIcon(item.trip?.rides?.firstOrNull()?.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
-                            Row { // on one line, also where the arrow comes from another font
-                                Text("${item.label} → ", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
-                                RollText(item.until!!.format(hhmm), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium)
-                            }
-                            Spacer(Modifier.weight(1f).height(20.dp).leader { 0f })
+                        if (item.kind == Kind.TRAIN || item.kind == Kind.BUS) {
+                            Icon(modeIcon(item.mode), null, Modifier.padding(end = 4.dp).size(18.dp), tint = c.primary)
+                            // The arrow apart: it can come from another font, with another height. (Not by baseline: that is lost after rolling.)
+                            Text(item.label, style = MaterialTheme.typography.titleMedium)
+                            Text(" → ", style = MaterialTheme.typography.titleMedium)
+                            RollText(item.until!!.format(hhmm), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.weight(1f).height(20.dp).leader { 0f.takeIf { !arrows } })
                             if (arrows) {
-                                IconTap({ onEarlier?.invoke() }, Modifier.size(36.dp), enabled = onEarlier != null) { Icon(Ic.Left, tr.earlierTrip) }
-                                IconTap({ onLater?.invoke() }, Modifier.size(36.dp), enabled = onLater != null) { Icon(Ic.Right, tr.laterTrip) }
+                                val of = if (i == bus) "${item.label}: " else ""
+                                IconTap({ before?.invoke() }, Modifier.size(36.dp), enabled = before != null) { Icon(Ic.Left, of + tr.earlierTrip) }
+                                IconTap({ after?.invoke() }, Modifier.size(36.dp), enabled = after != null) { Icon(Ic.Right, of + tr.laterTrip) }
                             }
                         } else {
                             var end by remember { mutableFloatStateOf(0f) } // where the name (or its bell) stops
@@ -143,7 +152,14 @@ fun PlanList(
                                 if (item.bell) Icon(Ic.Bell, tr.alarm, ends.padding(start = 6.dp).size(16.dp), tint = c.primary)
                             }
                         }
-                        item.minutes?.let { RollText("$it min", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
+                        item.minutes?.let {
+                            val style = MaterialTheme.typography.bodyMedium
+                            Box(contentAlignment = Alignment.CenterEnd) {
+                                // As wide as the longest of the two, so the arrows of the bus and the train are right under each other.
+                                if (arrows && widest != null) RollText("$widest min", Modifier.alpha(0f).clearAndSetSemantics {}, style = style)
+                                RollText("$it min", style = style, color = c.onSurfaceVariant)
+                            }
+                        }
                     }
                     val extra = item.extraBells
                     if (extra.isNotEmpty()) Column(

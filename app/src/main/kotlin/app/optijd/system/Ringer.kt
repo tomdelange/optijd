@@ -22,7 +22,7 @@ import app.optijd.engine.dueChime
 import app.optijd.engine.earlier
 import app.optijd.engine.follow
 import app.optijd.engine.next
-import app.optijd.engine.nextChime
+import app.optijd.engine.nextChimes
 import app.optijd.engine.rang
 import app.optijd.engine.rings
 import app.optijd.engine.with
@@ -30,6 +30,7 @@ import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
 import app.optijd.model.PlanInput
 import app.optijd.model.Ring
+import app.optijd.model.Template
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class Ringing(val set: AlarmSet, val ring: Ring, val more: List<LocalDateTime>)
 
 /**
- * optijd's own alarm clock. The alarms are in [store]; Android only knows the next one. It goes off as a real alarm: on the
+ * optijd's own alarm clock. The alarms are in [store], and Android knows them too. They go off as real alarms: on the
  * minute, also when the phone sleeps, with the clock icon at the top of the screen. Between the alarms it gives a chime when a
  * step starts, if [wantChimes] (a setting, so not before you unlock the phone).
  */
@@ -54,6 +55,13 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         schedule()
     }
 
+    /** Something went off. Android knows the rest already, so that is left alone; only when there were too many to set. */
+    private fun passed(f: (List<AlarmSet>) -> List<AlarmSet>) {
+        val time = LocalDateTime.now()
+        store.update { f(it).clean(time) }
+        if (maxOf(alarms.value.next(time).size, alarms.value.nextChimes(time).size) >= MOST) schedule()
+    }
+
     fun switchOn(set: AlarmSet) = change { it.with(set) }
     fun switchOff(set: AlarmSet) = change { all -> all.filterNot { it.same(set) } }
 
@@ -65,7 +73,18 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         val set = alarms.value.find { it.belongsTo(after) } ?: return
         val plan = after.compute() ?: return
         if (before?.key == after.key && before.compute()?.let { it.rings() + it.chimes() } == plan.rings() + plan.chimes()) return
-        change { all -> all.map { if (it.same(set)) it.follow(plan, LocalDateTime.now()) else it } }
+        change { all -> all.map { if (it.same(set)) it.follow(after, plan, LocalDateTime.now()) else it } }
+    }
+
+    /**
+     * Routines changed from [before] to [after]: the alarms of other lists made with them follow too. Those of the list on the
+     * screen, [shown], do that by [listChanged].
+     */
+    fun routinesChanged(before: List<Template>, after: List<Template>, shown: PlanInput?) {
+        if (before === after) return
+        val changed = before.mapNotNull { old -> after.find { it.id == old.id && it.steps != old.steps }?.let { old to it } }.ifEmpty { return }
+        val time = LocalDateTime.now()
+        change { all -> all.map { set -> if (shown != null && set.belongsTo(shown)) set else changed.fold(set) { s, (old, new) -> s.follow(old, new, time) } } }
     }
 
     /** The list as the shown one says: after "Meeschuiven". */
@@ -81,35 +100,43 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         return alarmNews(old, new, plan, time)
     }
 
-    /** Tells Android when to wake optijd for the next alarm and the next chime. */
+    /**
+     * Tells Android about every alarm and chime that is still to come. All of them at once: the extra alarms must not depend on
+     * whether optijd may set a new one from the background, while the first is ringing.
+     */
     fun schedule() {
         val manager = app.getSystemService(AlarmManager::class.java) ?: return
         val time = LocalDateTime.now()
-        fun Ring.millis() = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val exact = mayRing(app)
 
         // Not as a real alarm: the clock on your lock screen would show every step as an alarm.
-        val chime = intent(CHIME)
-        val next = alarms.value.nextChime(time)?.takeIf { wantChimes() }?.millis()
-        if (next == null) manager.cancel(chime)
-        else if (mayRing(app)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, chime)
-        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, chime)
-
-        val ring = intent(RING)
-        val at = alarms.value.next(time)?.millis() ?: return manager.cancel(ring)
+        manager.fill(CHIME, if (wantChimes()) alarms.value.nextChimes(time) else emptyList()) { at, chime ->
+            if (exact) setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, chime) else setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, chime)
+        }
         val open = PendingIntent.getActivity(app, 1, Intent(app, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (mayRing(app)) manager.setAlarmClock(AlarmManager.AlarmClockInfo(at, open), ring)
-        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ring) // can be some minutes late; the screen says what to switch on
+        manager.fill(RING, alarms.value.next(time)) { at, ring ->
+            if (exact) setAlarmClock(AlarmManager.AlarmClockInfo(at, open), ring)
+            else setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ring) // can be some minutes late; the screen says what to switch on
+        }
     }
 
-    private fun intent(what: String) = PendingIntent.getBroadcast(
-        app, 0, Intent(app, RingReceiver::class.java).setAction(what), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    /** Sets [times] for [what], each on its own number, and takes back the numbers that are left over from before. */
+    private fun AlarmManager.fill(what: String, times: List<LocalDateTime>, set: AlarmManager.(Long, PendingIntent) -> Unit) {
+        for (i in 0 until MOST) {
+            val at = times.getOrNull(i)
+            if (at != null) intent(what, i, PendingIntent.FLAG_UPDATE_CURRENT)?.let { set(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), it) }
+            else intent(what, i, PendingIntent.FLAG_NO_CREATE)?.let { cancel(it); it.cancel() } ?: break // no gaps, so this was the last
+        }
+    }
+
+    private fun intent(what: String, number: Int, flag: Int): PendingIntent? =
+        PendingIntent.getBroadcast(app, number, Intent(app, RingReceiver::class.java).setAction(what), flag or PendingIntent.FLAG_IMMUTABLE)
 
     /** A step starts: a chime, unless an alarm is ringing. */
     internal fun chime() {
         val time = LocalDateTime.now().plusSeconds(1)
         val due = alarms.value.dueChime(time)?.takeIf { now.value == null && wantChimes() }
-        change { it.chimed(time) }
+        passed { it.chimed(time) }
         due?.let { (set, step) -> ChimeService.start(app, step.at, step.label, "${set.dest} · ${set.arriveBy.format(clock)}") }
     }
 
@@ -117,7 +144,7 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
     internal fun goOff() {
         val time = LocalDateTime.now().plusSeconds(1)
         val (set, ring) = alarms.value.due(time) ?: return schedule()
-        change { it.rang(time) }
+        passed { it.rang(time) }
         now.value = Ringing(set, ring, alarms.value.find { it.same(set) }?.rings.orEmpty().filter { it.step == ring.step && it.after > 0 }.map { it.at })
         app.startForegroundService(Intent(app, RingService::class.java))
     }
@@ -127,6 +154,11 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         val r = now.value ?: return
         now.value = null // the sound and the screen follow
         if (awake) change { it.awake(r.set, r.ring.step) }
+    }
+
+    /** [r] rang long enough. Not when the next alarm has just taken over. */
+    internal fun timeUp(r: Ringing) {
+        if (now.value == r) stop()
     }
 
     /** Try it: rings in 10 seconds, with one extra alarm a minute later. */
@@ -139,6 +171,9 @@ class Ringer(private val app: Application, private val store: AlarmStore, privat
         const val TEST = -2L
         const val RING = "app.optijd.RING"
         const val CHIME = "app.optijd.CHIME"
+
+        /** More alarms than this at the same time are not set; as soon as one went off, the next one is. */
+        private const val MOST = 40
     }
 }
 

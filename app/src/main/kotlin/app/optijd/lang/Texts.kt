@@ -127,6 +127,8 @@ interface Texts {
     val searchingMore: String
     val noTripInTime: String
     val mapsFailed: String
+    /** You wanted to take the bus to the train, but this trip starts on foot. */
+    val noBus: String
     val skipped: String
     val skip: String
     val putBack: String

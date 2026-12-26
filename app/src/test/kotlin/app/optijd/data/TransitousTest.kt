@@ -2,6 +2,7 @@ package app.optijd.data
 
 import app.optijd.engine.Planner
 import app.optijd.engine.compute
+import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.HitKind
 import app.optijd.model.Kind
@@ -43,7 +44,7 @@ class TransitousTest {
     @Test fun `ritten met spoor, richting en overstap`() {
         val trip = trips[1]
         assertEquals(1, trip.transfers)
-        assertEquals("Trein", trip.label)
+        assertEquals("Trein", trip.rides[0].kind)
         val (s56, ic) = trip.rides
         assertEquals(listOf("S56", "IC31"), trip.rides.map { it.name })
         assertEquals("Amersfoort Centraal", s56.from)
@@ -105,7 +106,7 @@ class TransitousTest {
         val all = combine(parsePlan(read("plan_addr.json"), zone).trips, at("08:40"))
         val bus = all[0]
         assertEquals(listOf("203"), bus.rides.map { it.name })
-        assertEquals("Bus", bus.label)
+        assertEquals("Bus", bus.rides[0].kind)
         assertEquals(5, bus.access)
         assertEquals(2, bus.egress)
         assertEquals(at("07:58"), bus.start)
@@ -175,7 +176,7 @@ class TransitousTest {
                 else -> "{}"
             }
         }
-        val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), bike = true, Rules())
+        val trips = Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00"), By.BIKE, Rules())
         // First answer, next page, at most 5 and 7 min cycling, and 3 more for the other choices of ‹ ›.
         assertEquals(7, asked.size)
         assertTrue(asked.none { "maxPreTransitTime=1800" !in it && "maxPostTransitTime" in it })
@@ -185,10 +186,79 @@ class TransitousTest {
         assertEquals("06:00 Fietsen naar Alkmaar Noord", plan.lines()[0])
     }
 
+    private val nine = LocalDateTime.of(2027, 1, 5, 9, 0)
+
+    /** By bus from the Dom tower to Amsterdam; [answer] by how many seconds you may walk to the first stop. Returns the trips and those limits. */
+    private fun byBus(answer: (Int) -> String): Pair<List<Trip>, List<Int>> = runBlocking {
+        val asked = mutableListOf<Int>()
+        val web = Fetch { url, _ ->
+            assertTrue("preTransitModes=WALK" in url && "directModes=WALK" in url)
+            val limit = url.substringAfter("maxPreTransitTime=").substringBefore("&").toInt()
+            if ("pageCursor" in url || "maxPostTransitTime" in url) "{}" else answer(limit).also { asked += limit }
+        }
+        Transitous(web, zone = zone).trips(Spot(52.0907, 5.1214), Spot(52.3791, 4.9003), nine, By.BUS, Rules()) to asked
+    }
+
+    @Test fun `bus naar de trein - minder ver lopen dan het station, dan blijft de bus over`() {
+        val (trips, asked) = byBus { if (it == 900) read("plan_bus_ver.json") else if (it == 840) read("plan_bus.json") else "{}" }
+        assertEquals(listOf(900, 840), asked.take(2)) // 15 min lopen naar het station, dus hooguit 14
+        assertTrue(trips.size >= 5 && trips.all { it.busFirst && it.rides.last().mode == "REGIONAL_RAIL" })
+        val list = PlanInput(1, emptyList(), Place(1, "Dom"), Destination(1, "Amsterdam"), nine, trips, by = By.BUS, extra = 3)
+        val rows = list.compute()!!.items.map { "${it.time.toLocalTime()} ${it.label}" }
+        assertEquals(listOf("08:09 Lopen naar Utrecht, Janskerkhof", "08:19 Bus", "08:29 Trein", "08:55 Lopen naar Amsterdam", "09:00 Amsterdam"), rows)
+    }
+
+    @Test fun `eerdere bussen naar dezelfde trein - elk met meer tijd om over te stappen`() {
+        val trips = parsePlan(read("plan_bus_eerder.json"), zone).trips
+        fun Trip.short() = "${start.toLocalTime()} ${rides[0].name} ${rides[0].depart.toLocalTime()} ${rides.last().depart.toLocalTime()}"
+        // Lijn 7 en tram 20 vallen weg: eerder van huis en toch niet eerder op het station.
+        assertEquals(
+            listOf("08:01 73 08:08 08:19", "07:57 350 08:04 08:19"), trips.filter { it.rides.last().depart == nine.withHour(8).withMinute(19) }.map { it.short() },
+        )
+        assertEquals(1, trips.count { it.rides.last().depart == nine.withHour(8).withMinute(9) }) // lopend naar de trein: geen bus, dus ook geen andere
+        var list = PlanInput(1, emptyList(), Place(1, "Dom"), Destination(1, "Amsterdam"), nine, combine(trips, nine), by = By.BUS)
+        val seen = mutableListOf(list.compute()!!.let { list.trips[it.tripIndex!!] })
+        repeat(6) {
+            val i = list.compute()!!.tripIndex!!
+            list = list.withBus(list.trips[i], Planner.otherBus(list.trips, i, -1, list.held ?: i) ?: return@repeat)
+            seen += list.trips[list.compute()!!.tripIndex!!]
+        }
+        assertEquals(7, seen.size)
+        assertEquals(setOf("08:29"), seen.map { it.rides.last().depart.toLocalTime().toString() }.toSet()) // steeds dezelfde trein
+        assertTrue(seen.zipWithNext().all { (a, b) -> b.start < a.start && b.arrive == a.arrive && !b.broken })
+    }
+
+    @Test fun `alleen met de bus vragen naar eerdere bussen`() = runBlocking {
+        fun asked(by: By) = mutableListOf<String>().also { all ->
+            runBlocking { Transitous(Fetch { url, _ -> "{}".also { all += url } }, zone = zone).trips(Spot(52.0907, 5.1214), Spot(52.3791, 4.9003), nine, by, Rules()) }
+        }
+        assertTrue(asked(By.BUS).let { all -> all.isNotEmpty() && all.all { "&numLegAlternatives=4" in it } })
+        assertTrue((asked(By.WALK) + asked(By.BIKE)).none { "numLegAlternatives" in it })
+    }
+
+    @Test fun `geen bus die op tijd is - dan gewoon lopen`() {
+        val foot = read("plan_bus_ver.json").replace("\"BUS\"", "\"REGIONAL_RAIL\"") // alles begint met een trein
+        val (trips, asked) = byBus { if (it == 1800) foot else "{}" }
+        assertEquals(listOf(900, 1800), asked.take(2))
+        assertTrue(trips.isNotEmpty() && trips.none { it.busFirst })
+        assertTrue(byBus { "{}" }.first.isEmpty())
+    }
+
+    @Test fun `met de bus - liever naar de trein dan drie keer overstappen`() {
+        fun trip(dep: String, arr: String, vararg modes: String) = Trip(at(dep), at(arr), modes.size - 1, modes.map { Ride(it, it, from = "a", to = "b", depart = at(dep), arrive = at(arr)) })
+        val train = trip("07:00", "08:30", "BUS", "REGIONAL_RAIL")
+        val buses = trip("07:20", "08:40", "BUS", "BUS", "BUS")
+        val one = trip("07:30", "08:50", "BUS")
+        val foot = trip("07:40", "08:45", "REGIONAL_RAIL")
+        assertEquals(listOf(train, one), byBus(listOf(train, buses, one, foot), at("09:00")))
+        assertEquals(listOf(buses), byBus(listOf(buses, foot), at("09:00")))
+        assertEquals(listOf(train, foot), byBus(listOf(train, foot).map { if (it == train) it.copy(arrive = at("09:10")) else it }, at("09:00")).map { if (it.busFirst) train else it })
+    }
+
     @Test fun `tijd gaat op hele seconden naar de server`() = runBlocking {
         val asked = mutableListOf<String>()
         val web = Fetch { url, _ -> "{}".also { asked += url } }
-        Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00").plusNanos(163_486_000), bike = true, Rules())
+        Transitous(web, zone = zone).trips(Spot(52.6438, 4.7550), Spot(52.3789, 4.9003), at("07:00").plusNanos(163_486_000), By.BIKE, Rules())
         assertTrue(asked.isNotEmpty() && asked.none { "." in it.substringAfter("&time=").substringBefore("&") })
     }
 

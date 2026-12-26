@@ -2,7 +2,9 @@ package app.optijd.data
 
 import app.optijd.engine.Planner
 import app.optijd.engine.TrainSource
+import app.optijd.lang.Vehicle
 import app.optijd.lang.tr
+import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.Ride
@@ -40,29 +42,48 @@ class Transitous(
     }
 
     override suspend fun trips(
-        from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Boolean, rules: Rules, early: suspend (List<Trip>) -> Unit,
+        from: Spot, to: Spot, arriveBy: LocalDateTime, by: By, rules: Rules, early: suspend (List<Trip>) -> Unit,
     ): List<Trip> = withContext(Dispatchers.Default) {
-        val way = if (bike) "BIKE" else "WALK"
+        val way = if (by == By.BIKE) "BIKE" else "WALK"
+        var far = if (by == By.BUS) TO_BUS else TO_STOP
         // Whole seconds: with a fraction (.163486) the server silently searches days earlier.
         fun query(maxPre: Int? = null, maxPost: Int? = null, until: LocalDateTime = arriveBy) =
             "$base/v6/plan?fromPlace=${point(from)}&toPlace=${point(to)}&time=${enc(until.truncatedTo(ChronoUnit.SECONDS).atZone(zone).toOffsetDateTime().toString())}" +
-                "&arriveBy=true&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=${maxPre ?: 1800}" +
-                "&postTransitModes=WALK" + (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way"
+                "&arriveBy=true&numItineraries=5&detailedLegs=false&preTransitModes=$way&maxPreTransitTime=${maxPre ?: far}" +
+                "&postTransitModes=WALK" + (maxPost?.let { "&maxPostTransitTime=$it" } ?: "") + "&directModes=$way" +
+                if (by == By.BUS) "&numLegAlternatives=$BUSES" else ""
         fun ask(url: String, reserve: Int = 0) = async { orNull { parsePlan(get(url, reserve), zone).trips } }
 
-        val first = parsePlan(get(query()), zone)
+        /** The trips the way you want to go. */
+        fun mine(trips: List<Trip>) = if (by == By.BUS) byBus(combine(trips, arriveBy), arriveBy, rules) else trips
+
+        var first = parsePlan(get(query()), zone)
+        if (by == By.BUS) {
+            suspend fun again(limit: Int) {
+                far = limit
+                first = parsePlan(get(query()), zone).let { Page(first.trips + it.trips, it.next) }
+            }
+            // It can't be told to take a bus to the train. But walk less far than to the station, and only trips with a bus are left.
+            repeat(2) {
+                val station = first.trips.filter { it.rides.isNotEmpty() && !it.busFirst }.minOfOrNull(Trip::access) ?: return@repeat
+                if (station > 1 && station * 60 <= far) again((station - 1) * 60)
+            }
+            if (Planner.bestTrip(mine(first.trips), arriveBy, rules) == null) again(TO_STOP) // no bus in time: on foot, as far as usual
+        }
+
         // Transitous only weighs leaving late and few transfers, so it drops "the same train from a closer station,
         // leaving 1 min earlier". When the best trip has a long ride or walk, ask again with less of it (all at once).
-        val best = Planner.bestTrip(first.trips, arriveBy, rules)?.let(first.trips::get)
+        val start = mine(first.trips)
+        val best = Planner.bestTrip(start, arriveBy, rules)?.let(start::get)
         val closer = best?.let(::followUps).orEmpty().map { (pre, post) -> ask(query(pre, post)) }.awaitAll().flatMap { it.orEmpty() }
-        early(combine(first.trips + closer, arriveBy))
+        early(combine(mine(first.trips + closer), arriveBy))
         // From here on only for ‹ ›: these wait when the server's budget runs low, so your next list stays quick.
         // One page more: trips that arrive a bit later.
         val later = first.next?.let { cursor -> ask("${query()}&pageCursor=${enc(cursor)}", RESERVE).await() }.orEmpty()
         // The same for the other choices of ‹ ›, each up to its own arrival, so they don't cycle far either.
-        val found = first.trips + later
+        val found = mine(first.trips + later)
         val others = otherFollowUps(found, best, arriveBy, rules).map { (pre, post, until) -> ask(query(pre, post, until), RESERVE) }.awaitAll()
-        combine(found + closer + others.flatMap { it.orEmpty() }, arriveBy)
+        combine(mine(first.trips + later + closer + others.flatMap { it.orEmpty() }), arriveBy)
     }
 
     /** One question per train; "refresh-itinerary" would be one for all, but is experimental and knows no cycling. */
@@ -82,6 +103,13 @@ class Transitous(
     private companion object {
         const val NAME = "Transitous"
         const val RESERVE = 4
+
+        /** How far you walk or cycle to the first stop at most, and to one for the bus to the train; in seconds. */
+        const val TO_STOP = 1800
+        const val TO_BUS = 900
+
+        /** How many earlier buses to the same train to ask for. */
+        const val BUSES = 4
         fun point(s: Spot) = "${coord(s.lat)},${coord(s.lon)}"
 
         /** An extra answer that is nice to have: a failure just leaves it out. */
@@ -169,6 +197,7 @@ private class LegDto(
     val headsign: String? = null,
     val tripId: String? = null,
     val intermediateStops: List<StopDto> = emptyList(),
+    val alternatives: List<List<LegDto>> = emptyList(),
 )
 
 @Serializable private class AreaDto(val name: String = "", val default: Boolean = false)
@@ -192,6 +221,7 @@ private val ownWay = setOf("WALK", "BIKE", "CAR", "CAR_PARKING", "RENTAL", "FLEX
  * A plan response → trips in local time. Cancelled trips are dropped; cycling/walking before the first
  * vehicle is [Trip.access], after the last one [Trip.egress]. "direct" answers (only cycling/walking) have no rides.
  * Times are on the safe side: earliest departure, latest arrival of timetable/live (in whole minutes).
+ * A bus to the train can come with earlier ones for the same train ("alternatives"): each makes a trip of its own.
  */
 internal fun parsePlan(body: String, zone: ZoneId): Page {
     val dto = json.decodeFromString<PlanDto>(body)
@@ -236,7 +266,20 @@ internal fun parsePlan(body: String, zone: ZoneId): Page {
             egress = egress,
         )
     }
-    return Page((dto.itineraries + dto.direct).mapNotNull { trip(it.legs) }, dto.nextPageCursor)
+
+    /** When you are at the next stop with the bus of this trip. */
+    fun Trip.change() = rides[0].there.plusMinutes(rides[1].walk.toLong())
+
+    fun earlierBuses(legs: List<LegDto>, trip: Trip?): List<Trip> {
+        val first = legs.indexOfFirst { it.mode !in ownWay }
+        val rest = legs.drop(first + 1).dropWhile { it.mode in ownWay }
+        var last = trip?.takeIf { it.main > 0 }?.change()
+        return legs.getOrNull(first)?.alternatives.orEmpty().mapNotNull { trip(it + rest) }
+            .filter { it.main > 0 && minutes(it.rides[0].there, it.rides[1].leaves) <= Planner.WAIT_MINUTES }
+            .sortedWith(compareByDescending(Trip::start).thenBy { it.change() })
+            .filter { t -> (last?.let(t.change()::isBefore) ?: true).also { if (it) last = t.change() } } // leave earlier, then also be there earlier
+    }
+    return Page((dto.itineraries + dto.direct).flatMap { i -> trip(i.legs).let { listOfNotNull(it) + earlierBuses(i.legs, it) } }, dto.nextPageCursor)
 }
 
 /** Whole minutes, like the list shows them: live times can have seconds (a train 30 s late). */
@@ -274,6 +317,16 @@ internal fun combine(trips: List<Trip>, arriveBy: LocalDateTime): List<Trip> {
     return useful.filter { it.doorMinutes <= 2 * quickest + 30 }
         .distinctBy { Triple(it.start, it.arrive, it.rides.map(Ride::name)) }
         .sortedWith(compareBy({ it.start }, { it.arrive }))
+}
+
+/**
+ * For who takes the bus to the train: the [trips] that start with a bus and then have a train, or one bus all the way. When none
+ * of those is in time, several buses; and otherwise all of them, so you still have a list.
+ */
+internal fun byBus(trips: List<Trip>, arriveBy: LocalDateTime, rules: Rules = Rules()): List<Trip> {
+    val bus = trips.filter(Trip::busFirst)
+    val toTrain = bus.filter { t -> t.transfers == 0 || t.rides.any { it.vehicle == Vehicle.TRAIN } }
+    return listOf(toTrain, bus).find { Planner.bestTrip(it, arriveBy, rules) != null } ?: trips
 }
 
 private val nearby = setOf("NL", "BE", "DE")
