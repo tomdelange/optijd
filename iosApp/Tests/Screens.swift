@@ -27,11 +27,15 @@ final class Screens: XCTestCase {
         return true
     }
 
+    /// Well on the screen. (Not isHittable: that fails the test when half of it is still under the edge.)
+    private func shown(_ it: XCUIElement) -> Bool { it.exists && app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: it.frame.midX, y: it.frame.midY)) }
+
     /// Scrolls until you can tap it, and stands still: a tap while it still rolls only stops that.
-    private func scroll(to start: String) {
-        for _ in 0 ..< 12 where !text(start).isHittable { app.swipeUp(velocity: .slow) }
+    private func scroll(to it: XCUIElement) {
+        for _ in 0 ..< 12 where !shown(it) { app.swipeUp(velocity: .slow) }
         sleep(2)
     }
+    private func scroll(to start: String) { scroll(to: text(start)) }
 
     /// iOS asks something: yes. The buttons have the language of the simulator.
     private func allow() {
@@ -46,9 +50,10 @@ final class Screens: XCTestCase {
 
     /// The alarm rings: "Ik ben wakker", and then it is silent.
     private func wake(_ name: String) {
-        picture(name)
         let awake = phone.buttons.matching(NSPredicate(format: "label CONTAINS 'wakker'")).firstMatch
-        guard awake.waitForExistence(timeout: 5) else {
+        let rings = awake.waitForExistence(timeout: 10)
+        picture(name)
+        guard rings else {
             XCTFail("No alarm to stop")
             phone.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.forEach { print("    t = \($0)") }
             return
@@ -82,8 +87,7 @@ final class Screens: XCTestCase {
         for _ in 0 ..< 3 { app.swipeDown() }
         picture("4-planning")
         let on = app.switches.firstMatch
-        for _ in 0 ..< 5 where !on.isHittable { app.swipeUp(velocity: .slow) }
-        sleep(2)
+        scroll(to: on)
         picture("5-wekkers")
         on.tap()
         if !alarms { allow() }

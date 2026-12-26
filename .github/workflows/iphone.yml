@@ -88,7 +88,7 @@ jobs:
             shared/build
           key: ${{ steps.xcode.outputs.key }}
 
-      - name: Example plan for tomorrow, in an app as SideStore leaves it
+      - name: Example places and routine, in an app as SideStore leaves it
         run: |
           APP=build/xcode/Build/Products/Debug-iphonesimulator/optijd.app
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes": ["sidestore-app.optijd"]}]' "$APP/Info.plist"
@@ -97,7 +97,7 @@ jobs:
           xcrun simctl install booted "$APP"
           DATA="$(xcrun simctl get_app_container booted app.optijd data)/Library/Application Support"
           mkdir -p "$DATA"
-          sed "s/TOMORROW/$(date -v+1d +%F)/" iosApp/Tests/example.json > "$DATA/optijd.json"
+          cp iosApp/Tests/example.json "$DATA/optijd.json"
 
       - name: Tap through the app
         run: |
