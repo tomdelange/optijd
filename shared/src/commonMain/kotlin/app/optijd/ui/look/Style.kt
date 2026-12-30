@@ -49,6 +49,30 @@ enum class Press { MAIN, SOLID, TONAL, EDGE, QUIET }
  */
 enum class Den { GOAL, ALARMS, TRAIL, FROM, BUTTON }
 
+/**
+ * What is left of a block when you want to see more or less through it than its look has by itself: how much of its plain colour comes
+ * on top ([solid]), and how much of the block itself ([body]) and of its edge, shadow and marks ([edge]) is still there.
+ */
+data class Pane(val solid: Float, val body: Float, val edge: Float) {
+    /** What becomes of glass that hides [cover] of what is behind it. */
+    fun of(cover: Float) = if (solid > 0f) cover + (1 - cover) * solid else cover * body
+
+    companion object {
+        /** As the look has it. */
+        val WHOLE = Pane(0f, 1f, 1f)
+
+        /** [clear] = what you chose, 0 (nothing comes through) … 100 (the block is gone); [through] = how see-through the look has it by itself. */
+        fun of(clear: Int?, through: Float): Pane {
+            val see = (clear ?: return WHOLE) / 100f
+            return when {
+                see == through -> WHOLE
+                see < through -> Pane(1 - see / through, 1f, 1f)
+                else -> Pane(0f, (1 - see) / (1 - through), ((1 - see) / minOf(0.25f, 1 - through)).coerceAtMost(1f)) // the edge stays longest: you see where a block is
+            }
+        }
+    }
+}
+
 /** The style of this screen; null = Standaard: plain Material You, as Android draws it. */
 val LocalStyle = compositionLocalOf<Style?> { null }
 
@@ -87,6 +111,9 @@ abstract class Style(val dark: Boolean) {
     /** The clock and the battery on top are white. */
     open val lightBars: Boolean get() = dark
 
+    /** The background of the phone is behind this look: its window is see-through. */
+    open val onWallpaper: Boolean get() = false
+
     // Movement
     open val fps: Int get() = 24 // on a screen of 60 pictures a second this becomes 20
     open val rush: Float get() = 5f // how much faster the background goes while searching
@@ -121,7 +148,12 @@ abstract class Style(val dark: Boolean) {
     }
 
     // Blocks and what is in them
-    abstract fun DrawScope.panel(at: Offset, stage: Stage)
+    /** How much you see through a block of this look, 0 … 1. */
+    open val through: Float get() = 0f
+
+    /** There is a photo behind the blocks: without them, the words need a [cloud] to stand out. */
+    open val busy: Boolean get() = false
+    abstract fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane)
 
     /** On the top edge of the block with your list; may draw above it. */
     open fun DrawScope.crown(stage: Stage) {}

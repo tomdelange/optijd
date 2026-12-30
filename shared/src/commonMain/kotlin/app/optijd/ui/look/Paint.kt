@@ -10,12 +10,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
@@ -25,8 +27,12 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -40,6 +46,7 @@ import app.optijd.model.Plan
 import app.optijd.time.between
 import app.optijd.time.minutesBetween
 import app.optijd.time.now
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -210,6 +217,41 @@ internal fun rememberTrack(plan: Plan) = remember(plan) { Track(plan) }
 
 /** Draws behind, redrawn for every tick of the stage it reads; on its own layer, so that nothing around it is redrawn with it. */
 internal fun Modifier.paint(draw: DrawScope.() -> Unit) = graphicsLayer().drawBehind(draw)
+
+/**
+ * Behind everything in a block that you can see through: the same once more, vague and in [color], for [much] (0 … 1). On a photo words stay
+ * readable that way. All of it is made small and put on the screen large, once: that makes it soft and costs next to nothing. It is on its own
+ * layer, so that scrolling does not make it again.
+ */
+@Composable
+internal fun Modifier.cloud(color: Color, much: () -> Float): Modifier {
+    val whole = rememberGraphicsLayer()
+    val small = rememberGraphicsLayer()
+    val glow = rememberGraphicsLayer()
+    return graphicsLayer().drawWithContent {
+        val k = much()
+        if (k <= 0f) return@drawWithContent drawContent()
+        val dot = 3.dp.toPx()
+        val room = IntSize((size.width / dot).roundToInt() + 2, (size.height / dot).roundToInt() + 2) // one dot around it, for the edges
+        whole.record { this@drawWithContent.drawContent() }
+        small.record(size = room) { translate(1f, 1f) { scale(1 / dot, Offset.Zero) { drawLayer(whole) } } }
+        small.colorFilter = ColorFilter.tint(color)
+        small.compositingStrategy = LayerStrategy.Offscreen
+        small.alpha = k
+        glow.record(size = room) {
+            repeat(8) { i -> // each a little beside the last one: together one smooth glow
+                val turn = i * 0.785f
+                translate(cos(turn) * 0.6f, sin(turn) * 0.6f) { drawLayer(small) }
+            }
+        }
+        glow.compositingStrategy = LayerStrategy.Offscreen
+        glow.pivotOffset = Offset.Zero
+        glow.scaleX = dot
+        glow.scaleY = dot
+        translate(-dot, -dot) { drawLayer(glow) }
+        drawLayer(whole)
+    }
+}
 
 internal val HAIR = 0.75.dp
 

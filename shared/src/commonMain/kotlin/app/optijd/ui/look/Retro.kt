@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
@@ -166,7 +168,20 @@ class Retro : Style(true) {
     }
 
     /** The double wall of a maze. */
-    override fun DrawScope.panel(at: Offset, stage: Stage) = frame(block, wall, 3, 2.dp.toPx(), Color(0xFF2A2E8C))
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
+        val dot = 2.dp.toPx()
+        val inner = Color(0xFF2A2E8C)
+        if (pane === Pane.WHOLE) return frame(block, wall, 3, dot, inner)
+        // see-through: the walls are lines now, with nothing under the ground in between
+        fun line(from: Float, color: Color) = drawPath(Path().apply {
+            fillType = PathFillType.EvenOdd
+            addPath(stairs(size, dot, 3, from))
+            addPath(stairs(size, dot, 3, from + dot))
+        }, color, pane.edge)
+        drawPath(stairs(size, dot, 3, dot), block, pane.body)
+        line(0f, wall)
+        line(2 * dot, inner)
+    }
 
     /** The hero walks to and fro on the edge of the block, and turns around where nobody sees it. */
     override fun DrawScope.crown(stage: Stage) {

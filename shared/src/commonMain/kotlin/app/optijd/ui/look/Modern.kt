@@ -70,11 +70,13 @@ import kotlin.math.sin
 /**
  * One colour combination of Modern: the five [lights] behind the glass, the [main] colour of what you tap, a second one, the ground
  * behind the lights and the [band] that runs around while it searches (its last colour is the first again). [dusk] makes glass
- * a little darker, [lit] is a switch that is on.
+ * a little darker, [lit] is a switch that is on, [knob] what you chose of two in the dark, [block] a block without its glass and [faint]
+ * the small letters on it.
  */
 internal class Hues(
     val lights: List<Color>, val main: Color, val extra: Color, val back: Color, val band: List<Color>,
-    val dusk: Color = lerp(main, Color(0xFF14141C), 0.6f), val lit: Color = lerp(band[0], Color.Black, 0.1f),
+    val dusk: Color = lerp(main, Color(0xFF14141C), 0.6f), val lit: Color = lerp(band[0], Color.Black, 0.1f), val knob: Color = Color(0xFF4A5168),
+    val block: Color? = null, val faint: Color? = null,
 )
 
 internal fun Blend.hues(dark: Boolean): Hues {
@@ -111,15 +113,17 @@ internal fun Blend.hues(dark: Boolean): Hues {
  * Modern: glass blocks floating over slowly moving light, round corners that begin to turn early, and everything that moves is on
  * a spring. While it searches a band of light runs around the edge of the screen.
  */
-class Modern(dark: Boolean, blend: Blend = Blend.AURORA) : Style(dark) {
-    private val hues = blend.hues(dark)
+open class Modern internal constructor(dark: Boolean, private val hues: Hues) : Style(dark) {
+    constructor(dark: Boolean, blend: Blend = Blend.AURORA) : this(dark, blend.hues(dark))
+
     private val ink = if (dark) Color(0xFFF5F6FB) else Color(0xFF0B0D14)
     private val main = hues.main
 
     override val colors = palette(
-        dark, ink = ink, faint = if (dark) Color(0xFFA9AFC0) else Color(0xFF565C6E), primary = main, onPrimary = if (dark) lerp(main, Color.Black, 0.84f) else Color.White,
-        chosen = lerp(main, if (dark) Color(0xFF171A24) else Color.White, if (dark) 0.76f else 0.85f), onChosen = lerp(main, if (dark) Color.White else Color.Black, if (dark) 0.72f else 0.45f),
-        back = hues.back, block = if (dark) Color(0xFF171A24) else Color(0xFFF9FAFE), raised = if (dark) Color(0xFF252A38) else Color(0xFFFFFFFF),
+        dark, ink = ink, faint = hues.faint ?: if (dark) Color(0xFFA9AFC0) else Color(0xFF565C6E), primary = main, onPrimary = if (dark) lerp(main, Color.Black, 0.84f) else Color.White,
+        chosen = lerp(main, if (dark) hues.block ?: Color(0xFF171A24) else Color.White, if (dark) 0.76f else 0.85f), onChosen = lerp(main, if (dark) Color.White else Color.Black, if (dark) 0.72f else 0.45f),
+        back = hues.back, block = hues.block ?: if (dark) Color(0xFF171A24) else Color(0xFFF9FAFE),
+        raised = if (dark) hues.block?.let { lerp(it, Color.White, 0.09f) } ?: Color(0xFF252A38) else Color(0xFFFFFFFF),
         line = ink.copy(alpha = 0.12f), error = if (dark) Color(0xFFFF7A70) else Color(0xFFC8241B), extra = hues.extra,
     )
     override val warning = if (dark) Color(0xFFFFC94D) else Color(0xFF9A5B00)
@@ -209,17 +213,31 @@ class Modern(dark: Boolean, blend: Blend = Blend.AURORA) : Style(dark) {
 
     /** Glass: a little of the light comes through, and the upper edge shines. */
     private fun DrawScope.glass(shape: Path, strong: Float, shine: Float = 1f) {
-        drawPath(shape, Brush.verticalGradient(listOf(Color.White.copy(alpha = strong * if (dark) 1.35f else 1f), Color.White.copy(alpha = strong * if (dark) 0.75f else 0.82f))))
-        drawPath(
-            shape, Brush.linearGradient(listOf(Color.White.copy(alpha = (if (dark) 0.34f else 0.95f) * shine), Color.White.copy(alpha = if (dark) 0.05f else 0.25f), Color.White.copy(alpha = (if (dark) 0.14f else 0.6f) * shine)), Offset.Zero, Offset(size.width, size.height)),
-            style = Stroke(1.dp.toPx()),
-        )
+        pane(shape, strong)
+        rim(shape, shine, 1f)
     }
 
-    override fun DrawScope.panel(at: Offset, stage: Stage) {
+    private fun DrawScope.pane(shape: Path, strong: Float) =
+        drawPath(shape, Brush.verticalGradient(listOf(Color.White.copy(alpha = strong * if (dark) 1.35f else 1f), Color.White.copy(alpha = strong * if (dark) 0.75f else 0.82f))))
+
+    protected fun DrawScope.rim(shape: Path, shine: Float, edge: Float) =
+        drawPath(
+            shape, Brush.linearGradient(listOf(Color.White.copy(alpha = (if (dark) 0.34f else 0.95f) * shine), Color.White.copy(alpha = if (dark) 0.05f else 0.25f), Color.White.copy(alpha = (if (dark) 0.14f else 0.6f) * shine)), Offset.Zero, Offset(size.width, size.height)),
+            style = Stroke(1.dp.toPx()), alpha = edge,
+        )
+
+    override val through get() = if (dark) 0.85f else 0.35f
+
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
         val shape = smooth(size, 28.dp.toPx())
-        shadow(box(), 28.dp.toPx(), if (dark) Color(0x66000000) else Color(0x1F1B2A5C), 18.dp, 8.dp, smooth = true)
-        glass(shape, if (dark) 0.085f else 0.66f)
+        shadow(box(), 28.dp.toPx(), (if (dark) Color(0x66000000) else Color(0x1F1B2A5C)).let { if (pane.edge == 1f) it else it.copy(alpha = it.alpha * pane.edge) }, 18.dp, 8.dp, smooth = true)
+        body(shape, at, stage, pane)
+        rim(shape, 1f, pane.edge)
+    }
+
+    protected open fun DrawScope.body(shape: Path, at: Offset, stage: Stage, pane: Pane) {
+        if (pane.solid > 0f) drawPath(shape, colors.surfaceContainer, pane.solid)
+        pane(shape, (if (dark) 0.085f else 0.66f) * pane.body)
     }
 
     @Composable
@@ -357,7 +375,7 @@ class Modern(dark: Boolean, blend: Blend = Blend.AURORA) : Style(dark) {
         val at = Offset(edge + left * w, edge)
         val part = Size((right - left) * w, h)
         shadow(Rect(at, part), h / 2, Color(0x2E0A1440), 8.dp, 2.dp)
-        drawRoundRect(if (dark) Color(0xFF4A5168) else Color.White, at, part, CornerRadius(h / 2))
+        drawRoundRect(if (dark) hues.knob else Color.White, at, part, CornerRadius(h / 2))
     }
 
     override fun segmentInk(on: Boolean) = if (on) colors.onSurface else colors.onSurfaceVariant

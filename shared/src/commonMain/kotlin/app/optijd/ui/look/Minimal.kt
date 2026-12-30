@@ -146,10 +146,10 @@ class Minimal(phoneDark: Boolean, private val hue: Color, private val shade: Int
     }
 
     /** A sheet in almost the same tint: you see where the list stops and the form begins, and nothing more than that. */
-    override fun DrawScope.panel(at: Offset, stage: Stage) {
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
         val x = SIDE.toPx()
         val y = TOP.toPx()
-        drawRoundRect(sheet, Offset(-x, -y), Size(size.width + 2 * x, size.height + 2 * y), CornerRadius(20.dp.toPx()))
+        drawRoundRect(sheet, Offset(-x, -y), Size(size.width + 2 * x, size.height + 2 * y), CornerRadius(20.dp.toPx()), alpha = pane.body)
     }
 
     /** The name with a dot that breathes; it is the only thing that moves by itself. */

@@ -21,9 +21,13 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import app.optijd.data.Files
+import app.optijd.data.IOException
 import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorFilter
 import org.jetbrains.skia.ColorMatrix
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterBlurMode
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
@@ -37,7 +41,23 @@ import org.jetbrains.skia.Surface
 // Drawing with Skia: iPhone, and the computer that makes test pictures.
 
 /** The whole photo each time; Skia makes the smaller ones it needs. */
-internal actual fun photo(name: String, use: Use, step: Int): ImageBitmap = Image.makeFromEncoded(Files.asset("art/$name.webp")).toComposeImageBitmap()
+internal actual fun photo(name: String, use: Use, step: Int): ImageBitmap = decode(photoFile(name)) ?: throw IOException(name)
+
+internal actual fun picture(dots: Dots): ImageBitmap = Image.makeRaster(
+    ImageInfo(dots.width, dots.height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), ByteArray(dots.size * 4) { i -> (dots.colors[i / 4] shr (8 * (i % 4))).toByte() }, dots.width * 4,
+).toComposeImageBitmap()
+
+internal actual fun jpeg(picture: ImageBitmap): ByteArray = Image.makeFromBitmap(picture.asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, 93)?.bytes ?: throw IOException("jpeg")
+
+/** null = this is not a picture. */
+internal fun decode(file: ByteArray): ImageBitmap? = try {
+    Image.makeFromEncoded(file).toComposeImageBitmap()
+} catch (_: IllegalArgumentException) {
+    null
+}
+
+@Composable
+internal actual fun rememberWallpaper(): Wallpaper? = null
 
 internal actual fun letter(file: String, weight: FontWeight, flexible: Boolean): Font = Font(
     "$file ${weight.weight}", Files.asset("fonts/$file.ttf"), weight, FontStyle.Normal,

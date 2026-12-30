@@ -15,6 +15,7 @@ import app.optijd.time.plusMinutes
 import app.optijd.ui.Ic
 import app.optijd.ui.secondGuest
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.datetime.LocalDateTime
 import org.junit.Assert.assertEquals
@@ -26,11 +27,29 @@ class LookTest {
         for (look in Look.entries) for (biome in Biome.entries) for (shuffle in listOf(true, false)) for (blend in Blend.entries) for (shade in listOf(null, 0, 37, 100)) {
             val choice = LookChoice(look, biome, shuffle, blend, shade)
             for (sky in Sky.entries) assertEquals(choice.copy(sky = sky), LookChoice.decode(choice.copy(sky = sky).encode()))
+            for (behind in Behind.entries) for (photo in listOf(null, 1798647700485)) for (clear in listOf(null, 0, 60, 100)) {
+                val custom = choice.copy(behind = behind, photo = photo)
+                val text = Looks.encode(custom, clear)
+                assertEquals(custom, LookChoice.decode(text))
+                assertEquals(clear, Looks.clear(text))
+            }
         }
         assertEquals(LookChoice(Look.NATURE, Biome.OCEAN, shuffle = true), LookChoice.decode("natuur oceaan wissel")) // zoals v0.12 het bewaarde
         assertEquals(null, LookChoice.decode("minimaal bos tint900").shade)
         assertEquals(LookChoice(), LookChoice.decode("")) // leeg of van een andere versie: Standaard
         assertEquals(LookChoice(), LookChoice.decode("hologram maan"))
+    }
+
+    @Test fun `transparantie - van dicht tot helemaal weg, en onaangeraakt zoals het uiterlijk is ontworpen`() {
+        for (through in listOf(0f, 0.05f, 0.16f, 0.26f, 0.3f, 0.35f, 0.85f)) {
+            assertTrue(Pane.of(null, through) === Pane.WHOLE)
+            assertEquals(Pane.WHOLE, Pane.of((through * 100).roundToInt(), through)) // de stand waarop de schuifbalk begint
+            if (through > 0) assertEquals(1f, Pane.of(0, through).solid)
+            assertEquals(0f to 0f, Pane.of(100, through).run { body to edge })
+            val seen = (0..100).map { Pane.of(it, through).run { 1 - of(1 - through) } } // hoeveel je erdoor ziet
+            for ((a, b) in seen.zipWithNext()) assertTrue("$through: $a $b", b > a)
+            seen.forEachIndexed { i, x -> assertEquals("$through", i / 100f, x, 0.001f) } // 40% is ook echt 40%
+        }
     }
 
     @Test fun `afwisselen - elke keer een ander gebied, en alleen bij Natuur`() {
@@ -132,6 +151,43 @@ class LookTest {
         for (blend in Blend.entries) for (dark in listOf(true, false)) Modern(dark, blend).let { readable("$blend ${if (dark) "donker" else "licht"}", it.colors, it.warning) }
         for (b in Biome.entries) for (dark in listOf(true, false)) landOf(b, dark).let { readable("$b ${if (dark) "donker" else "licht"}", it.colors.run { copy(surface = surfaceContainer) }, it.warning) }
         assertEquals(emptyList<String>(), dull)
+    }
+
+    /** Een verzonnen foto: een paar vlakken, elk in een kleur met wat variatie; vaag, zoals hij achter het glas ligt. */
+    private fun madeUp(random: Random): List<Color> {
+        val grey = random.nextInt(6) == 0
+        val parts = List(1 + random.nextInt(4)) { Triple(random.nextFloat() * 360, if (grey) 0f else random.nextFloat(), random.nextFloat()) }
+        return List(400) { i -> parts[i * parts.size / 400].let { (h, s, l) -> Color.hsl((h + random.nextFloat() * 20) % 360, s, (l + (random.nextFloat() - 0.5f) * 0.2f).coerceIn(0f, 1f)) } }
+    }
+
+    @Test fun `Custom - bij elke foto leesbaar, ook door het glas heen`() {
+        val random = Random(3)
+        repeat(600) { n ->
+            val photo = madeUp(random)
+            for (night in listOf(true, false)) {
+                val mood = Mood(photo, night, least = 0.62f, clear = 4.5f)
+                val style = Modern(mood.dark, mood.hues)
+                readable("foto $n $night", style.colors, style.warning)
+                assertTrue(mood.cover in 0.6f..0.91f && mood.dim in 0.4f..1f)
+                if (night) assertTrue("$n: 's avonds een licht scherm", mood.dark)
+                val c = style.colors
+                val behind = photo.map { Color(it.red * mood.dim, it.green * mood.dim, it.blue * mood.dim) }
+                val hard = behind.count { p -> c.onSurface.on(c.surfaceContainer.copy(alpha = mood.cover).compositeOver(p)) < 4.5f }
+                if (hard > 0) dull += "foto $n $night: $hard plekken"
+            }
+        }
+        for (one in listOf(Color.Black, Color.White, Color.Gray)) for (bright in listOf(true, false)) for (night in listOf(true, false)) // de achtergrond van je telefoon
+            Mood(listOf(one), night, least = 0.64f, clear = 3f, bright = bright).let { m -> Modern(m.dark, m.hues).let { readable("telefoon $one $bright $night", it.colors, it.warning) } }
+        assertEquals(emptyList<String>(), dull.take(12))
+    }
+
+    @Test fun `Custom - de kleine foto komt terug zoals hij is bewaard`() {
+        val random = Random(4)
+        val dots = Dots(90, 200, IntArray(90 * 200) { random.nextInt() or (255 shl 24) })
+        val back = Dots.decode(dots.encode())!!
+        assertEquals(90 to 200, back.width to back.height)
+        assertTrue(dots.colors.contentEquals(back.colors))
+        for (bad in listOf(ByteArray(0), ByteArray(3), ByteArray(9), dots.encode().copyOf(500))) assertEquals(null, Dots.decode(bad))
     }
 
     @Test fun `Minimalistisch - op elke tint van zwart tot wit leesbaar, en het blok goed te zien`() {

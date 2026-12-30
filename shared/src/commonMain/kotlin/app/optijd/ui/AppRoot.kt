@@ -123,5 +123,6 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
                 }
             }
         }
+        framing?.let { FrameScreen(it) }
     }
 }

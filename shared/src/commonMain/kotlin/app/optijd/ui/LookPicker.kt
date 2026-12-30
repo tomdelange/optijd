@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -62,7 +65,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.optijd.lang.tr
+import app.optijd.ui.look.Behind
 import app.optijd.ui.look.Biome
 import app.optijd.ui.look.Blend
 import app.optijd.ui.look.Glyphs
@@ -75,7 +80,9 @@ import app.optijd.ui.look.Looks
 import app.optijd.ui.look.Minimal
 import app.optijd.ui.look.Sky
 import app.optijd.ui.look.Stage
+import app.optijd.ui.look.rememberGallery
 import app.optijd.ui.look.rememberStyle
+import app.optijd.ui.look.rememberWallpaper
 import app.optijd.ui.theme.StyleTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -88,6 +95,12 @@ fun LookPicker() {
     fun choose(choice: LookChoice, at: Offset) {
         if (choice != now) reveal.switch(at) { Looks.choose(choice) }
     }
+    var failed by remember { mutableStateOf(false) }
+    val gallery = rememberGallery { photo ->
+        failed = photo == null
+        framing = photo
+    }
+    val phone = rememberWallpaper() != null
     // One small screen at a time: the phone has to learn all the ways of drawing, and the bar must unfold at once.
     var made by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -97,10 +110,14 @@ fun LookPicker() {
             repeat(2) { withFrameNanos {} }
         }
     }
+    ClearSlider()
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Look.entries.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { look -> Tile(look.label, now.look == look, look.ordinal < made, now.copy(look = look), Modifier.weight(1f)) { at -> choose(now.copy(look = look), at) } }
+                row.forEach { look ->
+                    val empty = look == Look.CUSTOM && now.photo == null && !(phone && now.behind == Behind.PHONE)
+                    Tile(look.label, now.look == look, look.ordinal < made, now.copy(look = look), Modifier.weight(1f), empty = empty) { at -> if (empty) gallery() else choose(now.copy(look = look), at) }
+                }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -123,6 +140,18 @@ fun LookPicker() {
             }
         }
     }
+    if (failed) Text(tr.photoFailed, Modifier.padding(top = 12.dp), MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    Unfold(now.takeIf { it.look == Look.CUSTOM }) { custom ->
+        More(tr.sky) {
+            if (phone) Row(Modifier.selectableGroup(), Arrangement.spacedBy(10.dp)) {
+                Behind.entries.forEach { b ->
+                    val empty = b == Behind.PHOTO && custom.photo == null
+                    Tile(b.label, custom.behind == b, Look.entries.size + b.ordinal < made, custom.copy(behind = b), Modifier.width(100.dp), 0.4f, empty) { at -> if (empty) gallery() else choose(custom.copy(behind = b), at) }
+                }
+            }
+            if (custom.photo != null) EdgeButton(gallery, Modifier.padding(top = if (phone) 8.dp else 0.dp)) { Text(tr.otherPhoto) }
+        }
+    }
     Unfold(now.takeIf { it.look == Look.MINIMAL }) { minimal ->
         More(tr.backdrop) {
             ShadeSlider(minimal.shade, { Looks.show(Looks.now.copy(shade = it)) }) { Looks.choose(Looks.now) }
@@ -140,6 +169,21 @@ fun LookPicker() {
             SwitchRow(tr.shuffle, tr.shuffleInfo, nature.shuffle, Modifier.padding(top = 8.dp)) { on -> choose(nature.copy(shuffle = on), Offset.Zero) }
         }
     }
+}
+
+/** How see-through the blocks are, in every look; all of them change along with your finger. */
+@Composable
+private fun ClearSlider() {
+    val clear = Looks.clear
+    val shown = clear ?: ((LocalStyle.current?.through ?: 0f) * 100).roundToInt()
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        val style = MaterialTheme.typography.bodyLarge
+        Text(tr.glass, Modifier.weight(1f), autoSize = TextAutoSize.StepBased(10.sp, style.fontSize), maxLines = 1, style = style) // one long word
+        if (clear != null) QuietButton({ Looks.see(null); Looks.keep() }) { Text(tr.glassReset) }
+        Text("$shown%", Modifier.widthIn(min = 48.dp), style = MaterialTheme.typography.titleMedium, color = c.primary, textAlign = TextAlign.End)
+    }
+    Dial(shown.toFloat(), 0, 100f, Modifier.padding(bottom = 12.dp).semantics { contentDescription = tr.glass }, Looks::keep) { v -> v.roundToInt().let { if (it != shown) Looks.see(it) } }
 }
 
 /** What else there is to choose in the look you chose. */
@@ -184,9 +228,9 @@ private fun ShadeSlider(shade: Int?, onChange: (Int) -> Unit, onDone: () -> Unit
     )
 }
 
-/** A look you can choose, shown as it is as soon as it is its turn to be [made]. */
+/** A look you can choose, shown as it is as soon as it is its turn to be [made]. [empty] = it needs a photo first. */
 @Composable
-private fun Tile(name: String, on: Boolean, made: Boolean, choice: LookChoice, modifier: Modifier, scale: Float = 0.42f, onClick: (Offset) -> Unit) {
+private fun Tile(name: String, on: Boolean, made: Boolean, choice: LookChoice, modifier: Modifier, scale: Float = 0.42f, empty: Boolean = false, onClick: (Offset) -> Unit) {
     val c = MaterialTheme.colorScheme
     var middle by remember { mutableStateOf(Offset.Zero) }
     val ring by animateFloatAsState(if (on) 1f else 0f, spring(0.7f, 500f), label = "gekozen")
@@ -198,7 +242,11 @@ private fun Tile(name: String, on: Boolean, made: Boolean, choice: LookChoice, m
             Modifier.fillMaxWidth().aspectRatio(0.78f).graphicsLayer { scaleX = 1 - 0.04f * (1 - ring); scaleY = scaleX }
                 .border((1 + 1.5f * ring).dp, lerp(c.outlineVariant, c.primary, ring.coerceIn(0f, 1f)), RoundedCornerShape(18.dp))
                 .padding(3.dp).clip(RoundedCornerShape(15.dp)),
-        ) { Fade(made) { BoxWithConstraints { Preview(choice, minOf(scale, maxWidth / ROOM)) } } }
+            Alignment.Center,
+        ) {
+            if (empty) Box(Modifier.fillMaxSize().background(c.surfaceContainerHighest), Alignment.Center) { Icon(Ic.Add, tr.choosePhoto, Modifier.size(32.dp), tint = c.primary) }
+            else Fade(made) { BoxWithConstraints { Preview(choice, minOf(scale, maxWidth / ROOM)) } }
+        }
         Text(
             name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = if (on) c.primary else c.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
@@ -214,7 +262,7 @@ private val ROOM = 246.dp
 private fun Preview(choice: LookChoice, scale: Float) {
     val style = rememberStyle(choice, isSystemInDarkTheme())
     val density = LocalDensity.current
-    val still = remember { Stage(9f) }
+    val still = remember { Stage(9f, example = true) }
     StyleTheme(style) {
         val c = MaterialTheme.colorScheme
         CompositionLocalProvider(

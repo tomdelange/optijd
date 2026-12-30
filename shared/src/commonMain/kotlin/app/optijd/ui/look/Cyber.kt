@@ -233,26 +233,31 @@ class Cyber : Style(true) {
         })
     }
 
-    override fun DrawScope.panel(at: Offset, stage: Stage) {
+    override val through get() = 0.05f
+
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
         val by = 20.dp.toPx()
         val shape = plate(size, by)
-        drawPath(shape, Brush.verticalGradient(listOf(Color(0xF0111620), Color(0xF00A0B11))))
+        if (pane.solid > 0f) drawPath(shape, colors.surfaceContainer, pane.solid)
+        drawPath(shape, Brush.verticalGradient(listOf(Color(0xF0111620), Color(0xF00A0B11))), pane.body)
+        val edge = pane.edge
+        if (edge == 0f) return
         // lines of a scan, hardly visible
         clipPath(shape) {
             var y = 0f
             while (y < size.height) {
-                drawRect(cyan, Offset(0f, y), Size(size.width, 1.dp.toPx()), alpha = 0.022f)
+                drawRect(cyan, Offset(0f, y), Size(size.width, 1.dp.toPx()), alpha = 0.022f * edge)
                 y += 4.dp.toPx()
             }
         }
-        drawPath(plate(size, by, 0.5.dp.toPx()), cyan.copy(alpha = 0.38f), style = Stroke(1.dp.toPx()))
+        drawPath(plate(size, by, 0.5.dp.toPx()), cyan.copy(alpha = 0.38f * edge), style = Stroke(1.dp.toPx()))
         // the marks: a yellow bar on the left top, red in the cut corner, brackets below
-        drawRect(yellow, Offset(0f, 0f), Size(46.dp.toPx(), 3.dp.toPx()))
-        drawRect(yellow, Offset(50.dp.toPx(), 0f), Size(6.dp.toPx(), 3.dp.toPx()))
-        drawLine(red, Offset(size.width - by, 0f), Offset(size.width, by), 2.5.dp.toPx())
-        drawLine(cyan, Offset(size.width - 18.dp.toPx(), size.height), Offset(size.width, size.height), 2.5.dp.toPx())
-        drawLine(cyan, Offset(size.width, size.height - 18.dp.toPx()), Offset(size.width, size.height), 2.5.dp.toPx())
-        repeat(9) { i -> drawRect(red, Offset(size.width - (28 + i * 5).dp.toPx(), size.height - 5.dp.toPx()), Size((1 + 2 * noise(i + size.height.toInt())).dp.toPx(), 3.dp.toPx()), alpha = 0.7f) }
+        drawRect(yellow, Offset(0f, 0f), Size(46.dp.toPx(), 3.dp.toPx()), edge)
+        drawRect(yellow, Offset(50.dp.toPx(), 0f), Size(6.dp.toPx(), 3.dp.toPx()), edge)
+        drawLine(red, Offset(size.width - by, 0f), Offset(size.width, by), 2.5.dp.toPx(), alpha = edge)
+        drawLine(cyan, Offset(size.width - 18.dp.toPx(), size.height), Offset(size.width, size.height), 2.5.dp.toPx(), alpha = edge)
+        drawLine(cyan, Offset(size.width, size.height - 18.dp.toPx()), Offset(size.width, size.height), 2.5.dp.toPx(), alpha = edge)
+        repeat(9) { i -> drawRect(red, Offset(size.width - (28 + i * 5).dp.toPx(), size.height - 5.dp.toPx()), Size((1 + 2 * noise(i + size.height.toInt())).dp.toPx(), 3.dp.toPx()), alpha = 0.7f * edge) }
     }
 
     /** A drone scans the upper edge. */

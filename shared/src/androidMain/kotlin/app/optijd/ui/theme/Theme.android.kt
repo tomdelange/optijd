@@ -1,12 +1,15 @@
 package app.optijd.ui.theme
 
+import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -21,7 +24,7 @@ internal actual fun phoneColors(dark: Boolean): ColorScheme = when {
 }
 
 @Composable
-internal actual fun Bars(light: Boolean, back: Color?) {
+internal actual fun Bars(light: Boolean, back: Color, clear: Boolean) {
     val activity = LocalActivity.current
     SideEffect {
         val window = activity?.window ?: return@SideEffect
@@ -29,6 +32,13 @@ internal actual fun Bars(light: Boolean, back: Color?) {
             isAppearanceLightStatusBars = !light
             isAppearanceLightNavigationBars = !light
         }
-        if (back != null) window.setBackgroundDrawable(ColorDrawable(back.toArgb()))
+    }
+    DisposableEffect(activity, back, clear) { // before the first picture
+        activity?.window?.let { window ->
+            if (clear) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER) else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(if (clear) 0 else back.toArgb()))
+            window.setFormat(if (clear) PixelFormat.TRANSLUCENT else PixelFormat.UNKNOWN)
+        }
+        onDispose {}
     }
 }

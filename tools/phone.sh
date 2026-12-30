@@ -15,6 +15,7 @@ xcrun simctl install "$PHONE" build/xcode/Build/Products/Debug-iphonesimulator/o
 DATA="$(xcrun simctl get_app_container "$PHONE" app.optijd data)/Library/Application Support"
 mkdir -p "$DATA" "build/screens/$3"
 cp iosApp/Tests/example.json "$DATA/optijd.json" # places and a routine
+xcrun simctl addmedia "$PHONE" iosApp/Tests/example.jpg # a photo to choose; on its side, as a phone keeps them
 
 good=0
 xcodebuild test-without-building -project iosApp/optijd.xcodeproj -scheme optijd -destination "platform=iOS Simulator,id=$PHONE" \

@@ -17,9 +17,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.optijd.ui.Ic
+import app.optijd.ui.framing
 import app.optijd.ui.look.Flash
 import app.optijd.ui.look.LocalReveal
 import app.optijd.ui.look.LocalStage
@@ -45,9 +48,12 @@ val ColorScheme.warning: Color
 @Composable
 internal expect fun phoneColors(dark: Boolean): ColorScheme
 
-/** The clock and the battery on top stay readable ([light] = white letters), and no flash of white in a look with a dark [back]. */
+/**
+ * The clock and the battery on top stay readable ([light] = white letters), and no flash of white in a look with a dark [back]. With
+ * [clear] the window is see-through: behind it is the background of the phone.
+ */
 @Composable
-internal expect fun Bars(light: Boolean, back: Color?)
+internal expect fun Bars(light: Boolean, back: Color, clear: Boolean)
 
 /** The whole screen in the look you chose in Instellingen, with what is behind and in front of it. */
 @Composable
@@ -55,14 +61,18 @@ fun OptijdTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val style = rememberStyle(Looks.now, dark)
     if (style == null) SideEffect { Ic.set = null } else SideEffect { Ic.set = style.icons }
-    Bars(style?.lightBars ?: dark, style?.colors?.background)
     val stage = rememberStage(style)
     val scope = rememberCoroutineScope()
     val camera = rememberCamera()
     val reveal = remember { Reveal(scope, camera) }
+    val phone = style?.onWallpaper == true
+    SideEffect { reveal.clear = phone }
     StyleTheme(style) {
+        Bars(framing != null || style?.lightBars ?: dark, MaterialTheme.colorScheme.background, phone || reveal.closing)
         CompositionLocalProvider(LocalStage provides stage, LocalReveal provides reveal) {
-            Box(Modifier.fillMaxSize().reveal(reveal)) {
+            // Android does not wipe the last picture of a window that was not see-through when it opened
+            val wipe = if (phone || reveal.closing) Modifier.drawBehind { drawRect(Color.Transparent, blendMode = BlendMode.Clear) } else Modifier
+            Box(Modifier.fillMaxSize().then(wipe).reveal(reveal)) {
                 style?.Backdrop(stage)
                 content()
                 style?.Front(stage)
