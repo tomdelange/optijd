@@ -9,8 +9,9 @@ een taal in Instellingen. Verbetering van een vertaling? De teksten staan in `sh
 
 ## Uiterlijk
 
-In **Instellingen → Uiterlijk** kies je hoe optijd eruitziet: Standaard, Modern, Minimalistisch, Retro, Cyberpunk of
-Natuur (oerwoud, poolgebied, bos, oceaan of woestijn, of elke keer een ander gebied). Bij Modern kies je uit zes
+In **Instellingen → Uiterlijk** kies je hoe optijd eruitziet: Standaard, Modern, Minimalistisch, Retro, Cyberpunk,
+Natuur (oerwoud, poolgebied, bos, oceaan of woestijn, of elke keer een ander gebied) of Galaxy (een foto van de ruimte,
+of een sterrenstelsel dat langzaam draait). Bij Modern kies je uit zes
 kleurcombinaties, bij Minimalistisch schuif je de achtergrond van zwart naar wit. De indeling blijft overal gelijk.
 De bewegingen zijn rustig en staan stil als je batterijbesparing aanzet of animaties uitzet.
 
@@ -19,6 +20,7 @@ Veeg op het beginscherm naar links voor de instellingen, en naar rechts om terug
 ![Standaard, Modern, Minimalistisch, Retro en Cyberpunk](docs/uiterlijk-1.webp)
 ![Natuur: oerwoud, poolgebied, bos, oceaan en woestijn](docs/uiterlijk-2.webp)
 ![Kleuren van Modern en tinten van Minimalistisch](docs/uiterlijk-3.webp)
+![Galaxy: Foto, Live, een planning maken, de wekker en de keuze in Instellingen](docs/uiterlijk-4.webp)
 
 De makers van de foto's, dieren, symbolen en letters staan in [CREDITS.md](CREDITS.md).
 

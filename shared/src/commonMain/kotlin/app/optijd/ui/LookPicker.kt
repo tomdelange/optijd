@@ -72,13 +72,14 @@ import app.optijd.ui.look.Look
 import app.optijd.ui.look.LookChoice
 import app.optijd.ui.look.Looks
 import app.optijd.ui.look.Minimal
+import app.optijd.ui.look.Sky
 import app.optijd.ui.look.Stage
 import app.optijd.ui.look.rememberStyle
 import app.optijd.ui.theme.StyleTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** Instellingen → Uiterlijk: a small real screen of every look; under Natuur also the five places and "Afwisselen". */
+/** Instellingen → Uiterlijk: a small real screen of every look; what else there is to choose in it is right below. */
 @Composable
 fun LookPicker() {
     val reveal = LocalReveal.current
@@ -99,6 +100,7 @@ fun LookPicker() {
         Look.entries.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { look -> Tile(look.label, now.look == look, look.ordinal < made, now.copy(look = look), Modifier.weight(1f)) { at -> choose(now.copy(look = look), at) } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -107,6 +109,15 @@ fun LookPicker() {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(10.dp)) {
                 Blend.entries.forEach { b ->
                     Tile(b.label, modern.blend == b, Look.entries.size + b.ordinal < made, LookChoice(Look.MODERN, blend = b), Modifier.width(84.dp), 0.34f) { at -> choose(modern.copy(blend = b), at) }
+                }
+            }
+        }
+    }
+    Unfold(now.takeIf { it.look == Look.GALAXY }) { galaxy ->
+        More(tr.sky) {
+            Row(Modifier.selectableGroup(), Arrangement.spacedBy(10.dp)) {
+                Sky.entries.forEach { s ->
+                    Tile(s.label, galaxy.sky == s, Look.entries.size + s.ordinal < made, LookChoice(Look.GALAXY, sky = s), Modifier.width(100.dp), 0.4f) { at -> choose(galaxy.copy(sky = s), at) }
                 }
             }
         }

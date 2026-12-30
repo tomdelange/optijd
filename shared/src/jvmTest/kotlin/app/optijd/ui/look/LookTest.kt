@@ -25,7 +25,7 @@ class LookTest {
     @Test fun `je keuze wordt bewaard en teruggelezen`() {
         for (look in Look.entries) for (biome in Biome.entries) for (shuffle in listOf(true, false)) for (blend in Blend.entries) for (shade in listOf(null, 0, 37, 100)) {
             val choice = LookChoice(look, biome, shuffle, blend, shade)
-            assertEquals(choice, LookChoice.decode(choice.encode()))
+            for (sky in Sky.entries) assertEquals(choice.copy(sky = sky), LookChoice.decode(choice.copy(sky = sky).encode()))
         }
         assertEquals(LookChoice(Look.NATURE, Biome.OCEAN, shuffle = true), LookChoice.decode("natuur oceaan wissel")) // zoals v0.12 het bewaarde
         assertEquals(null, LookChoice.decode("minimaal bos tint900").shade)
@@ -58,6 +58,25 @@ class LookTest {
         val photos = File("assets/art").list()!!.filter { it.startsWith("beast_") }.map { it.substringBefore('.') }.toSet()
         val used = Regex(""""(beast_\w+)"""").findAll(File("src/commonMain/kotlin/app/optijd/ui/look/Lands.kt").readText()).map { it.groupValues[1] }.toSet()
         assertEquals(photos, used)
+    }
+
+    @Test fun `Galaxy - elke foto is er, en wordt gebruikt`() {
+        val photos = File("assets/art").list()!!.filter { it.startsWith("galaxy_") }.map { it.substringBefore('.') }.toSet()
+        val used = Regex(""""(galaxy_\w+)"""").findAll(File("src/commonMain/kotlin/app/optijd/ui/look/Galaxy.kt").readText()).map { it.groupValues[1] }.toSet()
+        assertEquals(photos, used)
+    }
+
+    @Test fun `Galaxy - elke ster van je dag op zijn beurt, en nooit op elkaar`() {
+        val random = Random(2)
+        val days = listOf(listOf(0f, 1f), listOf(0f, 0f, 0f, 1f), listOf(0f, 0.97f, 0.98f, 0.99f, 1f), List(30) { it / 29f }) + List(200) { n -> listOf(0f) + List(n % 14) { random.nextFloat() }.sorted() + 1f }
+        for (marks in days) {
+            val spots = constellation(marks)
+            assertEquals(marks.size, spots.size)
+            assertEquals("$marks", 0f, spots.first().x, 0.001f)
+            assertEquals("$marks", 1f, spots.last().x, 0.001f)
+            for ((a, b) in spots.zipWithNext()) assertTrue("$marks", b.x - a.x >= minOf(0.08f, 0.9f / (marks.size - 1)) - 0.001f)
+            for (s in spots) assertTrue("$marks", s.y in 0.1f..0.9f)
+        }
     }
 
     @Test fun `Natuur - hooguit twee dieren op de lijst, en naast elkaar geen twee dezelfde`() {
@@ -108,7 +127,7 @@ class LookTest {
         // Minimalistisch neemt de kleur van je achtergrond over: donkere tinten overdag, lichte 's avonds, zoals Android ze geeft
         val day = listOf(0xFF4B5C92, 0xFF8B4A62, 0xFF4C662B, 0xFF904A43, 0xFF6D5E0F).map { Minimal(false, Color(it)) }
         val night = listOf(0xFFB4C5FF, 0xFFFFB1C8, 0xFFB1D18A, 0xFFFFB4AB, 0xFFDBC66E).map { Minimal(true, Color(it)) }
-        val styles = listOf(Retro(), Cyber()) + day + night
+        val styles = listOf(Retro(), Cyber(), Galaxy(Sky.PHOTO), Galaxy(Sky.LIVE)) + day + night
         for (s in styles) readable("${s::class.simpleName} ${if (s.dark) "donker" else "licht"}", s.colors, s.warning)
         for (blend in Blend.entries) for (dark in listOf(true, false)) Modern(dark, blend).let { readable("$blend ${if (dark) "donker" else "licht"}", it.colors, it.warning) }
         for (b in Biome.entries) for (dark in listOf(true, false)) landOf(b, dark).let { readable("$b ${if (dark) "donker" else "licht"}", it.colors.run { copy(surface = surfaceContainer) }, it.warning) }

@@ -135,10 +135,21 @@ final class Screens: XCTestCase {
         sleep(2)
         picture("13-natuur-planning")
         tap("Instellingen")
+        scroll(to: "Galaxy")
+        tap("Galaxy")
+        scroll(to: "Live")
+        tap("Live")
+        sleep(2)
+        picture("14-galaxy")
+        for _ in 0 ..< 3 { app.swipeDown() }
+        tap("Terug")
+        sleep(2)
+        picture("15-galaxy-planning")
+        tap("Instellingen")
         scroll(to: "Taal van je telefoon")
         tap("Taal van je telefoon")
         tap("English")
         sleep(2)
-        picture("14-english")
+        picture("16-english")
     }
 }

@@ -13,7 +13,7 @@ import kotlin.random.Random
 
 /** The looks of the app, under Instellingen → Uiterlijk. Standaard is Material You; the others are a [Style]. */
 enum class Look(val code: String) {
-    STANDARD("standaard"), MODERN("modern"), MINIMAL("minimaal"), RETRO("retro"), CYBER("cyber"), NATURE("natuur");
+    STANDARD("standaard"), MODERN("modern"), MINIMAL("minimaal"), RETRO("retro"), CYBER("cyber"), NATURE("natuur"), GALAXY("galaxy");
 
     val label get() = when (this) {
         STANDARD -> tr.lookStandard
@@ -22,6 +22,7 @@ enum class Look(val code: String) {
         RETRO -> tr.lookRetro
         CYBER -> tr.lookCyber
         NATURE -> tr.lookNature
+        GALAXY -> tr.lookGalaxy
     }
 }
 
@@ -36,6 +37,13 @@ enum class Biome(val code: String) {
         OCEAN -> tr.ocean
         DESERT -> tr.desert
     }
+}
+
+/** The two backgrounds of [Look.GALAXY]: a photo, or one that moves. */
+enum class Sky(val code: String) {
+    PHOTO("foto"), LIVE("live");
+
+    val label get() = if (this == PHOTO) tr.skyPhoto else tr.skyLive
 }
 
 /** The colour combinations of [Look.MODERN]. */
@@ -58,8 +66,9 @@ enum class Blend(val code: String) {
  */
 data class LookChoice(
     val look: Look = Look.STANDARD, val biome: Biome = Biome.FOREST, val shuffle: Boolean = false, val blend: Blend = Blend.AURORA, val shade: Int? = null,
+    val sky: Sky = Sky.PHOTO,
 ) {
-    fun encode() = listOfNotNull(look.code, biome.code, "wissel".takeIf { shuffle }, blend.code.takeIf { blend != Blend.AURORA }, shade?.let { "$TINT$it" }).joinToString(" ")
+    fun encode() = listOfNotNull(look.code, biome.code, "wissel".takeIf { shuffle }, blend.code.takeIf { blend != Blend.AURORA }, shade?.let { "$TINT$it" }, sky.code.takeIf { sky != Sky.PHOTO }).joinToString(" ")
 
     /** For the next time you open the app: with [shuffle] never twice the same place in a row. */
     fun next(random: Random = Random) = if (look == Look.NATURE && shuffle) copy(biome = (Biome.entries - biome).random(random)) else this
@@ -77,6 +86,7 @@ data class LookChoice(
                 "wissel" in words,
                 Blend.entries.find { it.code in words } ?: base.blend,
                 words.firstNotNullOfOrNull { w -> w.takeIf { it.startsWith(TINT) }?.removePrefix(TINT)?.toIntOrNull()?.takeIf { it in 0..100 } },
+                Sky.entries.find { it.code in words } ?: base.sky,
             )
         }
     }

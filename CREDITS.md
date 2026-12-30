@@ -70,6 +70,27 @@ Allemaal [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ("no rights r
 | | [Schorpioen](https://www.inaturalist.org/observations/186296027) | Dylan C Thomas |
 | | [Schorpioen in uv-licht](https://www.inaturalist.org/observations/24608847) | Kyle Nessen |
 
+## Ruimte (Galaxy)
+
+De achtergronden zijn gemaakt van foto's van telescopen, met de licentie
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Voor optijd uitgesneden, blauw gekleurd en samengevoegd: de
+sterren en nevels achter beide sterrenstelsels komen uit de foto van de Carinanevel.
+
+| Gebruikt als | Foto | Maker |
+|---|---|---|
+| Foto | [Arp 273](https://esahubble.org/images/heic1107a/) | NASA, ESA and the Hubble Heritage Team (STScI/AURA) |
+| Live | [NGC 1232](https://www.eso.org/public/images/eso9845d/) | ESO |
+| Sterren en nevels | [Carinanevel](https://www.eso.org/public/images/eso1208a/) | ESO/T. Preibisch |
+
+Deze twee zijn van NASA en vrij van rechten. Voor optijd uitgeknipt en verkleind; de aarde is ook blauwer gemaakt.
+
+| Gebruikt als | Foto | Maker |
+|---|---|---|
+| Astronaut | [Bruce McCandless II, 1984](https://commons.wikimedia.org/wiki/File:Bruce_McCandless_II_during_EVA_in_1984.jpg) | NASA |
+| Aarde op het wekkerscherm | [The Blue Marble](https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg) | NASA, bemanning van Apollo 17 |
+
+NASA, ESA, ESO en de afgebeelde astronaut hebben niets met optijd te maken en bevelen het niet aan.
+
 ## Symbolen
 
 - [Material Symbols](https://fonts.google.com/icons) van Google, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
@@ -91,3 +112,4 @@ Allemaal onder de [SIL Open Font License 1.1](licenses/OFL-1.1.txt). In de app z
 | Rajdhani | Cyberpunk | 2014 Indian Type Foundry (info@indiantypefoundry.com) |
 | Fraunces | Natuur | 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces) |
 | Nunito | Natuur | 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) |
+| Space Grotesk | Galaxy | 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |

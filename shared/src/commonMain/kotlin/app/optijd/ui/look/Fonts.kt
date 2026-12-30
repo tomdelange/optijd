@@ -13,6 +13,7 @@ internal object Fonts {
     val jost = flexible("jost", 300, 400, 500, 600)
     val nunito = flexible("nunito", 400, 500, 600, 700, 800)
     val fraunces = flexible("fraunces", 400, 500, 600, 700)
+    val grotesk = flexible("space_grotesk", 400, 500, 600, 700)
     val jersey = FontFamily(fixed("jersey"))
     val arcade = FontFamily(fixed("press_start"))
     val rajdhani = FontFamily(
