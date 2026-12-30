@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""The source SideStore reads to find optijd and its updates: tools/sidestore.py <version> <build> <ipa>. Goes with each release.
+"""Makes the tested iPhone app ready for a release: tools/sidestore.py <version> <build> <tested ipa> <new ipa>.
+
+The new .ipa only differs in its version. Prints the source that SideStore reads to find optijd and its updates.
 
 Format: https://faq.altstore.io/developers/make-a-source
 """
@@ -13,10 +15,15 @@ import zipfile
 REPO = "https://github.com/tomdelange/optijd"
 RAW = "https://raw.githubusercontent.com/tomdelange/optijd/main"
 
-version, build, ipa = sys.argv[1:]
-with zipfile.ZipFile(ipa) as z:
-    info = plistlib.loads(z.read("Payload/optijd.app/Info.plist"))
-assert info["CFBundleShortVersionString"] == version and info["CFBundleVersion"] == build
+version, build, tested, ipa = sys.argv[1:]
+info = {}
+with zipfile.ZipFile(tested) as old, zipfile.ZipFile(ipa, "w") as new:
+    for file in old.infolist():
+        data = old.read(file)
+        if file.filename == "Payload/optijd.app/Info.plist":  # the app is not signed yet, so this may still change
+            info = plistlib.loads(data) | {"CFBundleShortVersionString": version, "CFBundleVersion": build}
+            data = plistlib.dumps(info, fmt=plistlib.FMT_BINARY)
+        new.writestr(file, data)
 
 about = (
     "Vertel waar en hoe laat je er moet zijn. optijd rekent terug wanneer je weg moet en hoe laat je opstaat, met het echte reisschema, "

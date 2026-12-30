@@ -153,3 +153,7 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim d
 ```sh
 git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet de .apk (Android), de .ipa en optijd-iphone.json (iPhone, SideStore) bij Releases
 ```
+
+De iPhone-app wordt maar één keer gebouwd en getest: na een push naar `ios`. Zijn die tests goed, voeg `ios` dan samen met `main` en zet het
+label. GitHub herkent dat het precies dezelfde bestanden zijn (`tools/tested.sh`), neemt de geteste app over en zet er alleen het
+versienummer in. Verandert er na de test nog iets, al is het één letter, dan bouwt en test hij opnieuw.
