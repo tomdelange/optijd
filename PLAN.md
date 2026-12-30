@@ -79,7 +79,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Plekken (v0.8) | **geen tab** meer: in de keuzelijsten "Waar moet je zijn?" en "Vanaf" heeft elke plek **✏** (naam, locatie, marge of fiets/lopen) en 🗑, plus "Nieuwe…". Maak zonder locatie → het ✏-venster gaat vanzelf open |
 | Eerste keer (v0.8) | **welkomscherm** "Waar woon je?" zolang er geen plek met locatie is: zoeken of **Gebruik mijn locatie**, Fiets/Lopen, Klaar (→ plek Thuis). **Later** mag; dan vraagt hij het de volgende keer dat je de app opent weer |
 | Laatste stuk | eigen regel in het lijstje: `08:51  Lopen naar School  4 min` |
-| Minuten | − / + knoppen: **1 min** in het sjabloon (✏), 5 min voor alleen deze keer; tik op getal = typen |
+| Minuten | − / + knoppen: **5 min** per tik (v0.17; van 22 naar 20 of 25), precies = tik op het getal en typ het |
 | Volgorde stappen | slepen aan handvat ≡ |
 | Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
 | Vervoer | alle OV (trein, bus, tram, metro, pont), **onbeperkt** overstappen |
