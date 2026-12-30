@@ -160,3 +160,7 @@ git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet de .apk (Andr
 De iPhone-app wordt maar één keer gebouwd en getest: na een push naar `ios`. Zijn die tests goed, voeg `ios` dan samen met `main` en zet het
 label. GitHub herkent dat het precies dezelfde bestanden zijn (`tools/tested.sh`), neemt de geteste app over en zet er alleen het
 versienummer in. Verandert er na de test nog iets, al is het één letter, dan bouwt en test hij opnieuw.
+
+Wachten op een Mac van GitHub duurt lang. Daarom eerst hier testen (`WalkTest`, zie README, ongeveer een minuut) en pas aan het eind één keer
+naar `ios`. Android wacht daar niet op: een label op `main` zet de .apk er in een paar minuten bij. Is de iPhone-test later klaar, start dan de
+iPhone-taak van dat label opnieuw (`gh run rerun`); die zet de .ipa en `optijd-iphone.json` er alsnog bij.

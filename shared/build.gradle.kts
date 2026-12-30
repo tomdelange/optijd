@@ -52,7 +52,14 @@ kotlin {
         androidMain.dependencies { implementation(libs.activity.compose) }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui.test)
             implementation(libs.junit)
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
+    // The walks through the app as an iPhone draws it (WalkTest.kt): on GitHub real iPhones do that, and it would only hold up a release.
+    if (System.getenv("CI") != null) filter { excludeTestsMatching("*WalkIPhone*"); excludeTestsMatching("*LooksLight*"); excludeTestsMatching("*LooksDark*") }
 }

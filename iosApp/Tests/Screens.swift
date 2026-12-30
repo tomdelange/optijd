@@ -34,10 +34,13 @@ final class Screens: XCTestCase {
         return app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: at.midX, y: at.midY))
     }
 
-    /// Scrolls until you can tap it, and stands still: a tap while it still rolls only stops that.
+    /// Scrolls until you can tap it. First it looks when the page stands still: what is there while it rolls, can be gone a moment later.
     private func scroll(to it: XCUIElement) {
-        for _ in 0 ..< 12 where !shown(it) { app.swipeUp(velocity: .slow) }
-        sleep(2)
+        for _ in 0 ..< 12 where !shown(it) {
+            app.swipeUp(velocity: .slow)
+            sleep(2)
+        }
+        sleep(1) // what unfolds next to it pushes it aside
     }
     private func scroll(to start: String) { scroll(to: text(start)) }
 

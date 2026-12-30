@@ -60,6 +60,10 @@ De iPhone-app bouwen kan alleen op een Mac: `cd iosApp && xcodegen && open optij
 ([iphone.yml](.github/workflows/iphone.yml)) en bewaart plaatjes van de app in de simulator. Of de gedeelde code klopt voor
 iPhone zie je ook op Linux: `./gradlew :shared:compileKotlinIosArm64`.
 
+Hoe de app er op een iPhone uitziet, zie je zonder Mac in ongeveer een minuut: `./gradlew :shared:jvmTest --tests '*Walk*' --tests '*Looks*Test'`
+([WalkTest.kt](shared/src/jvmTest/kotlin/app/optijd/ui/WalkTest.kt)). Die test loopt met een vinger door de hele app op een iPhone 17 en een
+iPhone SE en bewaart de plaatjes in `shared/build/screens`. Alleen wat van iOS zelf is (de wekker, het fotoscherm) zit er niet in.
+
 De ondertekensleutel staat in `.signing/` (niet in git). **Kwijt = updates niet meer mogelijk**
 zonder de app te verwijderen, dus bewaar een kopie.
 
