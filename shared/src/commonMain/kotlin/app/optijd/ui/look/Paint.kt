@@ -220,8 +220,8 @@ internal fun Modifier.paint(draw: DrawScope.() -> Unit) = graphicsLayer().drawBe
 
 /**
  * Behind everything in a block that you can see through: the same once more, vague and in [color], for [much] (0 … 1). On a photo words stay
- * readable that way. All of it is made small and put on the screen large, once: that makes it soft and costs next to nothing. It is on its own
- * layer, so that scrolling does not make it again.
+ * readable that way. An iPhone blurs it; Android makes all of it small and puts it on the screen large, once: that makes it soft too and
+ * costs next to nothing. It is on its own layer, so that scrolling does not make it again.
  */
 @Composable
 internal fun Modifier.cloud(color: Color, much: () -> Float): Modifier {
@@ -232,14 +232,20 @@ internal fun Modifier.cloud(color: Color, much: () -> Float): Modifier {
         val k = much()
         if (k <= 0f) return@drawWithContent drawContent()
         val dot = 3.dp.toPx()
-        val room = IntSize((size.width / dot).roundToInt() + 2, (size.height / dot).roundToInt() + 2) // one dot around it, for the edges
         whole.record { this@drawWithContent.drawContent() }
+        vague(color, k, 2 * TIMES, dot * 0.65f)?.let {
+            glow.record { drawLayer(whole) }
+            glow.renderEffect = it
+            drawLayer(glow)
+            return@drawWithContent drawLayer(whole)
+        }
+        val room = IntSize((size.width / dot).roundToInt() + 2, (size.height / dot).roundToInt() + 2) // one dot around it, for the edges
         small.record(size = room) { translate(1f, 1f) { scale(1 / dot, Offset.Zero) { drawLayer(whole) } } }
         small.colorFilter = ColorFilter.tint(color)
         small.compositingStrategy = LayerStrategy.Offscreen
         small.alpha = k
         glow.record(size = room) {
-            repeat(8) { i -> // each a little beside the last one: together one smooth glow
+            repeat(TIMES) { i -> // each a little beside the last one: together one smooth glow
                 val turn = i * 0.785f
                 translate(cos(turn) * 0.6f, sin(turn) * 0.6f) { drawLayer(small) }
             }
@@ -252,6 +258,8 @@ internal fun Modifier.cloud(color: Color, much: () -> Float): Modifier {
         drawLayer(whole)
     }
 }
+
+private const val TIMES = 8
 
 internal val HAIR = 0.75.dp
 

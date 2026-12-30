@@ -28,7 +28,11 @@ final class Screens: XCTestCase {
     }
 
     /// Well on the screen. (Not isHittable: that fails the test when half of it is still under the edge.)
-    private func shown(_ it: XCUIElement) -> Bool { it.exists && app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: it.frame.midX, y: it.frame.midY)) }
+    /// And a snapshot, because it can be gone for a moment: the examples of the looks appear one by one.
+    private func shown(_ it: XCUIElement) -> Bool {
+        guard let at = try? it.snapshot().frame else { return false }
+        return app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: at.midX, y: at.midY))
+    }
 
     /// Scrolls until you can tap it, and stands still: a tap while it still rolls only stops that.
     private func scroll(to it: XCUIElement) {

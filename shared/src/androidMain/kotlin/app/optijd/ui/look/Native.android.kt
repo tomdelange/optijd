@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
@@ -111,6 +112,8 @@ private fun decode(context: Context, uri: Uri): ImageBitmap? = try {
 } catch (_: SecurityException) { // it is not yours to see
     null
 }
+
+internal actual fun vague(color: Color, much: Float, times: Int, blur: Float): RenderEffect? = null // not every Android can blur
 
 @Composable
 internal actual fun rememberGallery(done: (ImageBitmap?) -> Unit): () -> Unit {

@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 
@@ -33,6 +35,12 @@ internal expect fun rememberGallery(done: (ImageBitmap?) -> Unit): () -> Unit
 /** What is known about the background of your phone; null = an app can't show it here (iPhone). */
 @Composable
 internal expect fun rememberWallpaper(): Wallpaper?
+
+/**
+ * For [cloud]: everything vague (by [blur] dots) and in [color], and as strong as when it lies on top of itself [times] times, [much]
+ * each time. null = on this phone it becomes vague by making it small.
+ */
+internal expect fun vague(color: Color, much: Float, times: Int, blur: Float): RenderEffect?
 
 /** A letter from assets/fonts; [flexible] = the file has every weight in it. */
 internal expect fun letter(file: String, weight: FontWeight, flexible: Boolean): Font
