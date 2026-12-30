@@ -150,7 +150,7 @@ final class Screens: XCTestCase {
         tap("Instellingen")
         scroll(to: "Custom")
         tap("Custom")
-        let photo = app.images.matching(NSPredicate(format: "label CONTAINS '2026'")).firstMatch // the one phone.sh put there
+        let photo = app.images["PXGGridLayout-Info"].firstMatch // the newest: the one phone.sh put there
         let there = photo.waitForExistence(timeout: 15)
         picture("16-fotos")
         if there {
@@ -158,6 +158,9 @@ final class Screens: XCTestCase {
             XCTAssert(text("Versleep de foto").waitForExistence(timeout: 15))
             sleep(1)
             picture("17-foto-plaatsen")
+            app.pinch(withScale: 2, velocity: 2)
+            sleep(1)
+            picture("17-foto-zoomen")
             tap("Klaar")
             sleep(3)
         } else {
@@ -165,7 +168,7 @@ final class Screens: XCTestCase {
             app.debugDescription.split(separator: "\n").filter { $0.contains("Image") || $0.contains("Button") }.forEach { print("    t = \($0)") }
         }
         picture("18-custom")
-        for _ in 0 ..< 3 { app.swipeDown() }
+        for _ in 0 ..< 6 { app.swipeDown() }
         sleep(1)
         let bar = text("Transparantie").frame.midY + 44
         func at(_ x: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * x, dy: bar)) }
