@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import app.optijd.ui.theme.phoneColors
 
-/** The style that goes with [choice]; null = Standaard. [dark] = how the phone is set; Retro and Cyberpunk are always dark. */
+/** The style that goes with [choice]; null = Standaard. [dark] = how the phone is set; Retro, Cyberpunk and Galaxy are always dark. */
 @Composable
 internal fun rememberStyle(choice: LookChoice, dark: Boolean): Style? {
     val phone = phoneColors(dark).primary // the one colour of Minimalistisch: that of your wallpaper
@@ -12,6 +12,7 @@ internal fun rememberStyle(choice: LookChoice, dark: Boolean): Style? {
         Look.MODERN -> choice.blend
         Look.MINIMAL -> choice.shade
         Look.NATURE -> choice.biome
+        Look.GALAXY -> choice.sky
         else -> null
     }
     return remember(choice.look, own, dark, phone) {
@@ -22,6 +23,7 @@ internal fun rememberStyle(choice: LookChoice, dark: Boolean): Style? {
             Look.RETRO -> Retro()
             Look.CYBER -> Cyber()
             Look.NATURE -> Nature(choice.biome, dark)
+            Look.GALAXY -> Galaxy(choice.sky)
         }
     }
 }

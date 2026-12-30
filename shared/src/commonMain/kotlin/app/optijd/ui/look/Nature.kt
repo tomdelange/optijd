@@ -1,6 +1,5 @@
 package app.optijd.ui.look
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
@@ -41,24 +38,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import app.optijd.data.slow
 import app.optijd.model.Plan
-import kotlin.math.roundToInt
-import kotlinx.coroutines.withContext
 
 /**
  * Natuur: a photo of the place over the whole screen, blocks of frosted glass in front of it, and the animals that live there.
@@ -96,43 +85,17 @@ class Nature(biome: Biome, dark: Boolean) : Style(dark) {
         if (p < 1f) land.run { settle(p, i) }
     }
 
-    // The photo
-    private val blurred = photo(land.soft, Use.FILLING)
-    private val glass = run {
-        // the colour of the block is already in it, so that every block is drawn once and not twice
-        val cover = if (dark) 0.74f else 0.84f
-        fun mix(moon: Float, block: Float) = floatArrayOf(moon * (1 - cover), block * cover * 255)
-        val (r, g, b) = land.colors.surfaceContainer.let { c -> (if (dark) land.moon else Color.White).let { m -> listOf(mix(m.red, c.red), mix(m.green, c.green), mix(m.blue, c.blue)) } }
-        Filling(blurred, floatArrayOf(r[0], 0f, 0f, 0f, r[1], 0f, g[0], 0f, 0f, g[1], 0f, 0f, b[0], 0f, b[1], 0f, 0f, 0f, 1f, 0f))
-    }
-    private val night = if (dark) ColorFilter.tint(land.moon, BlendMode.Modulate) else null
-
-    /** Where the photo is on a screen of [all]: it fills it, and moves a little slower than the page. */
-    private fun place(all: Size, depth: Float): Rect {
-        val k = maxOf(all.width / PHOTO.width, all.height * 1.04f / PHOTO.height)
-        val full = PHOTO * k
-        return Rect(Offset((all.width - full.width) / 2, -(depth * 0.05f).coerceIn(0f, full.height - all.height)), full)
-    }
+    private val scene = Scene(
+        land.photo, land.soft, land.colors.surfaceContainer, if (dark) 0.74f else 0.84f, if (dark) land.moon else Color.White, if (dark) ColorFilter.tint(land.moon, BlendMode.Modulate) else null,
+    )
 
     @Composable
     override fun Backdrop(stage: Stage) {
-        var sharp by remember { mutableStateOf<ImageBitmap?>(null) }
-        val clear = remember { Animatable(0f) }
         val wide = stage.ground.width
-        LaunchedEffect(land.photo, wide > 0) {
-            if (wide <= 0) return@LaunchedEffect
-            val step = if (wide < PHOTO.width / 3) 4 else 1 // a small example does not need the whole photo
-            sharp = withContext(slow) { Photos.get(land.photo, step) }
-            clear.animateTo(1f, tween(240))
-        }
-        LaunchedEffect(land, wide > 0) { if (wide > 0) Fauna.load(if (wide < PHOTO.width / 3) land.herd.top else land.herd.all) }
-        Spacer(Modifier.fillMaxSize().onGloballyPositioned { stage.ground = it.boundsInRoot() }.paint { // this stands still
-            val at = place(size, stage.depth)
-            fun picture(p: ImageBitmap, alpha: Float) = drawImage(p, dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()), dstSize = IntSize(at.width.roundToInt(), at.height.roundToInt()), alpha = alpha, colorFilter = night)
-            if (clear.value < 1f) picture(blurred, 1f)
-            sharp?.let { picture(it, clear.value) }
+        LaunchedEffect(land, wide > 0) { if (wide > 0) Fauna.load(if (Scene.small(wide)) land.herd.top else land.herd.all) }
+        scene.Backdrop(stage) {
             if (dark) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.32f), 0.3f to Color.Black.copy(alpha = 0.05f), 1f to Color.Black.copy(alpha = 0.3f)))
-        })
+        }
         if (land.shines) Soft { dot -> land.run { light(stage, dot) } }
         Spacer(Modifier.fillMaxSize().paint {
             land.run { weather(stage, false, 0f) }
@@ -149,18 +112,9 @@ class Nature(biome: Biome, dark: Boolean) : Style(dark) {
         })
     }
 
-    /** Frosted glass: the photo behind it, but blurred and with the colour of the block. */
-    private fun DrawScope.frost(shape: Path, at: Offset, stage: Stage) {
-        val ground = stage.ground
-        if (ground.width > 0) {
-            val photo = place(ground.size, stage.depth)
-            drawIntoCanvas { glass.draw(it, shape, photo.translate(ground.topLeft - at)) }
-        } else drawPath(shape, colors.surfaceContainer)
-    }
-
     override fun DrawScope.panel(at: Offset, stage: Stage) {
         val r = 26.dp.toPx()
-        frost(land.form.path(size, r), at, stage)
+        scene.run { frost(land.form.path(size, r), at, stage) }
         val edge = 0.6.dp.toPx()
         drawPath(
             land.form.path(size, r, edge), Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.30f else 0.95f), Color.White.copy(alpha = if (dark) 0.07f else 0.35f))),
@@ -357,16 +311,4 @@ class Nature(biome: Biome, dark: Boolean) : Style(dark) {
         text, fontFamily = Fonts.fraunces, fontSize = 92.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03).em, color = land.air,
         style = TextStyle(shadow = Shadow(land.glow, Offset.Zero, 34f), fontFeatureSettings = "lnum"),
     )
-
-    private companion object {
-        val PHOTO = Size(1080f, 2400f)
-    }
-}
-
-/** Keeps the last photo, so that turning the phone or coming back does not load it again. */
-private object Photos {
-    private var last: Pair<String, ImageBitmap>? = null
-
-    fun get(name: String, step: Int): ImageBitmap =
-        last?.takeIf { it.first == name && step == 1 }?.second ?: photo(name, Use.SCREEN, step).also { if (step == 1) last = name to it }
 }

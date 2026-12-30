@@ -223,6 +223,10 @@ interface Texts {
     val lookRetro: String
     val lookCyber: String
     val lookNature: String
+    val lookGalaxy: String
+    val sky: String // the title above skyPhoto and skyLive
+    val skyPhoto: String
+    val skyLive: String
     val region: String
     val jungle: String
     val polar: String
