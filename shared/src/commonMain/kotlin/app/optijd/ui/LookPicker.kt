@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -197,13 +198,16 @@ private fun Tile(name: String, on: Boolean, made: Boolean, choice: LookChoice, m
             Modifier.fillMaxWidth().aspectRatio(0.78f).graphicsLayer { scaleX = 1 - 0.04f * (1 - ring); scaleY = scaleX }
                 .border((1 + 1.5f * ring).dp, lerp(c.outlineVariant, c.primary, ring.coerceIn(0f, 1f)), RoundedCornerShape(18.dp))
                 .padding(3.dp).clip(RoundedCornerShape(15.dp)),
-        ) { Fade(made) { Preview(choice, scale) } }
+        ) { Fade(made) { BoxWithConstraints { Preview(choice, minOf(scale, maxWidth / ROOM)) } } }
         Text(
             name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = if (on) c.primary else c.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }
+
+/** As wide as a [Preview] has to think it is, or its button does not fit: on a narrow phone it becomes a little smaller. */
+private val ROOM = 246.dp
 
 /** The main screen in the small, made of the same parts, so it always looks like the real thing. Stands still. */
 @Composable
