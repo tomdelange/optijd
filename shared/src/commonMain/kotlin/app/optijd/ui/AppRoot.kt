@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.optijd.data.LoadProblem
 import app.optijd.data.Store
 import app.optijd.engine.CarSource
@@ -108,7 +109,8 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
         val colors = MaterialTheme.colorScheme
         // A look has its own background, which is behind this.
         Scaffold(snackbarHost = { SnackbarHost(snack) }, containerColor = if (style == null) colors.background else Color.Transparent, contentColor = colors.onBackground) { inner ->
-            Box(Modifier.padding(inner).consumeWindowInsets(inner)) {
+            // while you give a photo its place, the page behind it is not read aloud
+            Box(Modifier.padding(inner).consumeWindowInsets(inner).then(if (framing != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 val welcome = data.needsHome && !later
                 Pages(
                     settings, { settings = it }, swipe = settings || !welcome,
@@ -123,5 +125,6 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
                 }
             }
         }
+        framing?.let { FrameScreen(it) }
     }
 }

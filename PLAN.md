@@ -79,7 +79,7 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Plekken (v0.8) | **geen tab** meer: in de keuzelijsten "Waar moet je zijn?" en "Vanaf" heeft elke plek **✏** (naam, locatie, marge of fiets/lopen) en 🗑, plus "Nieuwe…". Maak zonder locatie → het ✏-venster gaat vanzelf open |
 | Eerste keer (v0.8) | **welkomscherm** "Waar woon je?" zolang er geen plek met locatie is: zoeken of **Gebruik mijn locatie**, Fiets/Lopen, Klaar (→ plek Thuis). **Later** mag; dan vraagt hij het de volgende keer dat je de app opent weer |
 | Laatste stuk | eigen regel in het lijstje: `08:51  Lopen naar School  4 min` |
-| Minuten | − / + knoppen: **1 min** in het sjabloon (✏), 5 min voor alleen deze keer; tik op getal = typen |
+| Minuten | − / + knoppen: **5 min** per tik (v0.17; van 22 naar 20 of 25), precies = tik op het getal en typ het |
 | Volgorde stappen | slepen aan handvat ≡ |
 | Tijd kiezen | snelkeuze (laatst gebruikte tijden) + klok; dag: Vandaag / Morgen / 📅 |
 | Vervoer | alle OV (trein, bus, tram, metro, pont), **onbeperkt** overstappen |
@@ -96,8 +96,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Achtergrond (v0.13) | Modern: zes kleurcombinaties. Minimalistisch: schuifbalk van zwart naar wit (of automatisch, net als de telefoon); de tekst en het vlak van een blok rekenen mee, zodat alles op elke tint leesbaar is en je de blokken uit elkaar houdt |
 | Vegen (v0.13) | naar links = Instellingen (daar zit ook ⚙), naar rechts = terug. De pagina's volgen je vinger; na een derde (of een snelle veeg) gaat hij vanzelf verder. Wat zelf opzij schuift (tijden, schuifbalken) houdt zijn eigen veeg |
 | Galaxy (v0.16) | altijd donker en blauw. Onder de keuze staat **Achtergrond**: **Foto** (Arp 273, staat stil) of **Live** (NGC 1232, draait in 2 minuten rond, met de armen achteraan zoals in het echt). Details: een kleine astronaut aan een lijn boven de planning, je dag als sterrenbeeld (een ster per stap, stippen voor de reis, een planeet als doel), bij het maken vlieg je langs de sterren, op het wekkerscherm komt de zon op achter de aarde. Alleen echte foto's waarvan de licentie vaststaat |
+| Custom (v0.17) | Modern met je eigen achtergrond. **Van je telefoon** (Android): de app mag die achtergrond laten zien maar niet bekijken, dus helder glas; de kleuren komen van Android. **Eigen foto**: zelf schuiven en zoomen, matglas. De foto staat alleen in de opslag van de app (schermgroot, plus een kleine wazige), de kleuren en licht/donker worden uit de foto berekend, en het glas dekt net genoeg af om elke tekst leesbaar te houden. Op een iPhone kan alleen een eigen foto |
+| Transparantie (v0.17) | schuif bovenaan Uiterlijk, 0 … 100%, één stand voor alle uiterlijken, verandert mee met je vinger. Niet aangeraakt = elk uiterlijk zoals het ontworpen is. De rand van een blok verdwijnt als laatste; op een foto komt vanaf 55% een zachte gloed achter de tekst, zodat die ook op 100% leesbaar blijft |
 | Beweging (v0.12) | rustig, altijd iets; stil bij batterijbesparing of animaties uit. Los bij het maken van een planning |
-| Licht/donker (v0.12) | alles volgt de telefoon, behalve Retro, Cyberpunk en Galaxy: die zijn altijd donker |
+| Licht/donker (v0.12) | alles volgt de telefoon, behalve Retro, Cyberpunk en Galaxy: die zijn altijd donker. Een eigen foto beslist zelf (licht of donker), en wordt 's nachts gedimd |
 | Batterij (v0.12) | meetlat: een uiterlijk dat stilstaat kost minder dan Standaard terwijl je scrolt. Standaard tekent stilstaand niets. Daarom: 12 beelden/s (Modern, Minimalistisch, Retro) of 20–24 (Cyberpunk, Natuur, Galaxy); zacht licht wordt klein getekend en uitgerekt (`Soft`); schaduwen zijn plaatjes die één keer gemaakt worden, dieren staan stil; wat beweegt heeft een eigen laag. Op de achtergrond beweegt er niets |
 
 | iPhone (v0.15) | **dezelfde app**, geen website: een website mag op een iPhone geen wekker zetten. Kotlin + Compose Multiplatform, dus één planner en één set schermen voor allebei; op Android zijn dat precies dezelfde onderdelen van Google als eerst |
@@ -116,7 +118,7 @@ shared/src/commonMain/kotlin/app/optijd/      — Android en iPhone samen
  ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
  ├─ lang/     alle teksten, één bestand per taal
  ├─ phone/    wat een telefoon moet kunnen: Phone (toestemming, locatie, agenda), Ringer (wekkers), Keeper (houdt de planning bij), Updater
- └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`; `Scene` = een foto als achtergrond met matglas erop, voor Natuur en Galaxy). `LocalStyle` = null is Standaard, gewoon Material
+ └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`; `Scene` = een foto als achtergrond met matglas erop, voor Natuur, Galaxy en Custom; `Own` = je eigen foto en de kleuren die erbij horen). `LocalStyle` = null is Standaard, gewoon Material
 shared/src/androidMain, iosMain               — hetzelfde, maar op de manier van die telefoon: bestanden, internet, tekenen, tijd
            javaMain, skikoMain                — wat Android en de tests delen; wat iPhone en de tests delen
 shared/assets/                                — foto's, letters, symbolen, files
@@ -147,9 +149,14 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim d
 
 - [x] **11. iPhone** (v0.15) — gedeelde code, wekkers met AlarmKit, melding en handleiding voor SideStore
 - [x] **12. Galaxy** (v0.16) — zevende uiterlijk, met een stilstaande en een draaiende achtergrond
+- [ ] **13. Eigen achtergrond** (v0.17) — achtste uiterlijk Custom, schuif voor de transparantie, minuten in stappen van 5
 
 ## Release maken
 
 ```sh
 git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet de .apk (Android), de .ipa en optijd-iphone.json (iPhone, SideStore) bij Releases
 ```
+
+De iPhone-app wordt maar één keer gebouwd en getest: na een push naar `ios`. Zijn die tests goed, voeg `ios` dan samen met `main` en zet het
+label. GitHub herkent dat het precies dezelfde bestanden zijn (`tools/tested.sh`), neemt de geteste app over en zet er alleen het
+versienummer in. Verandert er na de test nog iets, al is het één letter, dan bouwt en test hij opnieuw.

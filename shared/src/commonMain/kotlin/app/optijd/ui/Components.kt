@@ -170,19 +170,23 @@ fun StepperRow(label: String, value: Int, step: Int = 5, onChange: (Int) -> Unit
         MinuteStepper(value, onChange, title = label, step = step)
     }
 
+/** One tap on + or −: to the next whole [step], so 7 becomes 10 or 5. */
+internal fun Int.up(step: Int) = (this / step + 1) * step
+internal fun Int.down(step: Int) = ((this - 1) / step * step).coerceAtLeast(0)
+
 /** − 25 min +  : each tap 5 min; tap the number to type it. */
 @Composable
 fun MinuteStepper(value: Int, onChange: (Int) -> Unit, title: String = tr.minutes, step: Int = 5) {
     var typing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconTap({ onChange((value - step).coerceAtLeast(0)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, tr.less(step)) }
+        IconTap({ onChange(value.down(step)) }, Modifier.size(40.dp)) { Icon(Ic.Remove, tr.less(step)) }
         Text(
             "$value min",
             Modifier.clickable { typing = true }.widthIn(min = 56.dp).padding(vertical = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge,
         )
-        IconTap({ onChange(value + step) }, Modifier.size(40.dp)) { Icon(Ic.Add, tr.more(step)) }
+        IconTap({ onChange(value.up(step)) }, Modifier.size(40.dp)) { Icon(Ic.Add, tr.more(step)) }
     }
     if (typing) NumberDialog(title, value, { typing = false }) { onChange(it); typing = false }
 }

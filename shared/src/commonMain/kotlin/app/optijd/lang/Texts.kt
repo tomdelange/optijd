@@ -217,6 +217,8 @@ interface Texts {
 
     // Settings: how it looks
     val looks: String
+    val glass: String // how much you see through the blocks
+    val glassReset: String
     val lookStandard: String
     val lookModern: String
     val lookMinimal: String
@@ -224,9 +226,16 @@ interface Texts {
     val lookCyber: String
     val lookNature: String
     val lookGalaxy: String
+    val lookCustom: String
     val sky: String // the title above skyPhoto and skyLive
     val skyPhoto: String
     val skyLive: String
+    val ofPhone: String // under sky too: the background of your phone
+    val ownPhoto: String
+    val choosePhoto: String
+    val otherPhoto: String
+    val framePhoto: String
+    val photoFailed: String
     val region: String
     val jungle: String
     val polar: String

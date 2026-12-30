@@ -113,7 +113,7 @@ class Galaxy(choice: Sky) : Style(dark = true) {
 
     // The sky
     private val live = choice == Sky.LIVE
-    private val scene = if (live) Scene("galaxy_stars", "galaxy_stars_soft", colors.surfaceContainer, 0.70f) else Scene("galaxy_photo", "galaxy_photo_soft", colors.surfaceContainer, 0.70f)
+    private val scene = if (live) Scene("galaxy_stars", "galaxy_stars_soft", colors.surfaceContainer, COVER) else Scene("galaxy_photo", "galaxy_photo_soft", colors.surfaceContainer, COVER)
 
     @Composable
     override fun Backdrop(stage: Stage) {
@@ -213,11 +213,14 @@ class Galaxy(choice: Sky) : Style(dark = true) {
         addRoundRect(RoundRect(Rect(inset, inset, size.width - inset, size.height - inset), CornerRadius(minOf(r, size.height / 2) - inset)))
     }
 
-    override fun DrawScope.panel(at: Offset, stage: Stage) {
+    override val through get() = 1 - COVER
+    override val busy get() = true
+
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
         val r = 26.dp.toPx()
-        scene.run { frost(smooth(size, r), at, stage) }
+        scene.run { frost(smooth(size, r), at, stage, pane) }
         val edge = 0.6.dp.toPx()
-        drawPath(smooth(size, r, edge), Brush.linearGradient(listOf(Color(0xA6CFE7FF), Color(0x1F9CCBFF), Color(0x4D9CCBFF)), Offset.Zero, Offset(size.width, size.height)), style = Stroke(edge * 2))
+        drawPath(smooth(size, r, edge), Brush.linearGradient(listOf(Color(0xA6CFE7FF), Color(0x1F9CCBFF), Color(0x4D9CCBFF)), Offset.Zero, Offset(size.width, size.height)), style = Stroke(edge * 2), alpha = pane.edge)
     }
 
     /** The astronaut floats above the edge of the list, on a thin line. */
@@ -490,6 +493,7 @@ class Galaxy(choice: Sky) : Style(dark = true) {
 
     private companion object {
         const val ROUND = 120f // seconds for the galaxy to turn around once
+        const val COVER = 0.70f // how much of the photo the glass hides
         val SHADE = Color(0xFF020712)
         val GLOW = Color(0xFF8FCBFF)
         val ASTRONAUT = Beast("galaxy_astronaut", 50f, floats = true)

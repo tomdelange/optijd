@@ -85,8 +85,11 @@ class Nature(biome: Biome, dark: Boolean) : Style(dark) {
         if (p < 1f) land.run { settle(p, i) }
     }
 
+    private val cover = if (dark) 0.74f else 0.84f
+    override val through get() = 1 - cover
+    override val busy get() = true
     private val scene = Scene(
-        land.photo, land.soft, land.colors.surfaceContainer, if (dark) 0.74f else 0.84f, if (dark) land.moon else Color.White, if (dark) ColorFilter.tint(land.moon, BlendMode.Modulate) else null,
+        land.photo, land.soft, land.colors.surfaceContainer, cover, if (dark) land.moon else Color.White, if (dark) ColorFilter.tint(land.moon, BlendMode.Modulate) else null,
     )
 
     @Composable
@@ -112,13 +115,13 @@ class Nature(biome: Biome, dark: Boolean) : Style(dark) {
         })
     }
 
-    override fun DrawScope.panel(at: Offset, stage: Stage) {
+    override fun DrawScope.panel(at: Offset, stage: Stage, pane: Pane) {
         val r = 26.dp.toPx()
-        scene.run { frost(land.form.path(size, r), at, stage) }
+        scene.run { frost(land.form.path(size, r), at, stage, pane) }
         val edge = 0.6.dp.toPx()
         drawPath(
             land.form.path(size, r, edge), Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.30f else 0.95f), Color.White.copy(alpha = if (dark) 0.07f else 0.35f))),
-            style = Stroke(edge * 2),
+            style = Stroke(edge * 2), alpha = pane.edge,
         )
     }
 

@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * What happens on the screen, for everything that moves along with it: a slow clock, whether optijd is searching, and
  * the arrival of a new list. All of it is only read while drawing. Nothing in the app ever waits for this.
  */
-class Stage(begin: Float = 0f) {
+class Stage(begin: Float = 0f, /** Only a small picture of a look, to choose from. */ val example: Boolean = false) {
     /** Seconds since you opened the screen. */
     var t by mutableFloatStateOf(begin)
         private set

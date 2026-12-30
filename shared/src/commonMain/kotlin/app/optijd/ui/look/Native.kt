@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 
@@ -14,8 +16,31 @@ import androidx.compose.ui.text.font.FontWeight
 /** What a photo is for: over the whole screen, much smaller than it is, or as [Filling]. */
 internal enum class Use { SCREEN, SMALL, FILLING }
 
-/** Photo [name] of assets/art; with [step] 4 only every fourth dot, for an example. Slow: not on the main thread. */
+/**
+ * Photo [name] of assets/art, or your own when it is a whole path; with [step] 4 only every fourth dot, for an example. Slow: not on the
+ * main thread. @throws IOException when it can't be read
+ */
 internal expect fun photo(name: String, use: Use, step: Int = 1): ImageBitmap
+
+/** These [dots] as a picture for [Filling]. */
+internal expect fun picture(dots: Dots): ImageBitmap
+
+/** This [picture] as a file. */
+internal expect fun jpeg(picture: ImageBitmap): ByteArray
+
+/** Lets you choose a photo; [done] gets it as large as a phone can handle, or null when it can't be read. Choosing nothing does nothing. */
+@Composable
+internal expect fun rememberGallery(done: (ImageBitmap?) -> Unit): () -> Unit
+
+/** What is known about the background of your phone; null = an app can't show it here (iPhone). */
+@Composable
+internal expect fun rememberWallpaper(): Wallpaper?
+
+/**
+ * For [cloud]: everything vague (by [blur] dots) and in [color], and as strong as when it lies on top of itself [times] times, [much]
+ * each time. null = on this phone it becomes vague by making it small.
+ */
+internal expect fun vague(color: Color, much: Float, times: Int, blur: Float): RenderEffect?
 
 /** A letter from assets/fonts; [flexible] = the file has every weight in it. */
 internal expect fun letter(file: String, weight: FontWeight, flexible: Boolean): Font

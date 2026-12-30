@@ -28,7 +28,11 @@ final class Screens: XCTestCase {
     }
 
     /// Well on the screen. (Not isHittable: that fails the test when half of it is still under the edge.)
-    private func shown(_ it: XCUIElement) -> Bool { it.exists && app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: it.frame.midX, y: it.frame.midY)) }
+    /// And a snapshot, because it can be gone for a moment: the examples of the looks appear one by one.
+    private func shown(_ it: XCUIElement) -> Bool {
+        guard let at = try? it.snapshot().frame else { return false }
+        return app.frame.insetBy(dx: 0, dy: 60).contains(CGPoint(x: at.midX, y: at.midY))
+    }
 
     /// Scrolls until you can tap it, and stands still: a tap while it still rolls only stops that.
     private func scroll(to it: XCUIElement) {
@@ -145,11 +149,47 @@ final class Screens: XCTestCase {
         tap("Terug")
         sleep(2)
         picture("15-galaxy-planning")
+
+        // A photo of your own, from the photos of iOS, and more transparent blocks
+        tap("Instellingen")
+        scroll(to: "Custom")
+        tap("Custom")
+        let photo = app.images["PXGGridLayout-Info"].firstMatch // the newest: the one phone.sh put there
+        let there = photo.waitForExistence(timeout: 15)
+        picture("16-fotos")
+        if there {
+            photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssert(text("Versleep de foto").waitForExistence(timeout: 15))
+            sleep(1)
+            picture("17-foto-plaatsen")
+            app.pinch(withScale: 2, velocity: 2)
+            sleep(1)
+            picture("17-foto-zoomen")
+            tap("Klaar")
+            sleep(3)
+        } else {
+            XCTFail("No photo to choose")
+            app.debugDescription.split(separator: "\n").filter { $0.contains("Image") || $0.contains("Button") }.forEach { print("    t = \($0)") }
+        }
+        picture("18-custom")
+        for _ in 0 ..< 6 { app.swipeDown() }
+        sleep(1)
+        let bar = text("Transparantie").frame.midY + 44
+        func at(_ x: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * x, dy: bar)) }
+        at(0.4).press(forDuration: 0.1, thenDragTo: at(0.8))
+        sleep(1)
+        picture("19-transparant")
+        XCTAssert(text("Herstellen").exists)
+        for _ in 0 ..< 3 { app.swipeDown() }
+        tap("Terug")
+        sleep(2)
+        picture("20-custom-planning")
+
         tap("Instellingen")
         scroll(to: "Taal van je telefoon")
         tap("Taal van je telefoon")
         tap("English")
         sleep(2)
-        picture("16-english")
+        picture("21-english")
     }
 }

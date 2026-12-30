@@ -6,14 +6,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.asSkiaPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.skiaCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontStyle
@@ -21,12 +25,19 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import app.optijd.data.Files
+import app.optijd.data.IOException
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorFilter
 import org.jetbrains.skia.ColorMatrix
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterBlurMode
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.MaskFilter
 import org.jetbrains.skia.Matrix33
@@ -37,7 +48,32 @@ import org.jetbrains.skia.Surface
 // Drawing with Skia: iPhone, and the computer that makes test pictures.
 
 /** The whole photo each time; Skia makes the smaller ones it needs. */
-internal actual fun photo(name: String, use: Use, step: Int): ImageBitmap = Image.makeFromEncoded(Files.asset("art/$name.webp")).toComposeImageBitmap()
+internal actual fun photo(name: String, use: Use, step: Int): ImageBitmap = decode(photoFile(name)) ?: throw IOException(name)
+
+internal actual fun picture(dots: Dots): ImageBitmap = Image.makeRaster(
+    ImageInfo(dots.width, dots.height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), ByteArray(dots.size * 4) { i -> (dots.colors[i / 4] shr (8 * (i % 4))).toByte() }, dots.width * 4,
+).toComposeImageBitmap()
+
+internal actual fun jpeg(picture: ImageBitmap): ByteArray = Image.makeFromBitmap(picture.asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, 93)?.bytes ?: throw IOException("jpeg")
+
+/** null = this is not a picture. */
+internal fun decode(file: ByteArray): ImageBitmap? = try {
+    Image.makeFromEncoded(file).toComposeImageBitmap()
+} catch (_: IllegalArgumentException) {
+    null
+}
+
+/** Skia draws a small layer as sharp as a large one, so here it takes a real blur. */
+internal actual fun vague(color: Color, much: Float, times: Int, blur: Float): RenderEffect? {
+    val same = ByteArray(256) { it.toByte() }
+    val strong = ByteArray(256) { a -> ((1 - (1 - a / 255f * much).pow(times)) * 255).roundToInt().toByte() }
+    val tint = ColorFilter.makeBlend(color.toArgb(), BlendMode.SRC_IN)
+    val soft = ImageFilter.makeBlur(blur, blur, FilterTileMode.DECAL)
+    return ImageFilter.makeColorFilter(ColorFilter.makeComposed(tint, ColorFilter.makeTableARGB(strong, same, same, same)), soft, null).asComposeRenderEffect()
+}
+
+@Composable
+internal actual fun rememberWallpaper(): Wallpaper? = null
 
 internal actual fun letter(file: String, weight: FontWeight, flexible: Boolean): Font = Font(
     "$file ${weight.weight}", Files.asset("fonts/$file.ttf"), weight, FontStyle.Normal,

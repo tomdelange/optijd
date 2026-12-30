@@ -37,6 +37,13 @@ class Reveal internal constructor(private val scope: CoroutineScope?, internal v
     private val grow = Animatable(0f)
     private var job: Job? = null
 
+    /** The window is see-through now: the background of the phone is not in a picture of the screen. */
+    internal var clear = false
+
+    /** The picture on top has holes in which you see the background of the phone: the window has to stay see-through until it is gone. */
+    internal var closing by mutableStateOf(false)
+        private set
+
     /** Runs in the scope of the whole screen: what you tapped may be made anew in the other look. */
     fun switch(at: Offset, change: () -> Unit) {
         job?.cancel()
@@ -48,19 +55,22 @@ class Reveal internal constructor(private val scope: CoroutineScope?, internal v
         from = at
         grow.snapTo(0f)
         old = picture
+        closing = clear && picture != null
         change()
         try {
             grow.animateTo(1f, tween(650, 60, FastOutSlowInEasing))
         } finally {
             old = null
+            closing = false
         }
     }
 
     internal fun ContentDrawScope.draw() {
-        drawContent()
-        val picture = old ?: return
+        val picture = old ?: return drawContent()
         val far = hypot(maxOf(from.x, size.width - from.x), maxOf(from.y, size.height - from.y))
-        clipPath(Path().apply { addOval(Rect(from, far * grow.value)) }, ClipOp.Difference) { drawImage(picture) }
+        val hole = Path().apply { addOval(Rect(from, far * grow.value)) }
+        if (closing) clipPath(hole) { this@draw.drawContent() } else drawContent()
+        clipPath(hole, ClipOp.Difference) { drawImage(picture) }
     }
 }
 

@@ -75,7 +75,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
                 Icon(Ic.Drag, tr.drag, handle.size(28.dp, 40.dp).padding(horizontal = 2.dp), tint = faint)
                 BellButton(step.bell, step.name) { on -> set { it.copy(bell = on) } }
                 Text(step.name, Modifier.weight(1f).clickable { renaming = step }.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyLarge)
-                MinuteStepper(step.minutes, { m -> set { it.copy(minutes = m) } }, title = step.name, step = 1)
+                MinuteStepper(step.minutes, { m -> set { it.copy(minutes = m) } }, title = step.name)
                 if (t.steps.size > 1) IconTap({ editSteps { s -> s.filterNot { it.id == step.id } } }, Modifier.size(32.dp)) {
                     Icon(Ic.Close, tr.removeStep, Modifier.size(20.dp), tint = faint)
                 } else Spacer(Modifier.size(32.dp))
@@ -84,7 +84,7 @@ fun TemplateEditor(data: AppData, edit: Edit) {
                 Row(Modifier.fillMaxWidth().padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Ic.Bell, null, Modifier.size(36.dp).padding(9.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(tr.alarmAfter, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = faint)
-                    MinuteStepper(after, { m -> set { it.copy(extra = it.extra.mapIndexed { n, x -> if (n == i) maxOf(m, 1) else x }) } }, title = tr.alarmAfterStep(step.name), step = 1)
+                    MinuteStepper(after, { m -> set { it.copy(extra = it.extra.mapIndexed { n, x -> if (n == i && m > 0) m else x }) } }, title = tr.alarmAfterStep(step.name))
                     IconTap({ set { it.copy(extra = it.extra.filterIndexed { n, _ -> n != i }) } }, Modifier.size(32.dp)) {
                         Icon(Ic.Close, tr.removeAlarm, Modifier.size(20.dp), tint = faint)
                     }

@@ -12,4 +12,4 @@ internal actual fun phoneColors(dark: Boolean): ColorScheme = if (dark) Dark els
 var onBars: (light: Boolean) -> Unit = {}
 
 @Composable
-internal actual fun Bars(light: Boolean, back: Color?) = SideEffect { onBars(light) }
+internal actual fun Bars(light: Boolean, back: Color, clear: Boolean) = SideEffect { onBars(light) }

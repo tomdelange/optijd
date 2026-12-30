@@ -57,11 +57,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +76,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -96,9 +100,13 @@ import app.optijd.time.between
 import app.optijd.ui.look.Den
 import app.optijd.ui.look.LocalStage
 import app.optijd.ui.look.LocalStyle
+import app.optijd.ui.look.Looks
+import app.optijd.ui.look.Pane
 import app.optijd.ui.look.Press
 import app.optijd.ui.look.Style
+import app.optijd.ui.look.cloud
 import app.optijd.ui.look.paint
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 // Everything you can tap or that holds something, once: what it does and how big it is. Standaard uses the parts of Material
@@ -109,8 +117,12 @@ import kotlinx.coroutines.delay
 fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, crown: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val s = LocalStyle.current
     if (s == null) {
-        val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        if (onClick != null) Card(onClick, modifier.fillMaxWidth(), colors = colors, content = content) else Card(modifier.fillMaxWidth(), colors = colors, content = content)
+        val block = MaterialTheme.colorScheme.surfaceContainer
+        val asIs by remember { derivedStateOf { Looks.clear == null } }
+        val colors = CardDefaults.cardColors(if (asIs) block else Color.Transparent, contentColorFor(block))
+        val shape = CardDefaults.shape
+        val m = modifier.fillMaxWidth().then(if (asIs) Modifier else Modifier.drawBehind { drawOutline(shape.createOutline(size, layoutDirection, this), block, Pane.of(Looks.clear, 0f).body) })
+        if (onClick != null) Card(onClick, m, colors = colors, content = content) else Card(m, colors = colors, content = content)
         return
     }
     val stage = LocalStage.current
@@ -118,9 +130,10 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, crown: B
     CompositionLocalProvider(LocalContentColor provides s.colors.onSurface) {
         Column(
             modifier.fillMaxWidth().onGloballyPositioned { at = it.positionInRoot() }
-                .drawBehind { s.run { panel(at, stage) } }
+                .drawBehind { s.run { panel(at, stage, Pane.of(Looks.clear, s.through)) } }
                 .then(if (crown) Modifier.paint { s.run { crown(stage) } }.graphicsLayer() else Modifier) // the crown moves: the block and what is in it do not have to be drawn again
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(if (s.busy) Modifier.cloud(s.colors.surfaceContainer) { Looks.clear?.let { ((it - 55) / 45f).coerceAtLeast(0f) } ?: 0f } else Modifier),
             content = content,
         )
     }
@@ -355,20 +368,22 @@ fun Bar(modifier: Modifier = Modifier, height: Dp = 4.dp, progress: (() -> Float
     )
 }
 
-/** 0 … [max] with [stops] places to stop in between. */
+/** 0 … [max] with [stops] places to stop in between; [onDone] = you let go. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Dial(value: Float, stops: Int, max: Float, onChange: (Float) -> Unit) {
+fun Dial(value: Float, stops: Int, max: Float, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
     val s = LocalStyle.current
     val state = rememberSliderState(value, stops, 0f..max)
+    LaunchedEffect(value) { if (abs(state.value - value) > max / 150) state.value = value } // changed by something else than your finger
     val move = { v: Float ->
         state.value = v
         onChange(v)
     }
-    if (s == null) return Slider(state, move)
-    val at by animateFloatAsState(state.value / max, s.slide(), label = "schuif")
+    if (s == null) return Slider(state, move, modifier, onValueChangeFinished = onDone)
+    val jump by animateFloatAsState(state.value / max, s.slide(), label = "schuif")
+    val at = if (stops > 0) jump else state.value / max // without stops it is right under your finger
     Slider(
-        state, move,
+        state, move, modifier, onValueChangeFinished = onDone,
         thumb = { Spacer(Modifier.size(28.dp)) },
         track = { Spacer(Modifier.fillMaxWidth().height(28.dp).drawBehind { s.run { slider(at.coerceIn(0f, 1f), stops) } }) },
     )
