@@ -69,10 +69,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.optijd.data.AppData
 import app.optijd.data.Store
 import app.optijd.engine.Appointment
-import app.optijd.engine.CarSource
 import app.optijd.engine.Maker
 import app.optijd.engine.Planner
-import app.optijd.engine.TrainSource
 import app.optijd.engine.compute
 import app.optijd.engine.fits
 import app.optijd.engine.nearestPlace
@@ -85,8 +83,8 @@ import app.optijd.model.Hit
 import app.optijd.model.Place
 import app.optijd.model.Plan
 import app.optijd.model.PlanInput
-import app.optijd.model.Spot
 import app.optijd.model.Template
+import app.optijd.model.Travel
 import app.optijd.model.Trip
 import app.optijd.phone.Fix
 import app.optijd.phone.LocalPhone
@@ -121,20 +119,44 @@ import kotlinx.datetime.atTime
 /** Top: the last list (+ alarm), ✏ turns it into the routine editor. Below: where / when, and ⟳ to make a new list. ⚙ = settings. */
 @Composable
 fun PlanScreen(
-    data: AppData, edit: Edit, ringer: Ringer, maker: Maker, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState,
+    data: AppData, edit: Edit, ringer: Ringer, maker: Maker, planning: CoroutineScope, snack: SnackbarHostState,
     updateDot: Boolean, onSettings: () -> Unit,
 ) {
     val searching = remember { mutableStateOf(false) } // the list is there, more choices for ‹ › are coming
     val scroll = rememberScrollState()
+    KeepSpeed(data, edit, maker) { searching.value = it }
     Screen("optijd", scroll = scroll, actions = {
         IconTap(onSettings, plate = true) { BadgedBox({ if (updateDot) Badge() }) { Icon(Ic.Settings, tr.settings) } }
     }) {
         ListBlock(data, edit, ringer, snack, searching.value)
         PlanForm(
-            data, edit, maker, trains, car, planning, snack, onSearching = { searching.value = it },
+            data, edit, maker, planning, snack, onSearching = { searching.value = it },
             onList = { planning.launch { scroll.animateScrollTo(0, spring(Spring.DampingRatioNoBouncy, 200f)) } }, // up to the new list
         )
-        Credits(Modifier.fluidBlock().fillMaxWidth(), data.last?.car ?: data.settings.car)
+        Credits(Modifier.fluidBlock().fillMaxWidth(), data.last?.travel ?: data.settings.travel)
+    }
+}
+
+/** You cycle faster or slower than when this list was made (in the settings): the same ride at the new speed, once you are back here. */
+@Composable
+private fun KeepSpeed(data: AppData, edit: Edit, maker: Maker, onSearching: (Boolean) -> Unit) {
+    val list = data.last ?: return
+    val ride = list.bike ?: return
+    val bike = data.settings.bike(ride.electric)
+    val front = LocalFront.current
+    LaunchedEffect(front, list.key, bike) {
+        if (!front || bike.speed == ride.speed || list.arriveBy.isBefore(LocalDateTime.now())) return@LaunchedEffect
+        onSearching(true)
+        try {
+            val new = maker.search(list, Travel.BIKE, bike)
+            if (new.trips.isNotEmpty()) edit { d -> if (d.last?.trips == list.trips) d.editLast { it.copy(trips = new.trips) } else d }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // no internet: the list stays as it was
+        } finally {
+            onSearching(false)
+        }
     }
 }
 
@@ -216,7 +238,7 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
         bus(-1) to bus(1)
     }
     fun take(bus: Trip) = tweak { if (now == null) it else it.withBus(now, bus) }
-    val noBus = input.by == By.BUS && !input.car && now?.busFirst == false
+    val noBus = input.by == By.BUS && input.travel == Travel.TRAIN && now?.busFirst == false
     Unfold(tr.noBus.takeIf { noBus }) { Notice(Ic.Bus, it) }
     PlanList(
         plan,
@@ -227,9 +249,9 @@ private fun LastPlan(input: PlanInput, plan: Plan?, edit: Edit, ringer: Ringer, 
         onEarlierBus = earlierBus?.let { { take(it) } },
         onLaterBus = laterBus?.let { { take(it) } },
         onMaps = {
-            val drive = input.trips.firstNotNullOfOrNull { it.car }
+            val from = now?.route
             val to = input.dest.spot
-            if (drive != null && to != null && !phone.openMaps(Spot(drive.lat, drive.lon), to)) scope.launch { snack.showSnackbar(tr.mapsFailed) }
+            if (from != null && to != null && !phone.openMaps(from, to, now.bike != null)) scope.launch { snack.showSnackbar(tr.mapsFailed) }
         },
     )
 
@@ -288,7 +310,7 @@ private fun RepeatDialog(input: PlanInput, old: Set<Int>?, onDismiss: () -> Unit
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanForm(
-    data: AppData, edit: Edit, maker: Maker, trains: TrainSource, car: CarSource, planning: CoroutineScope, snack: SnackbarHostState,
+    data: AppData, edit: Edit, maker: Maker, planning: CoroutineScope, snack: SnackbarHostState,
     onSearching: (Boolean) -> Unit, onList: () -> Unit,
 ) {
     val last = data.last
@@ -343,12 +365,12 @@ private fun PlanForm(
         }
     }
 
-    LaunchedEffect(settings.car) { if (settings.car) car.warm() else trains.warm() }
+    LaunchedEffect(settings.travel) { maker.warm(settings.travel) }
 
     // With your first list by public transport: may optijd tell when that train is late? Android asks only once.
     val askPermission = rememberAsk(Permit.NOTIFY) {}
     fun askNotify(list: PlanInput) {
-        if (list.car || settings.askedNotify || !settings.notify || phone.may(Permit.NOTIFY)) return
+        if (list.travel != Travel.TRAIN || settings.askedNotify || !settings.notify || phone.may(Permit.NOTIFY)) return
         edit { it.copy(settings = it.settings.copy(askedNotify = true)) }
         askPermission()
     }
@@ -407,7 +429,7 @@ private fun PlanForm(
         }
         var shown: PlanInput? = null
         val list = try {
-            maker.search(blank, settings.car) { first ->
+            maker.search(blank, settings.travel, settings.bike()) { first ->
                 if (first.compute() != null) withContext(Dispatchers.Main) {
                     save(first)
                     shown = first
@@ -470,8 +492,9 @@ private fun PlanForm(
     // Close together = belongs together; the wide gap starts the next question.
     Section {
         SlideSwitch(
-            listOf(false, true), settings.car, { on -> edit { it.copy(settings = it.settings.copy(car = on)) } },
-            { if (it) tr.car else tr.train }, { if (it) Ic.Car else Ic.Train }, Modifier.fluid(),
+            Travel.entries, settings.travel, { how -> edit { it.copy(settings = it.settings.copy(travel = how)) } },
+            { when (it) { Travel.TRAIN -> tr.train; Travel.CAR -> tr.car; Travel.BIKE -> tr.bike } },
+            { when (it) { Travel.TRAIN -> Ic.Train; Travel.CAR -> Ic.Car; Travel.BIKE -> Ic.Bike } }, Modifier.fluid(),
         )
         AgendaRow(settings.agenda, { on -> edit { it.copy(settings = it.settings.copy(agenda = on)) } }, ::take)
         Column(Modifier.padding(top = GAP).fluid()) {
@@ -509,15 +532,19 @@ private fun PlanForm(
                 note = null
                 locate.start()
             }
-            // The same height for both, so nothing moves under your finger when you switch.
-            AnimatedContent(settings.car, Modifier.padding(top = 6.dp), transitionSpec = { swap() }, label = "hoe") { car ->
+            // The same height for all three, so nothing moves under your finger when you switch.
+            AnimatedContent(settings.travel, Modifier.padding(top = 6.dp), transitionSpec = { swap() }, label = "hoe") { travel ->
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (car) Text(
-                        tr.jamsIncluded,
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) else WayChips(way) { on ->
-                        way = on
-                        if (place.here) edit { it.copy(settings = it.settings.copy(hereBy = on)) }
+                    when (travel) {
+                        Travel.TRAIN -> WayChips(way) { on ->
+                            way = on
+                            if (place.here) edit { it.copy(settings = it.settings.copy(hereBy = on)) }
+                        }
+                        Travel.CAR -> Text(
+                            tr.jamsIncluded,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Travel.BIKE -> BikeChips(settings.electric) { on -> edit { it.copy(settings = it.settings.copy(electric = on)) } }
                     }
                 }
             }

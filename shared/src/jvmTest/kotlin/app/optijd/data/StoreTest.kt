@@ -1,14 +1,19 @@
 package app.optijd.data
 
+import app.optijd.model.Bike
+import app.optijd.model.BikeInfo
 import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.HitKind
 import app.optijd.model.PlanInput
+import app.optijd.model.Repeat
 import app.optijd.model.Step
+import app.optijd.model.Travel
 import app.optijd.model.Trip
 import app.optijd.time.plusDays
 import app.optijd.time.plusMinutes
 import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -201,6 +206,29 @@ class StoreTest {
         assertTrue(d.withRepeat(list, emptySet()).repeats.isEmpty())
         val here = list.copy(from = list.from.copy(id = app.optijd.model.Place.HERE, lat = 52.0, lon = 5.0))
         assertNull(withList.withRepeat(here, setOf(1)).repeats.single().from.spot) // Hier = waar je dan bent
+    }
+
+    @Test fun `trein, auto of fiets - ook uit een bestand van voor v0_18`() {
+        fun how(settings: String) = tmp.newFile().run { writeText("""{"settings":{$settings}}"""); Store(path).data.value.settings }
+        assertEquals(listOf(Travel.TRAIN, Travel.TRAIN, Travel.CAR, Travel.BIKE), listOf("", """"car":false""", """"car":true""", """"car":"bike"""").map { how(it).travel })
+        assertEquals(Bike(false, 18), how("").bike())
+        assertEquals(Bike(true, 27), how(""""electric":true,"electricSpeed":27""").bike())
+        for (t in Travel.entries) {
+            val file = tmp.newFolder().resolve("optijd.json").path
+            Store(file).update { it.copy(settings = it.settings.copy(travel = t, bikeSpeed = 21)) }
+            assertEquals(t to 21, Store(file).data.value.settings.run { travel to bikeSpeed })
+        }
+        val old = """{"id":1,"dest":{"id":1,"name":"School"},"from":{"id":1,"name":"Thuis"},"time":"09:00","days":[1],"templateId":1,"bike":true,"car":true}"""
+        assertEquals(Travel.CAR, Json.decodeFromString<Repeat>(old).travel)
+    }
+
+    @Test fun `elke week op de fiets - onthoudt welke fiets`() {
+        val ride = Trip(withList.last!!.arriveBy.plusMinutes(-35), withList.last!!.arriveBy, bike = BikeInfo(30, 5, 9_200, true, 24, 52.0, 5.0))
+        val list = withList.last!!.copy(trips = listOf(ride))
+        val again = withList.withRepeat(list, setOf(1)).repeats.single()
+        assertEquals(Travel.BIKE to true, again.travel to again.electric)
+        assertEquals(again, Json.decodeFromString<Repeat>(Json.encodeToString(again)))
+        assertEquals(Travel.TRAIN to false, withList.withRepeat(withList.last!!, setOf(1)).repeats.single().run { travel to electric })
     }
 
     @Test fun `los adres - kiezen zonder opslaan`() {

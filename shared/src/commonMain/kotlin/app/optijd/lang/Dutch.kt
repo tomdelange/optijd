@@ -1,5 +1,6 @@
 package app.optijd.lang
 
+import app.optijd.model.Travel
 import app.optijd.time.between
 
 
@@ -52,6 +53,12 @@ object Dutch : Texts {
     override fun works(minutes: Int) = "+$minutes werkzaamheden"
     override val roadClosed = "Let op: er is een weg dicht op deze route"
     override val noWorks = "Zonder werkzaamheden: die lijst laden lukte niet"
+    override fun cycling(minutes: Int) = "$minutes min fietsen"
+    override fun headwind(minutes: Int) = "+$minutes wind"
+    override val noHeadwind = "geen tegenwind"
+    override val noWind = "Zonder wind: daarvan is nu geen verwachting"
+    override val byFerry = "Let op: met een pont. Wachten is niet meegerekend."
+    override fun distance(metres: Int) = kilometres(metres, ',')
     override val doesNotRun = "rijdt niet"
     override val runsOnTime = "rijdt op tijd"
     override val noLive = "nog geen live-info"
@@ -138,6 +145,8 @@ object Dutch : Texts {
     override val tripsFailed = "Reizen ophalen lukt nu niet"
     override fun noTripTo(name: String) = "Geen reis gevonden naar $name"
     override val car = "Auto"
+    override val plainBike = "Gewoon"
+    override val electricBike = "E-bike"
     override val train = "Trein"
     override val whereTo = "Waar moet je zijn?"
     override val newDestinationMenu = "Nieuwe bestemming…"
@@ -258,6 +267,10 @@ object Dutch : Texts {
     override val weightZero = "Fietsen en lopen tellen niet: de reis waarmee je het laatst weg kunt, hoe ver je ook fietst."
     override fun weightInfo(one: String, fifteen: String) =
         "1 min fietsen of lopen telt als $one min eerder weg. Voorbeeld: 2 min fietsen naar het station wint van 17 min als je er hooguit $fifteen min eerder voor weg moet."
+    override val byBike = "Fietsen"
+    override fun speed(kmh: Int) = "$kmh km/u"
+    override fun speedInfo(plain: Int, electric: Int) =
+        "Je snelheid zonder wind. 10 km duurt dan ongeveer $plain min, en met de e-bike $electric min. Tegenwind komt er vanzelf bij. Geldt meteen, ook voor je huidige planning."
     override val alarmInfo = "Met $PENCIL in je planning kies je bij welke stappen een wekker afgaat. De wekker klinkt ook als Niet storen aan staat."
     override val phoneSound = "Standaard van je telefoon"
     override val testAlarm = "Wekker testen"
@@ -280,7 +293,7 @@ object Dutch : Texts {
     override val testNow = "Testen"
     override val allOff = "Alles staat uit: je krijgt alleen een melding."
     override val noWeekly = "Nog geen wekelijkse planningen. Tik op ↻ rechtsboven in je planning om die elke week te laten terugkomen."
-    override fun weeklyRow(days: String, from: String, car: Boolean) = "$days · vanaf $from · ${if (car) "auto" else "trein"}"
+    override fun weeklyRow(days: String, from: String, travel: Travel) = "$days · vanaf $from · ${when (travel) { Travel.TRAIN -> "trein"; Travel.CAR -> "auto"; Travel.BIKE -> "fiets" }}"
     override val dropWeekly = "Niet meer elke week"
     override fun dropWeeklyAsk(name: String) = "$name niet meer elke week klaarzetten?"
     override val notifyAndAgenda = "Meldingen en agenda"
@@ -329,8 +342,10 @@ object Dutch : Texts {
     override val aboutTripsInfo = "Gratis en open reisinformatie — bekijk de bronnen"
     override val donate = "Transitous steunen"
     override val donateInfo = "Doneer aan het project dat de reisinfo levert"
-    override val aboutCar = "Autoroutes: Valhalla"
+    override val aboutCar = "Auto- en fietsroutes: Valhalla"
     override val aboutCarInfo = "Open routeplanner op de server van FOSSGIS"
+    override val aboutWind = "Wind: Open-Meteo"
+    override val aboutWindInfo = "Gratis weersverwachting. Krijgt alleen een streek van zo'n 10 km, niet je adres."
     override val aboutJams = "Files en werkzaamheden"
     override val aboutJamsInfo = "Open data van Rijkswaterstaat en NDW"
     override val aboutAddresses = "Adressen: PDOK"
@@ -346,7 +361,7 @@ object Dutch : Texts {
     override val whereHome = "Waar woon je? Dan rekent optijd je reis vanaf thuis uit."
     override val useMyLocation = "Gebruik mijn locatie"
     override val welcomeInfo =
-        "Je adres blijft op je telefoon. Alleen om te zoeken en te plannen gaat een locatie naar PDOK, Transitous (OV) of Valhalla (auto). Aanpassen kan later met $PENCIL bij Vanaf."
+        "Je adres blijft op je telefoon. Alleen om te zoeken en te plannen gaat een locatie naar PDOK, Transitous (OV) of Valhalla (auto en fiets). Aanpassen kan later met $PENCIL bij Vanaf."
     override val home = "Thuis"
     override val school = "School"
     override val morning = "Ochtend"

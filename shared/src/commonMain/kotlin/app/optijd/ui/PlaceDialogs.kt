@@ -90,6 +90,12 @@ fun DestinationDialog(initial: Destination?, onDismiss: () -> Unit, onDelete: ((
     }
 }
 
+/** Gewoon or E-bike: each has its own speed in the settings. */
+@Composable
+fun BikeChips(electric: Boolean, onChange: (Boolean) -> Unit) = SlideSwitch(
+    listOf(false, true), electric, onChange, { if (it) tr.electricBike else tr.plainBike }, { if (it) Ic.Bolt else Ic.Bike },
+)
+
 /** Fiets, Lopen or Bus: how you get to the train (or all the way, when that is quicker). With Bus you walk to the bus stop. */
 @Composable
 fun WayChips(way: By, onChange: (By) -> Unit) = SlideSwitch(

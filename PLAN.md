@@ -56,6 +56,10 @@ de app rekent terug via je eigen sjabloon (stappen + tussentijden) en de beste r
 | Auto (v0.8.3) | twee knoppen boven het maak-vak: **Trein** (al het OV, zoals het was) en **Auto** (de hele weg). Geen eigen kaart of navigatie: alleen de rijtijd en een knop **Google Maps** met de route ingevuld |
 | Rijtijd auto | rustige weg (Valhalla, OpenStreetMap) + **gewone files** op die weekdag en dat halfuur (een jaar filedata van Rijkswaterstaat, per 2 km snelweg de lengte die op 80% van de dagen genoeg was) + 5% spits op snelwegen + **werkzaamheden** (NDW, elke dag). De snelste van max. 3 routes wint; is er een weg dicht als je er rijdt, dan zoekt hij eromheen. Liever te vroeg dan te laat, maar **nooit een garantie**: ongelukken van vandaag kent hij niet |
 | Rijtijd getest | op 1500 stukken over een jaar was de filetijd op **90%** van de echte dagen genoeg (gewoon gemiddelde: 64%). Tegen gemeten tijden (NDW, di 22 dec 2026 17:19, rustige kerstweek): genoeg op **92%** van 1571 stukken snelweg. Zonder file is Valhalla zelf al voorzichtig: snelweg +6%, stad +36% |
+| Fiets (v0.18) | derde knop naast Trein en Auto: de hele weg fietsen. Eronder kies je **Gewoon** of **E-bike**; voor allebei staat in Instellingen een schuif met je eigen snelheid (12 – 30 km/u; begint op 18 en 24). Net als bij de auto geen eigen kaart, wel een knop **Google Maps** met de fietsroute |
+| Fietstijd | route (Valhalla) op jouw snelheid + **6 tellen per bocht** + **tegenwind** (Open-Meteo), stuk voor stuk teruggerekend vanaf je aankomst: het telt welke kant je op gaat en hoe hard het dat uur waait. Je verliest ongeveer een kwart van de wind die je raakt, zoals gemeten door Belikhov e.a. (2025, doi 10.1016/j.jcmr.2025.100083). Voorbeeld: een halfuur fietsen wordt recht tegen de wind in 35 min bij 15 km/u wind, 40 bij 30 km/u en 44 bij 40 km/u. Wind mee telt niet als winst: gaat hij liggen, dan kwam je te laat |
+| Fietstijd getest | 17 ritten van 1 tot 12 km naast Google Maps (31 dec 2026), gewone fiets, zonder wind: **nooit eerder** dan Google, meestal gelijk tot 3 min later. Uitschieters: Domplein – Slot Zeist +4 en Rotterdam CS – Erasmus +6. Met een pont (Amsterdam CS – NDSM) +8. Zonder de tellen per bocht zat optijd er in de stad bij 5 van de 17 ritten 1 min onder |
+| Wind kwijt | de wind telt zoals verwacht op het moment dat je de planning maakt, tot 15 dagen vooruit. Is er geen verwachting, dan staat er een gele regel bij dat de wind ontbreekt |
 | Files bijwerken | 1× per jaar `python3 tools/jams.py <map met 12 maanden>`. Werkzaamheden gaan vanzelf: `.github/workflows/roads.yml` → branch `data` |
 | Snelheid (v0.8.4) | Transitous staat ± **11 vragen** ineens toe, daarna 3 s wachten per vraag (gemeten); één lijstje kost er tot 9. Daarom: lijstje tonen zodra de beste reis bekend is, extra keuzes voor ‹ › daarna (dun streepje boven het lijstje) en alleen als er genoeg "budget" over is; antwoorden 2 min onthouden. Auto: route 1 uur onthouden (andere tijd = geen nieuwe vraag), files en werkzaamheden laden zodra je Auto kiest, werkzaamheden per vak van 10 km. Verbinding gaat open bij het starten; een hangende verbinding krijgt na 3 s een tweede poging |
 | Reservekopie | elke start met een goed bestand maakt `optijd.json.bak`. Is het bestand kapot, dan komt de kopie terug (met melding) en blijft het kapotte bewaard als `.kapot` |
@@ -115,7 +119,7 @@ shared/src/commonMain/kotlin/app/optijd/      — Android en iPhone samen
  ├─ model/    Sjabloon, Stap, Plek, Plan       — alleen data
  ├─ engine/   Planner: rekent terug · Maker: zoekt reizen · Live: vertraging en elke week · Appointments: agenda · Alarms: welke wekker en welke herinnering wanneer
  │                                             — puur Kotlin, getest met de 3 papieren lijstjes
- ├─ data/     opslag (JSON), Transitous (OV), Car (auto), PDOK (adressen), GitHub (updates) — geen extra libraries
+ ├─ data/     opslag (JSON), Transitous (OV), Valhalla (routes) met Car (auto: files, werkzaamheden) en Cycling (fiets: wind), PDOK (adressen), GitHub (updates) — geen extra libraries
  ├─ lang/     alle teksten, één bestand per taal
  ├─ phone/    wat een telefoon moet kunnen: Phone (toestemming, locatie, agenda), Ringer (wekkers), Keeper (houdt de planning bij), Updater
  └─ ui/       schermen + thema; look/ = de uiterlijken: `Style` zegt wat een uiterlijk kan tekenen, elk uiterlijk is één bestand (Natuur: `Land` + `Lands`; `Scene` = een foto als achtergrond met matglas erop, voor Natuur, Galaxy en Custom; `Own` = je eigen foto en de kleuren die erbij horen). `LocalStyle` = null is Standaard, gewoon Material
@@ -149,7 +153,8 @@ Uitgangspunten: weinig dependencies, release-build met R8 (APK ± 4,5 MB, ruim d
 
 - [x] **11. iPhone** (v0.15) — gedeelde code, wekkers met AlarmKit, melding en handleiding voor SideStore
 - [x] **12. Galaxy** (v0.16) — zevende uiterlijk, met een stilstaande en een draaiende achtergrond
-- [ ] **13. Eigen achtergrond** (v0.17) — achtste uiterlijk Custom, schuif voor de transparantie, minuten in stappen van 5
+- [x] **13. Eigen achtergrond** (v0.17) — achtste uiterlijk Custom, schuif voor de transparantie, minuten in stappen van 5
+- [ ] **14. Fiets** (v0.18) — de hele weg fietsen, gewoon of e-bike op je eigen snelheid, met tegenwind
 
 ## Release maken
 
@@ -160,3 +165,7 @@ git tag v0.10.0 && git push origin v0.10.0   # GitHub bouwt en zet de .apk (Andr
 De iPhone-app wordt maar één keer gebouwd en getest: na een push naar `ios`. Zijn die tests goed, voeg `ios` dan samen met `main` en zet het
 label. GitHub herkent dat het precies dezelfde bestanden zijn (`tools/tested.sh`), neemt de geteste app over en zet er alleen het
 versienummer in. Verandert er na de test nog iets, al is het één letter, dan bouwt en test hij opnieuw.
+
+Wachten op een Mac van GitHub duurt lang. Daarom eerst hier testen (`WalkTest`, zie README, ongeveer een minuut) en pas aan het eind één keer
+naar `ios`. Android wacht daar niet op: een label op `main` zet de .apk er in een paar minuten bij. Is de iPhone-test later klaar, start dan de
+iPhone-taak van dat label opnieuw (`gh run rerun`); die zet de .ipa en `optijd-iphone.json` er alsnog bij.

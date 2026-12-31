@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         val phone = AndroidPhone(this)
         setContent {
             CompositionLocalProvider(LocalPhone provides phone, LocalRestart provides ::recreate) {
-                OptijdTheme { AppRoot(app.store, app.maker, app.transitous, app.car, app.places, app.updater, app.ringer) }
+                OptijdTheme { AppRoot(app.store, app.maker, app.places, app.updater, app.ringer) }
             }
         }
         app.ringer.schedule() // Android forgets alarms when you force optijd to stop

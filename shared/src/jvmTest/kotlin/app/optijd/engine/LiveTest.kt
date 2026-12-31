@@ -9,6 +9,7 @@ import app.optijd.model.PlanInput
 import app.optijd.model.Repeat
 import app.optijd.model.Ride
 import app.optijd.model.Step
+import app.optijd.model.Travel
 import app.optijd.model.Trip
 import app.optijd.time.isAfter
 import app.optijd.time.plusMinutes
@@ -113,7 +114,7 @@ class LiveTest {
         assertEquals(0, list.copy(trips = trips, pick = 1).compute()!!.tripIndex)
     }
 
-    private fun weekly(time: String, vararg days: Int, id: Long = 1) = Repeat(id, school, Place(1, "Thuis"), time, days.toSet(), 1, By.BIKE, car = false)
+    private fun weekly(time: String, vararg days: Int, id: Long = 1) = Repeat(id, school, Place(1, "Thuis"), time, days.toSet(), 1, By.BIKE, Travel.TRAIN)
 
     @Test fun `weeklijstje - de avond ervoor, en nooit over je eigen lijstje heen`() {
         val r = weekly("09:00", 1, 3)

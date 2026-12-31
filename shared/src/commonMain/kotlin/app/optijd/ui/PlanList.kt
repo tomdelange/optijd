@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.optijd.lang.tr
 import app.optijd.model.Arrival
-import app.optijd.model.CarInfo
 import app.optijd.model.Kind
 import app.optijd.model.Plan
 import app.optijd.model.PlanItem
@@ -191,7 +190,7 @@ fun PlanList(
                         }
                     }
                     item.trip?.takeIf { it.rides.isNotEmpty() }?.let { TripInfo(it) }
-                    item.trip?.car?.let { CarLine(it, onMaps) }
+                    item.trip?.let { RouteLine(it, onMaps) }
                     Unfold(id?.takeIf { open == it }) {
                         Row(Modifier.fillMaxWidth().padding(start = timeWidth - 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             MinuteStepper(item.minutes ?: 0, { m -> onMinutes(it, m) }, title = item.label)
@@ -306,19 +305,33 @@ private fun RideList(trip: Trip) {
     }
 }
 
-/** Under the drive: "46 min rijden · +7 file (A9) · +2 werk", and a button that opens the route in Google Maps. */
+/** A number stays on the line of what it counts: "12 km" is never split over two lines. */
+internal fun String.glued() = replace(' ', '\u00A0')
+
+/**
+ * Under a drive "46 min rijden · +7 file (A9) · +2 werkzaamheden", or under a ride "36 min fietsen · +4 tegenwind · 9,2 km", and a button that
+ * opens the route in Google Maps. Nothing with public transport.
+ */
 @Composable
-private fun CarLine(car: CarInfo, onMaps: () -> Unit) = Column(Modifier.padding(start = timeWidth(), bottom = 6.dp)) {
-    val c = MaterialTheme.colorScheme
-    val small = MaterialTheme.typography.bodyMedium
-    val parts = listOfNotNull(
-        tr.driving(car.road),
-        if (car.jam > 0) tr.jam(car.jam, car.jamRoad) else tr.noJam,
-        if (car.works > 0) tr.works(car.works) else null,
-    )
-    Text(parts.joinToString(" · "), style = small, color = c.onSurfaceVariant)
-    car.note?.let { Text(it, style = small, color = c.warning) }
-    ActionChip(onMaps, "Google Maps", Ic.OpenInNew)
+private fun RouteLine(trip: Trip, onMaps: () -> Unit) {
+    val car = trip.car
+    val bike = trip.bike
+    val parts = when {
+        car != null -> listOfNotNull(
+            tr.driving(car.road),
+            if (car.jam > 0) tr.jam(car.jam, car.jamRoad) else tr.noJam,
+            if (car.works > 0) tr.works(car.works) else null,
+        )
+        bike != null -> listOfNotNull(tr.cycling(bike.road), if (bike.wind > 0) tr.headwind(bike.wind) else tr.noHeadwind.takeIf { bike.forecast }, tr.distance(bike.metres))
+        else -> return
+    }
+    Column(Modifier.padding(start = timeWidth(), bottom = 6.dp)) {
+        val c = MaterialTheme.colorScheme
+        val small = MaterialTheme.typography.bodyMedium
+        Text(parts.joinToString(" · ") { it.glued() }, style = small, color = c.onSurfaceVariant)
+        (car?.note ?: bike?.note)?.let { Text(it, style = small, color = c.warning) }
+        ActionChip(onMaps, "Google Maps", Ic.OpenInNew)
+    }
 }
 
 /** 07:20 +3  Amersfoort Centraal   spoor 7 */

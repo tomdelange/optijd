@@ -3,6 +3,7 @@ package app.optijd.data
 import app.optijd.lang.isHome
 import app.optijd.lang.tr
 import app.optijd.model.AlarmSet
+import app.optijd.model.Bike
 import app.optijd.model.By
 import app.optijd.model.Destination
 import app.optijd.model.Hit
@@ -13,6 +14,7 @@ import app.optijd.model.Rules
 import app.optijd.model.Step
 import app.optijd.model.Template
 import app.optijd.model.Told
+import app.optijd.model.Travel
 import app.optijd.model.Trip
 import app.optijd.time.between
 import kotlin.random.Random
@@ -39,7 +41,8 @@ data class Chime(
 /**
  * Choices on the Instellingen screen (⚙). [preferDirect]: a trip without transfers may leave up to [preferDirectMinutes] earlier.
  * [extraMinutes] on the station to park and reach the platform. From "Hier" (GPS): [hereBy], how you get to the train.
- * [car]: the last choice between public transport and driving. [notify]: tell about delays, also when the app is closed
+ * [travel]: the last choice between public transport, driving and cycling, and [electric]: on which bike; [bikeSpeed] and [electricSpeed] in km/h.
+ * [notify]: tell about delays, also when the app is closed
  * ([askedNotify]: Android's question was shown). [agenda]: show appointments, null = not asked yet. [alarmTone]: null = the alarm sound of the phone. [lastUpdateCheck] = day (epoch day) the app last looked for a new version.
  */
 @Serializable
@@ -52,7 +55,10 @@ data class Settings(
     val lastUpdateCheck: Long = 0,
     val ownWeight: Int = 100,
     val moreChoices: Boolean = false,
-    val car: Boolean = false,
+    @SerialName("car") val travel: Travel = Travel.TRAIN,
+    val electric: Boolean = false,
+    val bikeSpeed: Int = 18,
+    val electricSpeed: Int = 24,
     val notify: Boolean = true,
     val askedNotify: Boolean = false,
     val agenda: Boolean? = null,
@@ -62,6 +68,8 @@ data class Settings(
 ) {
     /** As stored in a new plan: null = always the latest train that fits. */
     val directWithin get() = preferDirectMinutes.takeIf { preferDirect }
+
+    fun bike(electric: Boolean = this.electric) = Bike(electric, if (electric) electricSpeed else bikeSpeed)
 
     /** The trip rules for a list: [ownWeight] in percent (200 = a minute of cycling counts as 2). */
     val rules get() = Rules(directWithin, extraMinutes, ownWeight / 100.0)
@@ -120,7 +128,7 @@ data class AppData(
         if (days.isEmpty()) return copy(repeats = rest)
         // "Hier" stays "Hier": the GPS says where that is each time.
         val from = if (list.from.here) Place(Place.HERE, list.from.name) else list.from
-        val new = Repeat(old?.id ?: Store.newId(), list.dest, from, list.arriveBy.time.toString(), days, list.templateId, list.by, list.car)
+        val new = Repeat(old?.id ?: Store.newId(), list.dest, from, list.arriveBy.time.toString(), days, list.templateId, list.by, list.travel, list.bike?.electric == true)
         return copy(repeats = (rest + new).sortedBy { it.time })
     }
     fun withoutRepeat(id: Long) = copy(repeats = repeats.filterNot { it.id == id })

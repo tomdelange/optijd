@@ -52,8 +52,8 @@ interface Phone {
     /** Your first appointments of the coming week: with a time, not cancelled or declined. Only read, never sent anywhere. */
     suspend fun appointments(): List<Appointment>
 
-    /** The drive in Google Maps, filled in and ready. False when that does not open. */
-    fun openMaps(from: Spot, to: Spot): Boolean
+    /** The way there by car or by [bike] in Google Maps, filled in and ready. False when that does not open. */
+    fun openMaps(from: Spot, to: Spot, bike: Boolean): Boolean
 
     /** The sounds of the phone, by name; empty when an app can't choose from them. */
     suspend fun tones(what: Sounding): List<Tone>
@@ -87,8 +87,8 @@ val LocalPhone = staticCompositionLocalOf<Phone> { error("no phone") }
 /** Makes the whole screen again, in another language. */
 val LocalRestart = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** The drive in Google Maps (the app, or the browser without it): one tap on Start and you go. */
-fun mapsUrl(from: Spot, to: Spot): String {
+/** The way there in Google Maps (the app, or the browser without it): one tap on Start and you go. */
+fun mapsUrl(from: Spot, to: Spot, bike: Boolean): String {
     fun point(s: Spot) = "${app.optijd.data.fixed(s.lat, 6)}%2C${app.optijd.data.fixed(s.lon, 6)}"
-    return "https://www.google.com/maps/dir/?api=1&origin=${point(from)}&destination=${point(to)}&travelmode=driving"
+    return "https://www.google.com/maps/dir/?api=1&origin=${point(from)}&destination=${point(to)}&travelmode=${if (bike) "bicycling" else "driving"}"
 }

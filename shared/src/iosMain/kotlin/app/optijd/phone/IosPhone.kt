@@ -144,8 +144,8 @@ class IosPhone(private val folder: String, private val clock: AlarmClock) : Phon
 
     private val EKEvent.start get() = ((startDate?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
 
-    override fun openMaps(from: Spot, to: Spot): Boolean {
-        open(mapsUrl(from, to))
+    override fun openMaps(from: Spot, to: Spot, bike: Boolean): Boolean {
+        open(mapsUrl(from, to, bike))
         return true
     }
 

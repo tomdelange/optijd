@@ -2,6 +2,7 @@ package app.optijd.engine
 
 import app.optijd.model.Arrival
 import app.optijd.model.By
+import app.optijd.model.BikeInfo
 import app.optijd.model.CarInfo
 import app.optijd.model.Destination
 import app.optijd.model.Kind
@@ -338,5 +339,24 @@ class PlannerTest {
         assertEquals(55, item.minutes)
         assertEquals(drive, item.trip)
         assertEquals(Arrival.ON_TIME, plan.arrival)
+    }
+
+    @Test fun `fiets - de hele weg fietsen, ook als je anders naar de trein loopt`() {
+        val ride = Trip(at("08:20"), at("09:00"), bike = BikeInfo(36, 4, 9_200, false, 18, 52.6, 4.7))
+        for (by in By.entries) {
+            val plan = Planner.plan(ochtend, school, at("09:00"), listOf(ride), by = by, rules = Rules(preferDirect = 15, extra = 3))!!
+            assertEquals(listOf(Kind.LEAVE, Kind.ARRIVE), plan.items.map { it.kind }.takeLast(2))
+            val item = plan.items[plan.items.size - 2]
+            assertEquals("Fietsen naar School", item.label)
+            assertEquals(at("08:20") to 40, item.time to item.minutes)
+            assertEquals(ride, item.trip)
+            assertEquals(Arrival.ON_TIME, plan.arrival)
+        }
+    }
+
+    @Test fun `alleen fietsen omdat dat sneller is dan de trein is geen fietsplanning`() {
+        val plan = Planner.plan(ochtend, school, at("09:00"), listOf(Trip(at("08:50"), at("09:00"))))!!
+        assertEquals(null, plan.items.single { it.kind == Kind.LEAVE }.trip)
+        assertEquals(Arrival.TIGHT, Planner.plan(ochtend, school, at("09:00"), listOf(Trip(at("08:45"), at("08:56"))))!!.arrival)
     }
 }

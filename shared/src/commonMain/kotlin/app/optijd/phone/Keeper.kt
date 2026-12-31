@@ -68,7 +68,7 @@ abstract class Keeper(private val store: Store, private val trains: TrainSource,
             from = from.copy(lat = here.lat, lon = here.lon)
         }
         if (from.spot == null || dest.spot == null) return
-        val list = maker.search(data.newList(from, dest, at, repeat.by, repeat.templateId) ?: return, repeat.car)
+        val list = maker.search(data.newList(from, dest, at, repeat.by, repeat.templateId) ?: return, repeat.travel, data.settings.bike(repeat.electric))
         if (list.compute() == null) return
         store.update { if (it.last == data.last) it.copy(last = list, activeTemplate = list.templateId) else it } // not over a list you just made
         ringer.trainChanged(store.data.value.last)
