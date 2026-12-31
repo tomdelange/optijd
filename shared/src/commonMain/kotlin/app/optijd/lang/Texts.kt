@@ -1,6 +1,9 @@
 package app.optijd.lang
 
+import app.optijd.data.fixed
+import app.optijd.model.Travel
 import kotlin.concurrent.Volatile
+import kotlin.math.roundToInt
 
 /** How you travel yourself. */
 enum class Way { DRIVE, CYCLE, WALK }
@@ -58,6 +61,15 @@ interface Texts {
     fun works(minutes: Int): String
     val roadClosed: String
     val noWorks: String
+    fun cycling(minutes: Int): String
+    /** Minutes extra because the wind is against you. */
+    fun headwind(minutes: Int): String
+    val noHeadwind: String
+    /** There is no forecast (yet). */
+    val noWind: String
+    val byFerry: String
+    /** "9,2 km"; from 10 km in whole ones. */
+    fun distance(metres: Int): String
     val doesNotRun: String
     val runsOnTime: String
     val noLive: String
@@ -149,6 +161,9 @@ interface Texts {
     val tripsFailed: String
     fun noTripTo(name: String): String
     val car: String
+    /** Which bike, next to each other: "Gewoon", "E-bike". */
+    val plainBike: String
+    val electricBike: String
     val train: String
     val whereTo: String
     val newDestinationMenu: String
@@ -271,6 +286,10 @@ interface Texts {
     val weight: String
     val weightZero: String
     fun weightInfo(one: String, fifteen: String): String
+    val byBike: String
+    fun speed(kmh: Int): String
+    /** What 10 km takes at both speeds. */
+    fun speedInfo(plain: Int, electric: Int): String
     val alarmInfo: String
     val phoneSound: String
     val testAlarm: String
@@ -293,7 +312,7 @@ interface Texts {
     val testNow: String
     val allOff: String
     val noWeekly: String
-    fun weeklyRow(days: String, from: String, car: Boolean): String
+    fun weeklyRow(days: String, from: String, travel: Travel): String
     val dropWeekly: String
     fun dropWeeklyAsk(name: String): String
     val notifyAndAgenda: String
@@ -346,6 +365,8 @@ interface Texts {
     val donateInfo: String
     val aboutCar: String
     val aboutCarInfo: String
+    val aboutWind: String
+    val aboutWindInfo: String
     val aboutJams: String
     val aboutJamsInfo: String
     val aboutAddresses: String
@@ -396,3 +417,6 @@ fun isHome(place: String) = place.trim().lowercase() in HOME
 
 /** The button that changes a list, in a sentence. iOS only has ✏ as a coloured picture, so there it is the one next to it: ✎. */
 internal expect val PENCIL: String
+
+/** "9,2 km", "14 km" */
+internal fun kilometres(metres: Int, point: Char) = (if (metres < 9950) fixed(metres / 1000.0, 1).replace('.', point) else "${(metres / 1000.0).roundToInt()}") + " km"

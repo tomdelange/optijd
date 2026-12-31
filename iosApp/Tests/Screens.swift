@@ -158,7 +158,15 @@ final class Screens: XCTestCase {
         scroll(to: "Custom")
         tap("Custom")
         let photo = app.images["PXGGridLayout-Info"].firstMatch // the newest: the one phone.sh put there
-        let there = photo.waitForExistence(timeout: 15)
+        var there = photo.waitForExistence(timeout: 15)
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Annuleer', 'Close', 'Sluit'}")).firstMatch
+        if !there, close.exists { // the simulator sometimes shows no photos the first time: once more
+            picture("16-geen-fotos")
+            close.tap()
+            sleep(2)
+            tap("Custom")
+            there = photo.waitForExistence(timeout: 30)
+        }
         picture("16-fotos")
         if there {
             photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

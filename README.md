@@ -1,7 +1,7 @@
 # optijd
 
 App voor Android en iPhone die je ochtendplanning terugrekent vanaf "hoe laat moet ik waar zijn", met je eigen
-sjabloon en de beste reis van deur tot deur (fiets, lopen of de bus naar de trein, of helemaal met de auto). Heeft je trein
+sjabloon en de beste reis van deur tot deur (fiets, lopen of de bus naar de trein, of helemaal met de auto of de fiets). Heeft je trein
 vertraging, dan werkt de planning zichzelf bij, krijg je een melding en gaat je wekker zo nodig eerder. Zie [PLAN.md](PLAN.md) voor keuzes en voortgang.
 
 In het Nederlands, Engels, Duits, Frans, Spaans en Pools: optijd volgt de taal van je telefoon, of je kiest zelf
@@ -74,17 +74,21 @@ van vrijwilligers. Zie [hun bronnen](https://transitous.org/sources/) (o.a. Open
 © [OpenStreetMap](https://www.openstreetmap.org/copyright)-bijdragers). Adressen komen van de
 [PDOK Locatieserver](https://www.pdok.nl/) van de Nederlandse overheid.
 
-Autoroutes komen van [Valhalla](https://github.com/valhalla/valhalla) op de server van
+Auto- en fietsroutes komen van [Valhalla](https://github.com/valhalla/valhalla) op de server van
 [FOSSGIS](https://www.fossgis.de/), gewone files uit de
 [filedata van Rijkswaterstaat](https://downloads.rijkswaterstaatdata.nl/filedata/) en werkzaamheden uit de
 [planning van NDW](https://opendata.ndw.nu/). `tools/jams.py` maakt van een jaar files `shared/assets/jams.bin`;
 `tools/works.py` draait elke dag op GitHub en zet de werkzaamheden op de branch `data`.
 
+De windverwachting voor de fiets komt van [Open-Meteo](https://open-meteo.com/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
 ## Privacy
 
-Alles wat je invult blijft op je telefoon. Naar Transitous (OV), Valhalla/FOSSGIS (auto)
+Alles wat je invult blijft op je telefoon. Naar Transitous (OV), Valhalla/FOSSGIS (auto en fiets)
 en PDOK gaan alleen je zoekvragen en de twee punten (vertrek en bestemming) die nodig zijn om een reis
-te vinden. Google krijgt die twee punten alleen als je op de knop **Google Maps** tikt. Naar GitHub gaat
+te vinden; bij de fiets ook hoe snel je fietst. Open-Meteo (wind) hoort alleen in welke streek je fietst, op
+zo'n 10 km nauwkeurig: geen adres en geen tijd. Google krijgt die twee punten alleen als je op de knop **Google Maps** tikt. Naar GitHub gaat
 alleen de vraag "wat is de nieuwste versie?" en "welke werkzaamheden zijn er in Nederland?" (1× per dag). Je locatie wordt alleen gebruikt
 terwijl de app open is.
 

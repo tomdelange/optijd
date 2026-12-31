@@ -11,12 +11,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.window.ComposeUIViewController
 import app.optijd.data.AlarmStore
 import app.optijd.data.Car
+import app.optijd.data.Cycling
 import app.optijd.data.Files
 import app.optijd.data.Http
+import app.optijd.data.OpenMeteo
 import app.optijd.data.Places
 import app.optijd.data.Roadworks
 import app.optijd.data.Store
 import app.optijd.data.Transitous
+import app.optijd.data.Valhalla
 import app.optijd.engine.Maker
 import app.optijd.phone.AlarmClock
 import app.optijd.phone.IosKeeper
@@ -54,8 +57,9 @@ class Optijd(clock: AlarmClock) {
     /** One client for all servers. Transitous asks every app to say who it is and where to find it. */
     private val http = Http("optijd/$version (+https://github.com/tomdelange/optijd)")
     private val transitous = Transitous(http)
-    private val car = Car(http, Roadworks("${folder(NSCachesDirectory)}/works.txt.gz", { http.load(Roadworks.URL) }), { Files.asset("jams.bin") })
-    private val maker = Maker(transitous, car)
+    private val valhalla = Valhalla(http)
+    private val car = Car(valhalla, Roadworks("${folder(NSCachesDirectory)}/works.txt.gz", { http.load(Roadworks.URL) }), { Files.asset("jams.bin") })
+    private val maker = Maker(transitous, car, Cycling(valhalla, OpenMeteo(http)))
     private val ringer = IosRinger(AlarmStore("$folder/wekkers.json"), clock) { store.data.value.settings.chime }
     private val keeper = IosKeeper(store, transitous, maker, ringer, phone)
     private val updater = IosUpdater(http, version)
@@ -84,7 +88,7 @@ class Optijd(clock: AlarmClock) {
             }
             val kept = rememberSaveableStateHolder() // and you are back where you were
             CompositionLocalProvider(LocalPhone provides phone, LocalRestart provides { there = false }) {
-                OptijdTheme { if (there) kept.SaveableStateProvider("app") { AppRoot(store, maker, transitous, car, Places(http, transitous), updater, ringer) } }
+                OptijdTheme { if (there) kept.SaveableStateProvider("app") { AppRoot(store, maker, Places(http, transitous), updater, ringer) } }
             }
         }
     }

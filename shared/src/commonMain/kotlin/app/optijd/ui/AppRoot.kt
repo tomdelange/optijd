@@ -31,10 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.optijd.data.LoadProblem
 import app.optijd.data.Store
-import app.optijd.engine.CarSource
 import app.optijd.engine.Maker
 import app.optijd.engine.PlaceSearch
-import app.optijd.engine.TrainSource
 import app.optijd.lang.tr
 import app.optijd.phone.LocalPhone
 import app.optijd.phone.Ringer
@@ -49,7 +47,7 @@ import kotlinx.datetime.LocalDate
  * asks where home is. Once a day it looks for a new version.
  */
 @Composable
-fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, search: PlaceSearch, updater: Updater, ringer: Ringer) {
+fun AppRoot(store: Store, maker: Maker, search: PlaceSearch, updater: Updater, ringer: Ringer) {
     val data by store.data.collectAsState()
     val update by updater.state.collectAsState()
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -120,7 +118,7 @@ fun AppRoot(store: Store, maker: Maker, trains: TrainSource, car: CarSource, sea
                         slideInHorizontally(tween(250)) { it / 10 } + fadeIn(tween(200)) togetherWith slideOutHorizontally(tween(250)) { -it / 10 } + fadeOut(tween(100))
                     }) { first ->
                         if (first) WelcomeScreen(edit) { later = true }
-                        else PlanScreen(data, edit, ringer, maker, trains, car, planning, snack, update is UpdateState.Available) { settings = true }
+                        else PlanScreen(data, edit, ringer, maker, planning, snack, update is UpdateState.Available) { settings = true }
                     }
                 }
             }

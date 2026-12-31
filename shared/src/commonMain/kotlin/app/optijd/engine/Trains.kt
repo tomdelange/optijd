@@ -1,5 +1,6 @@
 package app.optijd.engine
 
+import app.optijd.model.Bike
 import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.Place
@@ -39,6 +40,14 @@ fun interface CarSource {
     suspend fun trip(from: Spot, to: Spot, arriveBy: LocalDateTime): Trip?
 
     /** You will probably ask for a drive soon: load what can be loaded already. */
+    suspend fun warm() {}
+}
+
+/** Cycling all the way (Valhalla + the wind of Open-Meteo). */
+fun interface BikeSource {
+    /** The quickest ride on [bike] that is at the door at [arriveBy], or null when there is no way. */
+    suspend fun trip(from: Spot, to: Spot, arriveBy: LocalDateTime, bike: Bike): Trip?
+
     suspend fun warm() {}
 }
 

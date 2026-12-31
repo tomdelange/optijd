@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -368,10 +369,10 @@ fun Bar(modifier: Modifier = Modifier, height: Dp = 4.dp, progress: (() -> Float
     )
 }
 
-/** 0 … [max] with [stops] places to stop in between; [onDone] = you let go. */
+/** 0 … [max] with [stops] places to stop in between, which you see unless [dots] is off; [onDone] = you let go. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Dial(value: Float, stops: Int, max: Float, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Float) -> Unit) {
+fun Dial(value: Float, stops: Int, max: Float, modifier: Modifier = Modifier, onDone: () -> Unit = {}, dots: Boolean = true, onChange: (Float) -> Unit) {
     val s = LocalStyle.current
     val state = rememberSliderState(value, stops, 0f..max)
     LaunchedEffect(value) { if (abs(state.value - value) > max / 150) state.value = value } // changed by something else than your finger
@@ -379,13 +380,16 @@ fun Dial(value: Float, stops: Int, max: Float, modifier: Modifier = Modifier, on
         state.value = v
         onChange(v)
     }
-    if (s == null) return Slider(state, move, modifier, onValueChangeFinished = onDone)
+    if (s == null) {
+        val c = SliderDefaults.colors()
+        return Slider(state, move, modifier, onValueChangeFinished = onDone, colors = if (dots) c else c.copy(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+    }
     val jump by animateFloatAsState(state.value / max, s.slide(), label = "schuif")
     val at = if (stops > 0) jump else state.value / max // without stops it is right under your finger
     Slider(
         state, move, modifier, onValueChangeFinished = onDone,
         thumb = { Spacer(Modifier.size(28.dp)) },
-        track = { Spacer(Modifier.fillMaxWidth().height(28.dp).drawBehind { s.run { slider(at.coerceIn(0f, 1f), stops) } }) },
+        track = { Spacer(Modifier.fillMaxWidth().height(28.dp).drawBehind { s.run { slider(at.coerceIn(0f, 1f), if (dots) stops else 0) } }) },
     )
 }
 

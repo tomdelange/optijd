@@ -44,7 +44,7 @@ class AndroidPhone(private val app: Context) : Phone {
 
     override suspend fun here() = currentLocation(app)?.let { Fix(it.latitude, it.longitude, it.accuracy, nowMillis() - it.ageMinutes * 60_000) }
     override suspend fun appointments() = appointments(app)
-    override fun openMaps(from: Spot, to: Spot) = openMaps(app, from, to)
+    override fun openMaps(from: Spot, to: Spot, bike: Boolean) = openMaps(app, from, to, bike)
     override suspend fun tones(what: Sounding) = Sounds(what).tones(app)
     override fun keep(what: Sounding, tone: Tone?) = Sounds(what).keep(app, tone)
     override fun listen(what: Sounding) = AndroidListen(app, what)

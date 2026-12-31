@@ -34,10 +34,13 @@ import app.optijd.data.Release
 import app.optijd.data.Store
 import app.optijd.data.Tone
 import app.optijd.engine.Appointment
+import app.optijd.engine.BikeSource
 import app.optijd.engine.Maker
 import app.optijd.engine.PlaceSearch
 import app.optijd.engine.TrainSource
 import app.optijd.lang.Language
+import app.optijd.model.Bike
+import app.optijd.model.BikeInfo
 import app.optijd.model.By
 import app.optijd.model.Hit
 import app.optijd.model.Ride
@@ -56,6 +59,7 @@ import app.optijd.phone.Sounding
 import app.optijd.phone.Trouble
 import app.optijd.phone.UpdateState
 import app.optijd.phone.Updater
+import app.optijd.phone.mapsUrl
 import app.optijd.time.plusMinutes
 import app.optijd.ui.look.Behind
 import app.optijd.ui.look.Biome
@@ -95,7 +99,7 @@ abstract class WalkTest {
         IPHONE_17(402, 874, 2f, 62, 34), IPHONE_SE(375, 667, 2f, 20, 0)
     }
 
-    protected class Walk(val ui: SkikoComposeUiTest, private val model: Model, val phone: Phone) {
+    protected class Walk(val ui: SkikoComposeUiTest, private val model: Model, val phone: FakePhone) {
         /** Time goes on by [ms]; what other threads made in the meantime gets on the screen. */
         fun pass(ms: Long) = repeat((ms / STEP).toInt()) {
             ui.mainClock.advanceTimeBy(STEP)
@@ -126,6 +130,9 @@ abstract class WalkTest {
             until(start) { there(start) }
             return all(start).onFirst()
         }
+
+        /** The one that says just this. */
+        fun exactly(text: String) = ui.onAllNodes(SemanticsMatcher("is $text") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }).onFirst()
 
         /** Scrolls until all of it is on the screen. */
         fun scroll(to: () -> SemanticsNodeInteraction): SemanticsNodeInteraction {
@@ -214,7 +221,7 @@ abstract class WalkTest {
             mainClock.autoAdvance = false // the looks never stand still
             setContent {
                 CompositionLocalProvider(LocalPhone provides phone, LocalInputModeManager provides Fingers, LocalSystemTheme provides if (dark) SystemTheme.Dark else SystemTheme.Light) {
-                    OptijdTheme { AppRoot(store, Maker(Trains, { _, _, _ -> null }), Trains, { _, _, _ -> null }, none, updater, ringer) }
+                    OptijdTheme { AppRoot(store, Maker(Trains, { _, _, _ -> null }, Bikes), none, updater, ringer) }
                 }
             }
             Walk(this, model, phone).run {
@@ -296,6 +303,34 @@ abstract class WalkTest {
         picture("20-custom-planning")
     }
 
+    /** By bike: choose which one, make the list, open the way there, and change your speed. */
+    protected fun walkBike(model: Model, dark: Boolean) = walk(model, dark) {
+        tap { exactly("Fiets") }
+        picture("21-fiets")
+        plan()
+        find(listOf("40 min fietsen", "+5 wind", "12 km").joinToString(" · ") { it.glued() })
+        picture("22-fiets-planning")
+        tap("Google Maps")
+        assertTrue("${phone.maps}", phone.maps!!.endsWith("travelmode=bicycling"))
+        tap("E-bike")
+        plan()
+        find("30 min fietsen".glued())
+        picture("23-e-bike-planning")
+
+        // another speed counts for this list too
+        tap("Instellingen")
+        slide("E-bike", 0.67f, 0.99f)
+        picture("24-snelheid")
+        find("30 km/u")
+        top()
+        tap("Terug")
+        until("de nieuwe tijd") { there("24 min fietsen".glued()) }
+        picture("25-sneller")
+        tap { exactly("Trein") }
+        plan()
+        find("Trein")
+    }
+
     private companion object {
         const val STEP = 32L
         val looks: File by lazy { File.createTempFile("uiterlijk", "").apply { delete(); mkdirs(); deleteOnExit() } }
@@ -330,6 +365,10 @@ class WalkIPhoneSETest : WalkTest() {
     @Test fun `van de eerste keer tot een eigen foto`() = walkAll(Model.IPHONE_SE, dark = true)
 }
 
+class WalkBikeTest : WalkTest() {
+    @Test fun `de hele weg met de fiets`() = walkBike(Model.IPHONE_SE, dark = false)
+}
+
 /** No keyboard, or what you tapped last stays lit. */
 private object Fingers : InputModeManager {
     override val inputMode = InputMode.Touch
@@ -352,7 +391,14 @@ private object Trains : TrainSource {
     private fun LocalDateTime.minusMinutes(n: Long) = plusMinutes(-n)
 }
 
-private class FakePhone : Phone {
+/** From Utrecht to Zeist, with the wind against you. */
+private val Bikes = BikeSource { from, _, arriveBy, bike ->
+    delay(300)
+    val road = 720 / bike.speed
+    Trip(arriveBy.plusMinutes(-road - 5L), arriveBy, bike = BikeInfo(road, 5, 11_592, bike.electric, bike.speed, from.lat, from.lon))
+}
+
+class FakePhone : Phone {
     override val iphone = IPhone("26.2", true, "SideStore")
     override val reminds = Reminds(shake = false, light = false, voice = false)
     override fun may(what: Permit) = true
@@ -360,7 +406,8 @@ private class FakePhone : Phone {
     override fun trouble(): Trouble? = null
     override suspend fun here(): Fix? = null
     override suspend fun appointments() = emptyList<Appointment>()
-    override fun openMaps(from: Spot, to: Spot) = true
+    var maps: String? = null
+    override fun openMaps(from: Spot, to: Spot, bike: Boolean) = true.also { maps = mapsUrl(from, to, bike) }
     override suspend fun tones(what: Sounding) = emptyList<Tone>()
     override fun keep(what: Sounding, tone: Tone?) {}
     override fun listen(what: Sounding) = object : Listen {

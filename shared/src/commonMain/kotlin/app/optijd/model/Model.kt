@@ -49,16 +49,29 @@ data class Station(val code: String, val name: String, val lat: Double? = null, 
 @Serializable(ByAsBike::class)
 enum class By { BIKE, WALK, BUS }
 
-/** Up to v0.13 it was "bike": true or false. It is still written like that, with "bus" as the third. */
-object ByAsBike : KSerializer<By> {
-    override val descriptor = PrimitiveSerialDescriptor("By", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: By) = if (value == By.BUS) encoder.encodeString("bus") else encoder.encodeBoolean(value == By.BIKE)
+/** How you travel: by public transport ([TRAIN]), or the whole way by [CAR] or [BIKE]. */
+@Serializable(TravelAsCar::class)
+enum class Travel { TRAIN, CAR, BIKE }
+
+/** A choice that used to be true or false: it is still written like that, with [word] for the [third]. */
+open class OrWord<T : Enum<T>>(name: String, private val yes: T, private val no: T, private val third: T, private val word: String) : KSerializer<T> {
+    override val descriptor = PrimitiveSerialDescriptor(name, PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: T) = if (value == third) encoder.encodeString(word) else encoder.encodeBoolean(value == yes)
     override fun deserialize(decoder: Decoder) = when ((decoder as JsonDecoder).decodeJsonElement().jsonPrimitive.content) {
-        "true" -> By.BIKE
-        "bus" -> By.BUS
-        else -> By.WALK
+        "true" -> yes
+        word -> third
+        else -> no
     }
 }
+
+/** Up to v0.13 it was "bike". */
+object ByAsBike : OrWord<By>("By", By.BIKE, By.WALK, By.BUS, "bus")
+
+/** Up to v0.17 it was "car". */
+object TravelAsCar : OrWord<Travel>("Travel", Travel.CAR, Travel.TRAIN, Travel.BIKE, "bike")
+
+/** Your bike: [electric] or not, and how fast it goes without wind, in km/h. */
+data class Bike(val electric: Boolean, val speed: Int)
 
 /**
  * Where you leave from, e.g. "Thuis": a location ([lat]/[lon], shown as [locationLabel]) and how you
@@ -162,6 +175,16 @@ data class CarInfo(
 )
 
 /**
+ * Cycling all the way, [metres] far: minutes [road] without wind, and [wind] on top for what blows against you. [electric] and [speed]: on
+ * which [Bike]. [lat]/[lon] = where you leave (for Google Maps); [forecast]: the wind was known; [note] = something to watch out for.
+ */
+@Serializable
+data class BikeInfo(
+    val road: Int, val wind: Int, val metres: Int, val electric: Boolean, val speed: Int, val lat: Double, val lon: Double,
+    val forecast: Boolean = true, val note: String? = null,
+)
+
+/**
  * A connection door to door. [depart] = the first vehicle leaves, [arrive] = you are at the door
  * (both on the safe side: earliest departure, latest arrival). [access] = minutes cycling/walking to the
  * first vehicle, [egress] = walking after the last one. Without [rides] it is just cycling/walking, from [depart].
@@ -175,7 +198,11 @@ data class Trip(
     val access: Int = 0,
     val egress: Int = 0,
     val car: CarInfo? = null,
+    val bike: BikeInfo? = null,
 ) {
+    /** The whole way by car or by bike, planned to be there exactly in time: where it starts. Null with public transport, or when that comes down to a walk or a short ride. */
+    val route get() = car?.let { Spot(it.lat, it.lon) } ?: bike?.let { Spot(it.lat, it.lon) }
+
     /** When you leave the door (before any extra minutes on the station). */
     val start: LocalDateTime get() = depart.minusMinutes(access.toLong())
     val rideEnd: LocalDateTime get() = arrive.minusMinutes(egress.toLong())
@@ -243,7 +270,8 @@ data class PlanInput(
 ) {
     /** Which list this is: same destination, same moment. */
     val key get() = "${dest.id} $arriveBy"
-    val car get() = trips.any { it.car != null }
+    val travel get() = if (trips.any { it.car != null }) Travel.CAR else if (bike != null) Travel.BIKE else Travel.TRAIN
+    val bike get() = trips.firstNotNullOfOrNull { it.bike }
     val rules get() = Rules(preferDirect, extra, weight / 100.0)
 
     /** Back to the trip optijd suggests, or to stay with [kept]. */
@@ -258,12 +286,12 @@ data class PlanInput(
 
 /**
  * A list that comes back every week, e.g. School 09:00 on Monday and Wednesday ([days]: 1 = Monday … 7). [dest] and [from]
- * are as they were; saved places are looked up again, so a changed address counts here too.
+ * are as they were; saved places are looked up again, so a changed address counts here too. [electric]: on which bike.
  */
 @Serializable
 data class Repeat(
     val id: Long, val dest: Destination, val from: Place, val time: String, val days: Set<Int>, val templateId: Long,
-    @SerialName("bike") val by: By, val car: Boolean,
+    @SerialName("bike") val by: By, @SerialName("car") val travel: Travel, val electric: Boolean = false,
 ) {
     /** The first time from [now] on, or null without days. */
     fun next(now: LocalDateTime): LocalDateTime? =

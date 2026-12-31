@@ -7,8 +7,8 @@ import androidx.core.net.toUri
 import app.optijd.model.Spot
 import app.optijd.phone.mapsUrl
 
-fun openMaps(context: Context, from: Spot, to: Spot): Boolean = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, mapsUrl(from, to).toUri()))
+fun openMaps(context: Context, from: Spot, to: Spot, bike: Boolean): Boolean = try {
+    context.startActivity(Intent(Intent.ACTION_VIEW, mapsUrl(from, to, bike).toUri()))
     true
 } catch (_: ActivityNotFoundException) {
     false

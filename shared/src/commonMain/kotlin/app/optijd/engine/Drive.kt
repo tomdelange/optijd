@@ -23,8 +23,8 @@ import kotlinx.datetime.TimeZone
 
 internal fun radians(degrees: Double) = degrees / 180 * PI
 
-/** A car route: [points] along the road, and the driving time without traffic from the start up to each point. */
-class Route(val points: List<Spot>, val seconds: DoubleArray) {
+/** A route: [points] along the road, and the time without traffic or wind from the start up to each point. [ferry]: the pieces on a ferry; [turns]: how often you turn off. */
+class Route(val points: List<Spot>, val seconds: DoubleArray, val ferry: List<IntRange> = emptyList(), val turns: Int = 0) {
     private val scale = cos(radians(points.first().lat)) * METRES
     private val x = DoubleArray(points.size) { points[it].lon * scale }
     private val y = DoubleArray(points.size) { points[it].lat * METRES }
@@ -236,4 +236,4 @@ private fun rush(at: LocalDateTime): Double {
 }
 
 /** Seconds → minutes, rounded up: rather a minute too early. */
-private fun up(seconds: Double) = ceil(seconds / 60 - 1e-9).toInt()
+internal fun up(seconds: Double) = ceil(seconds / 60 - 1e-9).toInt()

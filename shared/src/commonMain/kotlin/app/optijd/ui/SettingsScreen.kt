@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -46,6 +48,7 @@ import app.optijd.engine.Planner
 import app.optijd.lang.Language
 import app.optijd.lang.tr
 import app.optijd.model.Repeat
+import app.optijd.model.Travel
 import app.optijd.phone.LocalPhone
 import app.optijd.phone.LocalRestart
 import app.optijd.phone.Permit
@@ -59,6 +62,7 @@ import kotlinx.coroutines.launch
 
 private const val SOURCES = "https://transitous.org/sources/"
 private const val OSM = "https://www.openstreetmap.org/copyright"
+private const val WEATHER = "https://open-meteo.com/"
 
 /** Train preference, time on the station, updates, and where the travel info comes from. */
 @Composable
@@ -94,6 +98,15 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
         StepperRow(tr.extraTime, s.extraMinutes, step = 1) { m -> set { it.copy(extraMinutes = m) } }
         Text(
             tr.extraTimeInfo,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Section(title = tr.byBike) {
+        SpeedSlider(tr.plainBike, s.bikeSpeed) { v -> set { it.copy(bikeSpeed = v) } }
+        SpeedSlider(tr.electricBike, s.electricSpeed) { v -> set { it.copy(electricSpeed = v) } }
+        fun ten(speed: Int) = (10 / (speed * REAL) * 60).roundToInt()
+        Text(
+            tr.speedInfo(ten(s.bikeSpeed), ten(s.electricSpeed)),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -157,6 +170,7 @@ fun SettingsScreen(data: AppData, edit: Edit, updater: Updater, ringer: Ringer, 
         Link(tr.aboutTrips, tr.aboutTripsInfo, SOURCES)
         Link(tr.donate, tr.donateInfo, "https://transitous.org/donate/")
         Link(tr.aboutCar, tr.aboutCarInfo, "https://github.com/valhalla/valhalla")
+        Link(tr.aboutWind, tr.aboutWindInfo, WEATHER)
         Link(tr.aboutJams, tr.aboutJamsInfo, "https://opendata.ndw.nu/")
         Link(tr.aboutAddresses, tr.aboutAddressesInfo, "https://www.pdok.nl/")
         Link(tr.aboutLooks, tr.aboutLooksInfo, "https://github.com/tomdelange/optijd/blob/main/CREDITS.md")
@@ -214,7 +228,7 @@ private fun RepeatRow(r: Repeat, onDelete: () -> Unit) = Row(Modifier.fillMaxWid
     Column(Modifier.weight(1f)) {
         Text("${r.dest.name} ${r.time}", style = MaterialTheme.typography.bodyLarge)
         Text(
-            tr.weeklyRow(r.days.sorted().joinToString(", ") { WEEK[it - 1] }, if (r.from.here) tr.here else r.from.name, r.car),
+            tr.weeklyRow(r.days.sorted().joinToString(", ") { WEEK[it - 1] }, if (r.from.here) tr.here else r.from.name, r.travel),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -319,6 +333,24 @@ private fun WeightSlider(percent: Int, onChange: (Int) -> Unit) {
     )
 }
 
+/** How fast you cycle without wind on this bike, [SLOWEST] … [FASTEST] km/h. */
+@Composable
+private fun SpeedSlider(name: String, speed: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(tr.speed(speed), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+    Dial((speed - SLOWEST).toFloat(), FASTEST - SLOWEST - 1, (FASTEST - SLOWEST).toFloat(), Modifier.semantics { contentDescription = name }, dots = false) { v ->
+        (v.roundToInt() + SLOWEST).takeIf { it != speed }?.let(onChange)
+    }
+}
+
+private const val SLOWEST = 12
+private const val FASTEST = 30
+
+/** What is left of your speed over a whole ride, with the corners and crossings in it (measured with Valhalla). */
+private const val REAL = 0.95
+
 /** A number of halves as text: 3 → "1½", 1 → "½", 4 → "2". */
 private fun halves(n: Int) = when {
     n % 2 == 0 -> "${n / 2}"
@@ -365,18 +397,22 @@ private fun Link(title: String, subtitle: String, url: String) {
     }
 }
 
-/** One small line at the bottom of the main screen: Transitous, OpenStreetMap and FOSSGIS ask for a visible link. */
+/** One small line at the bottom of the main screen: Transitous, OpenStreetMap, FOSSGIS and Open-Meteo ask for a visible link. */
 @Composable
-fun Credits(modifier: Modifier = Modifier, car: Boolean = false) {
+fun Credits(modifier: Modifier = Modifier, travel: Travel = Travel.TRAIN) {
     val link = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     Text(
         buildAnnotatedString {
-            if (car) append("Valhalla/FOSSGIS") else withLink(LinkAnnotation.Url(SOURCES, link)) { append("Transitous") }
+            if (travel != Travel.TRAIN) append("Valhalla/FOSSGIS") else withLink(LinkAnnotation.Url(SOURCES, link)) { append("Transitous") }
             append(" · © ")
             withLink(LinkAnnotation.Url(OSM, link)) { append("OpenStreetMap") }
-            if (car) {
+            if (travel != Travel.TRAIN) {
                 append(" · ")
                 withLink(LinkAnnotation.Url("https://www.openstreetmap.org/fixthemap", link)) { append(tr.improveMap) }
+            }
+            if (travel == Travel.BIKE) {
+                append(" · ")
+                withLink(LinkAnnotation.Url(WEATHER, link)) { append("Open-Meteo") }
             }
         },
         modifier.then(LocalStyle.current?.loose ?: Modifier), textAlign = TextAlign.Center,

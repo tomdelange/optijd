@@ -32,7 +32,7 @@ class CarTest {
 
     private fun car(works: List<String>?, answer: (String) -> String): Car {
         val store = Roadworks(tmp.newFolder().resolve("w.gz").path, { if (works == null) throw IOException() else gz(*works.toTypedArray()) }, { now })
-        return Car({ url, _ -> answer(url) }, store, { File("assets/jams.bin").readBytes() }, pause = 0)
+        return Car(Valhalla({ url, _ -> answer(url) }, pause = 0), store, { File("assets/jams.bin").readBytes() })
     }
 
     @Test fun `antwoord van de routeplanner lezen`() {
